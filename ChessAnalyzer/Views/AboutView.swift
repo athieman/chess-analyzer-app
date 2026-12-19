@@ -45,8 +45,7 @@ struct AboutView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("**License.** Stockfish is GPL-3; Hobbes is MIT, so this app can use it without copyleft obligations.")
                     Text("**Built to be embedded.** Hobbes is written in Rust and exposes a small UniFFI interface, so it links straight into this app as a static library — and into the planned Android app the same way.")
-                    Text("**Strong enough.** Hobbes is a top-20 hobbyist engine with NNUE evaluation — plenty for post-game analysis of human games.")
-                    Text("And the name was irresistible: it comes from Calvin and Hobbes.")
+                    Text("**Native beats WebAssembly.** Stockfish is the stronger engine on paper, but a WebAssembly build gives up a great deal: constrained memory and threading, and no native code generation. Hobbes runs natively with NNUE evaluation across the device's performance cores — in practice, native Hobbes analyzes deeper per second than a sandboxed WASM Stockfish, so this app's analysis is the stronger of the two.")
                 }
                 .font(.subheadline)
                 .padding(.vertical, 4)
