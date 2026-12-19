@@ -35,7 +35,6 @@ struct GameReviewView: View {
     @State private var selectedSquare: String?
     @State private var legalTargets: [String] = []
     @State private var showingAccuracy = false
-    @State private var showingLegend = false
     @State private var celebrate = false
 
     /// UI-side engine instance for board interaction in training mode
@@ -123,9 +122,7 @@ struct GameReviewView: View {
                 AccuracyView(game: game, profile: profile, analysis: analysis)
             }
         }
-        .sheet(isPresented: $showingLegend) {
-            ClassificationLegendView()
-        }
+
     }
 
     private var resultTitle: String {
@@ -143,6 +140,9 @@ struct GameReviewView: View {
                 statusBar
                 boardSection
                 currentMoveBanner
+                if analysis != nil {
+                    MoveBadgeLegend()
+                }
                 moveStrip
                 transport
                 if let training {
@@ -179,14 +179,6 @@ struct GameReviewView: View {
             } else {
                 analysisStatusView
             }
-            Button {
-                showingLegend = true
-            } label: {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityIdentifier("legendButton")
-            .padding(.leading, 4)
         }
     }
 
@@ -264,7 +256,7 @@ struct GameReviewView: View {
                 Text(plyLabel(Int(assessment.ply)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(assessment.san)
+                Text(displaySan(assessment.san))
                     .font(.headline)
                 ClassificationChip(classification: assessment.classification)
                 if assessment.cpLoss > 0 {
@@ -285,6 +277,13 @@ struct GameReviewView: View {
     private func plyLabel(_ ply: Int) -> String {
         let moveNumber = (ply + 1) / 2
         return ply % 2 == 1 ? "\(moveNumber)." : "\(moveNumber)…"
+    }
+
+    /// SAN writes pawn moves with a lowercase file letter ("e4", "axb5");
+    /// the last-move display capitalizes it so every move starts uppercase.
+    private func displaySan(_ san: String) -> String {
+        guard let first = san.first, ("a"..."h").contains(first) else { return san }
+        return san.prefix(1).uppercased() + san.dropFirst()
     }
 
     private var moveStrip: some View {

@@ -2,8 +2,9 @@ import Foundation
 
 /// Supported game sources. Both expose public, no-auth APIs keyed by username.
 enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
-    case lichess
+    // Declaration order drives UI ordering (chess.com shows first/left).
     case chesscom
+    case lichess
 
     var id: String { rawValue }
 

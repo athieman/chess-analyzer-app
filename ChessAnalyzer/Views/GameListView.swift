@@ -39,6 +39,16 @@ struct GameListView: View {
                             .foregroundStyle(.secondary)
                     }
                     .font(.subheadline)
+
+                    // Full-archive download progress under the Cancel button.
+                    if case .downloading(let fraction, let downloaded) = model.syncStates[profile.id] {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ProgressView(value: fraction)
+                            Text("Downloading… \(downloaded) games · \(Int(fraction * 100))%")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .padding(.vertical, 4)
             }
