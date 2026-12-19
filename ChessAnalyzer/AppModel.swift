@@ -41,9 +41,9 @@ enum AnalysisState: Equatable {
 }
 
 struct AnalysisSettings {
-    static let movetimeDefaults: [String: UInt64] = ["Quick (1 s)": 1_000, "Normal (3 s)": 3_000, "Deep (5 s)": 5_000]
+    static let movetimeDefaults: [String: UInt64] = ["Quick (400 ms)": 400, "Normal (1.2 s)": 1_200, "Deep (3.6 s)": 3_600]
 
-    static let defaultSpeedName = "Normal (3 s)"
+    static let defaultSpeedName = "Normal (1.2 s)"
 
     /// Analysis speed per position.
     static var movetimeMs: UInt64 {
