@@ -164,6 +164,39 @@ enum Formatting {
     }
 }
 
+// MARK: - Evaluation bar
+
+/// The vertical evaluation bar beside the board, chess.com style: the fill
+/// grows from the side with the advantage. `whiteShare` is 0...1 (0.5 =
+/// equal); mate-scale evaluations saturate at the ends.
+struct EvalBar: View {
+    let whiteShare: Double
+    /// True when White sits at the bottom of the board (fill grows upward
+    /// from the bottom); when false the bar is mirrored for a flipped board.
+    var whiteAtBottom = true
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: whiteAtBottom ? .bottom : .top) {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(red: 0.12, green: 0.12, blue: 0.14))
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(red: 0.96, green: 0.95, blue: 0.92))
+                    .frame(height: max(0, min(1, whiteShare)) * geo.size.height)
+                Rectangle()
+                    .fill(Color.gray.opacity(0.55))
+                    .frame(height: 1.5)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            }
+        }
+        .frame(width: 14)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.18), lineWidth: 1))
+        .animation(.easeOut(duration: 0.25), value: whiteShare)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Board helpers
 
 enum BoardRendering {

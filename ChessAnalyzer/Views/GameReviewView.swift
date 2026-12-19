@@ -236,18 +236,37 @@ struct GameReviewView: View {
     }
 
     private var boardSection: some View {
-        BoardView(
-            fen: trainingBoardFen ?? currentFen,
-            flipped: bottomColor == "b",
-            lastMove: training == nil ? lastMove : nil,
-            selectedSquare: selectedSquare,
-            legalTargets: legalTargets,
-            highlightSquares: trainingHighlight,
-            arrow: bestArrow,
-            interactive: true,
-            moveMark: training == nil ? boardMark : nil,
-            onSquareTap: handleBoardTap
-        )
+        HStack(spacing: 8) {
+            EvalBar(whiteShare: currentEvalShare, whiteAtBottom: bottomColor == "w")
+            BoardView(
+                fen: trainingBoardFen ?? currentFen,
+                flipped: bottomColor == "b",
+                lastMove: training == nil ? lastMove : nil,
+                selectedSquare: selectedSquare,
+                legalTargets: legalTargets,
+                highlightSquares: trainingHighlight,
+                arrow: bestArrow,
+                interactive: true,
+                moveMark: training == nil ? boardMark : nil,
+                onSquareTap: handleBoardTap
+            )
+        }
+    }
+
+    /// Evaluation of the position on the board, from White's perspective:
+    /// the played move's resulting position during playback, or the
+    /// pre-move position while a training pause is up. The records carry
+    /// mover-relative centipawns, so flip the sign for Black's moves.
+    private var currentEvalCp: Int {
+        guard let assessment = training.map({ assessment(at: $0.ply) }) ?? currentAssessment else { return 0 }
+        let cp = training == nil ? assessment.evalAfterCp : assessment.evalBeforeCp
+        return assessment.color == "w" ? Int(cp) : -Int(cp)
+    }
+
+    /// Maps the evaluation to the bar's white share with a logistic curve;
+    /// mate-scale values saturate the bar at either end.
+    private var currentEvalShare: Double {
+        1.0 / (1.0 + exp(-Double(currentEvalCp) / 300.0))
     }
 
     /// chess.com-style classification badge for the move on screen
@@ -282,11 +301,6 @@ struct GameReviewView: View {
                 Text(displaySan(assessment.san))
                     .font(.headline)
                 ClassificationChip(classification: assessment.classification)
-                if assessment.cpLoss > 0 {
-                    Text("−\(Int(assessment.cpLoss)) cp")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             } else {
                 Text(ply == 0 ? "Start of game" : "Move \(ply)")
                     .font(.subheadline)
