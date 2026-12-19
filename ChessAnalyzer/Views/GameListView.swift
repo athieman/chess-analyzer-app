@@ -205,8 +205,19 @@ struct GameListView: View {
             StatPill(text: "\(profileColorWins)W", color: .green)
             StatPill(text: "\(profileColorDraws)D", color: .secondary)
             StatPill(text: "\(profileColorLosses)L", color: .red)
+            // Games whose result the app could not classify (in-progress or
+            // exotic variant ends) keep W+D+L honest: they always sum to the
+            // total with this bucket.
+            if profileColorOther > 0 {
+                StatPill(text: "\(profileColorOther)?", color: .secondary)
+            }
             Spacer()
         }
+    }
+
+    /// Games not counted as a win, draw, or loss.
+    private var profileColorOther: Int {
+        max(0, games.count - profileColorWins - profileColorDraws - profileColorLosses)
     }
 
     // The profile's own W/D/L from its games.

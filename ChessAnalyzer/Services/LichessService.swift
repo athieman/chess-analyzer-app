@@ -7,6 +7,12 @@ import Foundation
 /// - `GET /api/games/user/{username}` — NDJSON game stream with `pgnInJson`,
 ///   paginated with `since` (YYYY-MM-DD) and `max`.
 struct LichessService {
+    /// Lichess `status` values that mean a draw (no `winner` field).
+    static let lichessDrawStatuses: Set<String> = [
+        "agreed", "repetition", "insufficient", "50move", "timevsinsufficient",
+        "materialdraw", "bughousepartnerdraw", "oldTimevsInsufficient",
+    ]
+
     enum ServiceError: LocalizedError {
         case notFound(String)
         case http(Int)
@@ -144,9 +150,13 @@ struct LichessService {
             var result: GameResult = .unknown
             if let winner = json["winner"] as? String {
                 result = winner == "white" ? .whiteWin : .blackWin
-            } else if let status = json["status"] as? String,
-                      ["draw", "stalemate"].contains(status) {
-                result = .draw
+            } else if let status = json["status"] as? String {
+                // Lichess reports many draw flavours; anything not a win or
+                // a recognized draw end is left unknown on purpose.
+                if status == "draw" || status == "stalemate"
+                    || Self.lichessDrawStatuses.contains(status) {
+                    result = .draw
+                }
             }
 
             let pgn = json["pgn"] as? String

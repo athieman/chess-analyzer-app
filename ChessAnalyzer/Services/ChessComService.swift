@@ -113,6 +113,10 @@ struct ChessComService {
             "timevsinsufficient", "bughousepartnerdraw", "draw",
         ]
         if let white, drawOutcomes.contains(white) { return .draw }
+        // Variant ends we don't enumerate: any outcome naming a draw counts.
+        if [white, black].contains(where: { $0?.lowercased().contains("draw") ?? false }) {
+            return .draw
+        }
         let lossOutcomes: Set<String> = [
             "checkmated", "resigned", "timeout", "abandoned", "cheat",
         ]
