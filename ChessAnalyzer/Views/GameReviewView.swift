@@ -241,6 +241,7 @@ struct GameReviewView: View {
             BoardView(
                 fen: trainingBoardFen ?? currentFen,
                 flipped: bottomColor == "b",
+                crownSquare: winnerKingSquare,
                 lastMove: training == nil ? lastMove : nil,
                 selectedSquare: selectedSquare,
                 legalTargets: legalTargets,
@@ -267,6 +268,21 @@ struct GameReviewView: View {
     /// mate-scale values saturate the bar at either end.
     private var currentEvalShare: Double {
         1.0 / (1.0 + exp(-Double(currentEvalCp) / 300.0))
+    }
+
+    /// Square of the winner's king in the position on screen, for the gold
+    /// crown marker. Draws are unfinished/unknown-result games get no crown.
+    private var winnerKingSquare: String? {
+        let winnerColor: String?
+        switch game.result {
+        case .whiteWin: winnerColor = "w"
+        case .blackWin: winnerColor = "b"
+        case .draw, .unknown: winnerColor = nil
+        }
+        guard let winnerColor else { return nil }
+        let king = winnerColor == "w" ? Character("K") : Character("k")
+        let placement = Fen.placement(trainingBoardFen ?? currentFen) ?? [:]
+        return placement.first(where: { $0.value == king })?.key
     }
 
     /// chess.com-style classification badge for the move on screen

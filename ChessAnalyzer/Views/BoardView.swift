@@ -11,6 +11,8 @@ struct BoardView: View {
     let fen: String
     /// When true the board is shown from Black's side (rank 1 at the top).
     var flipped = false
+    /// Square carrying the winner's king, marked with a small gold crown.
+    var crownSquare: String? = nil
     var lastMove: (from: String, to: String)? = nil
     var selectedSquare: String? = nil
     var legalTargets: [String] = []
@@ -116,6 +118,20 @@ struct BoardView: View {
                 }
             }
 
+            // Gold crown on the winner's king (top-left; badges use top-right).
+            if crownSquare == square {
+                VStack {
+                    HStack {
+                        CrownMark()
+                            .frame(width: size * 0.30, height: size * 0.26)
+                            .shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 0.5)
+                            .padding(size * 0.06)
+                        Spacer()
+                    }
+                    Spacer()
+                }
+            }
+
             // Classification badge on the moved-to square's top-right corner.
             if let mark = moveMark, lastMove?.to == square {
                 VStack {
@@ -204,5 +220,43 @@ struct BoardView: View {
     private func handleTap(_ square: String) {
         guard interactive else { return }
         onSquareTap?(square)
+    }
+}
+
+/// A small gold crown marking the winner's king, drawn in the corner of its
+/// square. Shares the app icon's gold.
+struct CrownMark: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            Path { p in
+                // Three peaks with notches.
+                p.move(to: CGPoint(x: w * 0.08, y: h * 0.78))
+                p.addLine(to: CGPoint(x: w * 0.08, y: h * 0.18))
+                p.addLine(to: CGPoint(x: w * 0.32, y: h * 0.48))
+                p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.08))
+                p.addLine(to: CGPoint(x: w * 0.68, y: h * 0.48))
+                p.addLine(to: CGPoint(x: w * 0.92, y: h * 0.18))
+                p.addLine(to: CGPoint(x: w * 0.92, y: h * 0.78))
+                p.closeSubpath()
+                // Base bar.
+                p.addRect(CGRect(x: w * 0.04, y: h * 0.84, width: w * 0.92, height: h * 0.14))
+            }
+            .fill(Theme.gold)
+            .overlay(
+                Path { p in
+                    p.move(to: CGPoint(x: w * 0.08, y: h * 0.78))
+                    p.addLine(to: CGPoint(x: w * 0.08, y: h * 0.18))
+                    p.addLine(to: CGPoint(x: w * 0.32, y: h * 0.48))
+                    p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.08))
+                    p.addLine(to: CGPoint(x: w * 0.68, y: h * 0.48))
+                    p.addLine(to: CGPoint(x: w * 0.92, y: h * 0.18))
+                    p.addLine(to: CGPoint(x: w * 0.92, y: h * 0.78))
+                    p.closeSubpath()
+                }
+                .stroke(Color(red: 0.30, green: 0.22, blue: 0.06), lineWidth: max(1, w * 0.05))
+            )
+        }
     }
 }
