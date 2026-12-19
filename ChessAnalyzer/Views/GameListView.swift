@@ -9,18 +9,54 @@ struct GameListView: View {
     @State private var expandedMonth: String? = nil
     /// Opponent (or player) name filter from the search bar.
     @State private var searchQuery = ""
+    /// Result filter toggled by the W/D/L/? stat pills.
+    @State private var resultFilter: ResultFilter? = nil
+
+    private enum ResultFilter: Hashable { case wins, draws, losses, other }
 
     private var games: [GameRecord] {
         model.games[profile.id] ?? []
     }
 
-    /// Games matching the search query by either player's name
-    /// (case-insensitive substring).
+    /// Games matching the search query (either player's name,
+    /// case-insensitive substring) and the active result filter.
     private var filteredGames: [GameRecord] {
         let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !query.isEmpty else { return games }
-        return games.filter {
-            $0.white.lowercased().contains(query) || $0.black.lowercased().contains(query)
+        return games.filter { game in
+            (query.isEmpty
+                || game.white.lowercased().contains(query)
+                || game.black.lowercased().contains(query))
+                && matchesResultFilter(game)
+        }
+    }
+
+    private func matchesResultFilter(_ game: GameRecord) -> Bool {
+        switch resultFilter {
+        case .wins: return isWin(game)
+        case .draws: return isDraw(game)
+        case .losses: return isLoss(game)
+        case .other: return !isWin(game) && !isDraw(game) && !isLoss(game)
+        case nil: return true
+        }
+    }
+
+    private func isWin(_ game: GameRecord) -> Bool {
+        guard let color = game.color(of: profile.username) else { return false }
+        return (game.result == .whiteWin && color == "w") || (game.result == .blackWin && color == "b")
+    }
+
+    private func isDraw(_ game: GameRecord) -> Bool {
+        game.result == .draw && game.color(of: profile.username) != nil
+    }
+
+    private func isLoss(_ game: GameRecord) -> Bool {
+        guard let color = game.color(of: profile.username) else { return false }
+        return (game.result == .blackWin && color == "w") || (game.result == .whiteWin && color == "b")
+    }
+
+    private func toggleResultFilter(_ filter: ResultFilter) {
+        withAnimation(.default) {
+            resultFilter = resultFilter == filter ? nil : filter
         }
     }
 
@@ -46,7 +82,7 @@ struct GameListView: View {
                             }
                         }
                         Spacer()
-                        Text("\(games.count) games")
+                        Text("\(filteredGames.count) games")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -68,8 +104,10 @@ struct GameListView: View {
             // Games grouped by month, newest first; months are collapsed
             // until the user picks one (one open at a time).
             Section {
-                if !searchQuery.isEmpty && filteredGames.isEmpty {
-                    Text("No games match “\(searchQuery.trimmingCharacters(in: .whitespaces))”.")
+                if filteredGames.isEmpty, !searchQuery.isEmpty || resultFilter != nil {
+                    Text(searchQuery.isEmpty
+                         ? "No games match this result."
+                         : "No games match “\(searchQuery.trimmingCharacters(in: .whitespaces))”.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -117,6 +155,7 @@ struct GameListView: View {
         .onAppear { expandIfSingleMonth() }
         .onChange(of: games.count) { _ in expandIfSingleMonth() }
         .onChange(of: searchQuery) { _ in expandIfSingleMonth() }
+        .onChange(of: resultFilter) { _ in expandIfSingleMonth() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -202,14 +241,20 @@ struct GameListView: View {
     @ViewBuilder
     private var statsLine: some View {
         HStack(spacing: 10) {
-            StatPill(text: "\(profileColorWins)W", color: .green)
-            StatPill(text: "\(profileColorDraws)D", color: .secondary)
-            StatPill(text: "\(profileColorLosses)L", color: .red)
+            // Tapping a pill filters the list to that result (tap again to
+            // clear).
+            StatPill(text: "\(profileColorWins)W", color: .green,
+                     selected: resultFilter == .wins) { toggleResultFilter(.wins) }
+            StatPill(text: "\(profileColorDraws)D", color: .secondary,
+                     selected: resultFilter == .draws) { toggleResultFilter(.draws) }
+            StatPill(text: "\(profileColorLosses)L", color: .red,
+                     selected: resultFilter == .losses) { toggleResultFilter(.losses) }
             // Games whose result the app could not classify (in-progress or
             // exotic variant ends) keep W+D+L honest: they always sum to the
             // total with this bucket.
             if profileColorOther > 0 {
-                StatPill(text: "\(profileColorOther)?", color: .secondary)
+                StatPill(text: "\(profileColorOther)?", color: .secondary,
+                         selected: resultFilter == .other) { toggleResultFilter(.other) }
             }
             Spacer()
         }
@@ -221,28 +266,17 @@ struct GameListView: View {
     }
 
     // The profile's own W/D/L from its games.
-    private var profileColorWins: Int {
-        games.filter { game in
-            guard let color = game.color(of: profile.username) else { return false }
-            return (game.result == .whiteWin && color == "w") || (game.result == .blackWin && color == "b")
-        }.count
-    }
-
-    private var profileColorDraws: Int {
-        games.filter { $0.result == .draw && $0.color(of: profile.username) != nil }.count
-    }
-
-    private var profileColorLosses: Int {
-        games.filter { game in
-            guard let color = game.color(of: profile.username) else { return false }
-            return (game.result == .blackWin && color == "w") || (game.result == .whiteWin && color == "b")
-        }.count
-    }
+    private var profileColorWins: Int { games.filter(isWin).count }
+    private var profileColorDraws: Int { games.filter(isDraw).count }
+    private var profileColorLosses: Int { games.filter(isLoss).count }
 }
 
 private struct StatPill: View {
     let text: String
     let color: Color
+    /// Highlighted ring while this pill's filter is active.
+    var selected = false
+    var action: (() -> Void)? = nil
 
     var body: some View {
         Text(text)
@@ -251,6 +285,12 @@ private struct StatPill: View {
             .padding(.vertical, 3)
             .background(color.opacity(0.15), in: Capsule())
             .foregroundStyle(color == .secondary ? Color.primary : color)
+            .overlay(
+                Capsule().stroke(selected ? Theme.accent : Color.clear, lineWidth: 1.5)
+            )
+            .contentShape(Capsule())
+            .onTapGesture { action?() }
+            .accessibilityAddTraits(action == nil ? [] : .isButton)
     }
 }
 
