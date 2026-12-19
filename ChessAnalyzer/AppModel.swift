@@ -118,6 +118,15 @@ extension GameAnalysis {
 
 @MainActor
 final class AppModel: ObservableObject {
+    init() {
+        // Point the engine's persistent position cache at app storage: game
+        // analyses share opening positions heavily, and reused positions
+        // skip the search until they expire a week after their last use.
+        if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            configurePositionCache(directory: support.appendingPathComponent("ChessAnalyzer").path)
+        }
+    }
+
     @Published var profiles: [PlayerProfile] = []
     /// profile.id -> games, newest first.
     @Published var games: [String: [GameRecord]] = [:]
