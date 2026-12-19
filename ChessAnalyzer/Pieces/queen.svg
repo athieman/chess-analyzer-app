@@ -1,0 +1,16 @@
+<svg class="chess-piece" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queen">
+  
+  <circle cx="23" cy="31" r="4.5" fill="currentColor" stroke="var(--chess-seam)" stroke-width="2.6" />
+  <circle cx="36.5" cy="23" r="4.5" fill="currentColor" stroke="var(--chess-seam)" stroke-width="2.6" />
+  <circle cx="50" cy="19" r="5" fill="currentColor" stroke="var(--chess-seam)" stroke-width="2.6" />
+  <circle cx="63.5" cy="23" r="4.5" fill="currentColor" stroke="var(--chess-seam)" stroke-width="2.6" />
+  <circle cx="77" cy="31" r="4.5" fill="currentColor" stroke="var(--chess-seam)" stroke-width="2.6" />
+  
+  <path d="M25 35L35 53L45 31L50 53L55 31L65 53L75 35L65 74H35L25 35Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  
+  <rect x="33" y="53" width="34" height="6" rx="3" fill="var(--chess-highlight)" stroke="var(--chess-seam)" stroke-width="2.2" />
+  <path d="M37 66H63" stroke="var(--chess-seam)" stroke-width="3" stroke-linecap="round" />
+  
+  <path d="M22 82C22 76.5 27 73 33 73H67C73 73 78 76.5 78 82V87H22V82Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  <path d="M18 87H82V92H18V87Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3" stroke-linejoin="round" />
+</svg>

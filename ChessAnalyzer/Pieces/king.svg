@@ -1,0 +1,12 @@
+<svg class="chess-piece" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="King">
+  
+  <path d="M46 10H54V18H62V26H54V33H46V26H38V18H46V10Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3" stroke-linejoin="round" />
+  
+  <path d="M31 41C31 35.5 39.5 32 50 32C60.5 32 69 35.5 69 41L64 74H36L31 41Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  
+  <rect x="33" y="42" width="34" height="6" rx="3" fill="var(--chess-highlight)" stroke="var(--chess-seam)" stroke-width="2.2" />
+  <path d="M37 64H63" stroke="var(--chess-seam)" stroke-width="3" stroke-linecap="round" />
+  
+  <path d="M22 82C22 76.5 27 73 33 73H67C73 73 78 76.5 78 82V87H22V82Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  <path d="M18 87H82V92H18V87Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3" stroke-linejoin="round" />
+</svg>

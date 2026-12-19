@@ -1,0 +1,14 @@
+<svg class="chess-piece" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bishop">
+  
+  <circle cx="50" cy="17" r="5.5" fill="currentColor" stroke="var(--chess-seam)" stroke-width="2.8" />
+  
+  <path d="M50 23C37 32 30 43 32 55C33.5 64 38 69 38 73H62C62 69 66.5 64 68 55C70 43 63 32 50 23Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  
+  <path d="M54 37L43 51" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M44 36C40 42 38 48 39 54" stroke="var(--chess-highlight)" stroke-width="3" stroke-linecap="round" />
+  
+  <rect x="34" y="67" width="32" height="6" rx="3" fill="var(--chess-highlight)" stroke="var(--chess-seam)" stroke-width="2.2" />
+  
+  <path d="M22 82C22 76.5 27 73 33 73H67C73 73 78 76.5 78 82V87H22V82Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  <path d="M18 87H82V92H18V87Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3" stroke-linejoin="round" />
+</svg>

@@ -1,0 +1,11 @@
+<svg class="chess-piece" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rook">
+  
+  <path d="M26 20H37V29H44.5V20H55.5V29H63V20H74V38L66 43V73H34V43L26 38V20Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  
+  <path d="M27 38H73" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linecap="round" />
+  <rect x="34" y="45" width="32" height="5" rx="2.5" fill="var(--chess-highlight)" stroke="var(--chess-seam)" stroke-width="2" />
+  <path d="M35 65H65" stroke="var(--chess-seam)" stroke-width="3" stroke-linecap="round" />
+  
+  <path d="M22 82C22 76.5 27 73 33 73H67C73 73 78 76.5 78 82V87H22V82Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3.2" stroke-linejoin="round" />
+  <path d="M18 87H82V92H18V87Z" fill="currentColor" stroke="var(--chess-seam)" stroke-width="3" stroke-linejoin="round" />
+</svg>

@@ -1,40 +1,52 @@
 import SwiftUI
 
-/// Vector chess pieces drawn from code — no font glyphs.
+/// Chess pieces rendered from the bundled SVG artwork in `Pieces/`.
 ///
-/// All geometry lives in a 100x100 design space (y grows downward); the
-/// caller scales it to the square size. Each piece is a single union-shaped
-/// `Path` (filled + stroked), plus small detail strokes for the knight's eye
-/// and the bishop's mitre slit. The same geometry backs the app icon.
+/// The SVGs are the single source of truth: each uses a 100x100 viewBox and
+/// paints with `currentColor` (the piece body) plus two theme variables,
+/// `--chess-seam` (outlines/details) and `--chess-highlight` (collars and
+/// shine). This view maps those to the app's white/black palettes, so one
+/// set of six shapes serves both sides. Artwork is parsed once and cached.
 struct ChessPieceShape: View {
     /// FEN-style piece character; uppercase = white.
     let piece: Character
 
     private var isWhite: Bool { piece.isUppercase }
 
-    private var fill: Color {
+    private var bodyColor: Color {
         isWhite ? Color(red: 0.976, green: 0.965, blue: 0.937)
-                : Color(red: 0.157, green: 0.149, blue: 0.188)
+                : Color(red: 0.173, green: 0.161, blue: 0.208)
     }
 
-    private var outline: Color {
+    private var seam: Color {
         isWhite ? Color(red: 0.227, green: 0.212, blue: 0.188)
                 : Color(red: 0.047, green: 0.043, blue: 0.063)
+    }
+
+    private var highlight: Color {
+        isWhite ? Color(red: 0.839, green: 0.804, blue: 0.729)
+                : Color(red: 0.420, green: 0.400, blue: 0.471)
     }
 
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             ZStack(alignment: .topLeading) {
-                piecePath
-                    .fill(fill, style: FillStyle())
-                    .overlay {
-                        piecePath.stroke(
-                            outline,
-                            style: StrokeStyle(lineWidth: 2.4, lineJoin: .round, miterLimit: 3)
+                ForEach(Array(PieceArt.artwork(for: piece).enumerated()), id: \.offset) { _, element in
+                    if let fill = element.fill {
+                        element.path.fill(color(for: fill))
+                    }
+                    if let stroke = element.stroke {
+                        element.path.stroke(
+                            color(for: stroke),
+                            style: StrokeStyle(
+                                lineWidth: element.strokeWidth,
+                                lineCap: element.lineCap == .round ? .round : .butt,
+                                lineJoin: element.lineJoin == .round ? .round : .miter
+                            )
                         )
                     }
-                detailPaths
+                }
             }
             .frame(width: 100, height: 100)
             .scaleEffect(side / 100, anchor: .topLeading)
@@ -42,194 +54,196 @@ struct ChessPieceShape: View {
         }
     }
 
-    // MARK: Paths
-
-    private var piecePath: Path {
-        var path = Path()
-        PieceGeometry.add(to: &path, piece: Character(piece.lowercased()))
-        return path
-    }
-
-    /// Eye / slit / decoration strokes, drawn on top of the fill.
-    /// Paths use the same 100x100 space as the piece itself.
-    @ViewBuilder
-    private var detailPaths: some View {
-        switch piece.lowercased() {
-        case "n":
-            PieceGeometry.path(for: "n", detail: .eye)
-                .fill(outline)
-        case "b":
-            PieceGeometry.path(for: "b", detail: .slit)
-                .stroke(outline, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
-        case "q":
-            PieceGeometry.path(for: "q", detail: .folds)
-                .stroke(outline.opacity(0.45), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-        default:
-            EmptyView()
+    private func color(for paint: PieceArt.Paint) -> Color {
+        switch paint {
+        case .body: return bodyColor
+        case .seam: return seam
+        case .highlight: return highlight
         }
     }
 }
 
-/// The shared piece geometry: every shape in the 100x100 design space.
-enum PieceGeometry {
-    enum Detail { case eye, slit, folds }
+/// Parsed SVG artwork for one piece.
+enum PieceArt {
+    /// A paint reference in the artwork: `currentColor`, `--chess-seam`, or
+    /// `--chess-highlight`.
+    enum Paint { case body, seam, highlight }
 
-    // MARK: Main shapes
+    enum Cap { case round, butt }
+    enum Join { case round, miter }
 
-    static func add(to path: inout Path, piece: Character) {
-        switch piece {
-        case "p":
-            addBase(to: &path)
-            addFlare(to: &path, topY: 50, topHalf: 13, concave: 6)
-            addEllipse(to: &path, 50, 49, 15, 4.5)
-            addCircle(to: &path, 50, 28, 13.5)
-        case "r":
-            addBase(to: &path)
-            polygon(to: &path, [(36, 40), (64, 40), (70, 80), (30, 80)])
-            polygon(to: &path, [(33, 30), (67, 30), (64, 40), (36, 40)])
-            polygon(to: &path, [
-                (28, 30), (28, 12), (34, 12), (34, 19), (40, 19), (40, 12), (47, 12), (47, 19),
-                (53, 19), (53, 12), (60, 12), (60, 19), (66, 19), (66, 12), (72, 12), (72, 30),
-            ])
-        case "b":
-            addBase(to: &path)
-            addFlare(to: &path, topY: 56, topHalf: 14, concave: 6)
-            addEllipse(to: &path, 50, 52, 17, 5)
-            var mitre = Path()
-            addQuad(to: &mitre, from: (50, 17), control: (30, 30), to: (33, 46))
-            addQuad(to: &mitre, from: (33, 46), control: (50, 56), to: (67, 46))
-            addQuad(to: &mitre, from: (67, 46), control: (70, 30), to: (50, 17))
-            mitre.closeSubpath()
-            path.addPath(mitre)
-            addCircle(to: &path, 50, 12, 5.5)
-        case "q":
-            addBase(to: &path)
-            polygon(to: &path, [
-                (24, 15), (31, 33), (36, 11), (43, 31), (50, 8), (57, 31), (64, 11), (69, 33),
-                (76, 15), (71, 36), (29, 36),
-            ])
-            addEllipse(to: &path, 50, 37, 24, 5.5)
-            polygon(to: &path, [(30, 39), (70, 39), (63, 58), (37, 58)])
-            addEllipse(to: &path, 50, 59, 17, 4.5)
-            addFlare(to: &path, topY: 61, topHalf: 13, concave: 5)
-            for (x, y) in [(24.0, 13.0), (36, 9), (50, 6), (64, 9), (76, 13)] {
-                addCircle(to: &path, x, y, 4.5)
-            }
-        case "k":
-            addBase(to: &path)
-            var crown = Path()
-            addQuad(to: &crown, from: (27, 38), control: (38, 22), to: (50, 24))
-            addQuad(to: &crown, from: (50, 24), control: (62, 22), to: (73, 38))
-            crown.addLine(to: CGPoint(x: 27, y: 38))
-            crown.closeSubpath()
-            path.addPath(crown)
-            addEllipse(to: &path, 50, 39, 24, 5.5)
-            polygon(to: &path, [(30, 41), (70, 41), (63, 59), (37, 59)])
-            addEllipse(to: &path, 50, 60, 16, 4.5)
-            addFlare(to: &path, topY: 62, topHalf: 12, concave: 5)
-            polygon(to: &path, [(46.5, 3), (53.5, 3), (53.5, 24), (46.5, 24)])
-            polygon(to: &path, [(38, 9.5), (62, 9.5), (62, 16.5), (38, 16.5)])
-        case "n":
-            addBase(to: &path)
-            var head = Path()
-            head.move(to: CGPoint(x: 30, y: 80))
-            addCubic(to: &head, from: (30, 80), c1: (25, 64), c2: (22, 54), to: (24, 44))
-            addQuad(to: &head, from: (24, 44), control: (16, 41), to: (20, 33))
-            addQuad(to: &head, from: (20, 33), control: (23, 23), to: (33, 17))
-            for p in [(38.0, 8.0), (45, 15), (53, 6), (59, 14)] {
-                head.addLine(to: CGPoint(x: p.0, y: p.1))
-            }
-            addCubic(to: &head, from: (59, 14), c1: (71, 22), c2: (75, 34), to: (72, 48))
-            addCubic(to: &head, from: (72, 48), c1: (69, 62), c2: (66, 70), to: (70, 80))
-            head.addLine(to: CGPoint(x: 30, y: 80))
-            head.closeSubpath()
-            path.addPath(head)
-        default:
-            break
-        }
+    struct Element {
+        var path: Path
+        var fill: Paint?
+        var stroke: Paint?
+        var strokeWidth: CGFloat = 0
+        var lineCap: Cap = .butt
+        var lineJoin: Join = .miter
     }
 
-    // MARK: Detail strokes
+    // MARK: Loading
 
-    static func path(for piece: Character, detail: Detail) -> Path {
+    private static let cache: [Character: [Element]] = {
+        var result: [Character: [Element]] = [:]
+        for name in ["pawn", "knight", "bishop", "rook", "queen", "king"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "svg"),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            result[name.first!] = parse(text)
+        }
+        return result
+    }()
+
+    static func artwork(for piece: Character) -> [Element] {
+        cache[Character(piece.lowercased())] ?? []
+    }
+
+    // MARK: Parsing
+
+    /// Minimal SVG parser covering the subset used by the piece artwork:
+    /// self-closing `<circle>`, `<rect>`, and `<path>` elements with
+    /// fill/stroke references to `currentColor`, `var(--chess-seam)`, or
+    /// `var(--chess-highlight)`; path data with absolute M/L/H/V/C/Z only.
+    static func parse(_ text: String) -> [Element] {
+        var elements: [Element] = []
+        // Each element tag: <name attrs... />
+        var rest = Substring(text)
+        while let open = rest.firstIndex(of: "<") {
+            rest = rest[rest.index(after: open)...]
+            guard let nameEnd = rest.firstIndex(where: { $0 == " " || $0 == ">" || $0 == "/" }),
+                  let close = rest.firstIndex(of: ">") else { continue }
+            let tagName = String(rest[rest.startIndex..<nameEnd])
+            guard tagName == "circle" || tagName == "rect" || tagName == "path" else { continue }
+            let attrText = String(rest[rest.index(after: nameEnd)..<close])
+            rest = rest[rest.index(after: close)...]
+
+            var element = Element(path: Path())
+            element.fill = paint(named: "fill", in: attrText)
+            element.stroke = paint(named: "stroke", in: attrText)
+            element.strokeWidth = number(named: "stroke-width", in: attrText) ?? 0
+            element.lineCap = string(named: "stroke-linecap", in: attrText) == "round" ? .round : .butt
+            element.lineJoin = string(named: "stroke-linejoin", in: attrText) == "round" ? .round : .miter
+
+            switch tagName {
+            case "circle":
+                guard let cx = number(named: "cx", in: attrText),
+                      let cy = number(named: "cy", in: attrText),
+                      let r = number(named: "r", in: attrText) else { continue }
+                element.path.addEllipse(in: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+            case "rect":
+                guard let x = number(named: "x", in: attrText),
+                      let y = number(named: "y", in: attrText),
+                      let w = number(named: "width", in: attrText),
+                      let h = number(named: "height", in: attrText) else { continue }
+                let rx = number(named: "rx", in: attrText) ?? 0
+                let rect = CGRect(x: x, y: y, width: w, height: h)
+                if rx > 0 { element.path.addRoundedRect(in: rect, cornerSize: CGSize(width: rx, height: rx)) }
+                else { element.path.addRect(rect) }
+            default: // path
+                guard let d = string(named: "d", in: attrText) else { continue }
+                element.path = parsePathData(d)
+            }
+            elements.append(element)
+        }
+        return elements
+    }
+
+    /// Maps an SVG paint attribute to a theme paint reference.
+    private static func paint(named name: String, in attrText: String) -> Paint? {
+        guard let value = string(named: name, in: attrText) else { return nil }
+        if value == "currentColor" { return .body }
+        if value.contains("--chess-seam") { return .seam }
+        if value.contains("--chess-highlight") { return .highlight }
+        return nil // none / other
+    }
+
+    private static func string(named name: String, in attrText: String) -> String? {
+        guard let range = attrText.range(of: "\(name)=\"") else { return nil }
+        let after = range.upperBound
+        guard let end = attrText[after...].firstIndex(of: "\"") else { return nil }
+        return String(attrText[after..<end])
+    }
+
+    private static func number(named name: String, in attrText: String) -> CGFloat? {
+        guard let raw = string(named: name, in: attrText) else { return nil }
+        return CGFloat(Double(raw) ?? 0)
+    }
+
+    /// Parses absolute-coordinate path data (M/L/H/V/C/Z) into a Path.
+    static func parsePathData(_ d: String) -> Path {
         var path = Path()
-        switch (piece, detail) {
-        case ("n", .eye):
-            addCircle(to: &path, 35, 31, 1.8)
-        case ("b", .slit):
-            path.move(to: CGPoint(x: 59, y: 25))
-            path.addLine(to: CGPoint(x: 47, y: 41))
-        case ("q", .folds):
-            path.move(to: CGPoint(x: 35, y: 44))
-            path.addLine(to: CGPoint(x: 38, y: 54))
-            path.move(to: CGPoint(x: 65, y: 44))
-            path.addLine(to: CGPoint(x: 62, y: 54))
-        default:
-            break
+        var x: CGFloat = 0, y: CGFloat = 0
+        var startX: CGFloat = 0, startY: CGFloat = 0
+        let chars = Array(d)
+        var i = 0
+
+        func nextNumber() -> CGFloat {
+            var text = ""
+            while i < chars.count, !chars[i].isLetter {
+                let c = chars[i]
+                if c == "-" && !text.isEmpty && text.last != "-" {
+                    break
+                }
+                if c == " " || c == "," || c == "\n" || c == "\t" {
+                    if !text.isEmpty { break }
+                    i += 1
+                    continue
+                }
+                text.append(c)
+                i += 1
+            }
+            return CGFloat(Double(text) ?? 0)
+        }
+
+        while i < chars.count {
+            // Skip separators between commands.
+            if chars[i] == " " || chars[i] == "," || chars[i] == "\n" || chars[i] == "\t" {
+                i += 1
+                continue
+            }
+            let command = chars[i]
+            i += 1
+            switch command {
+            case "M", "m":
+                x = nextNumber(); y = nextNumber()
+                startX = x; startY = y
+                path.move(to: CGPoint(x: x, y: y))
+                // Subsequent coordinate pairs are implicit lineto's.
+                while i < chars.count, !chars[i].isLetter, chars[i] != " " {
+                    let nx = nextNumber(); let ny = nextNumber()
+                    x = nx; y = ny
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+            case "L", "l":
+                while i < chars.count, !chars[i].isLetter {
+                    x = nextNumber(); y = nextNumber()
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+            case "H", "h":
+                while i < chars.count, !chars[i].isLetter {
+                    x = nextNumber()
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+            case "V", "v":
+                while i < chars.count, !chars[i].isLetter {
+                    y = nextNumber()
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+            case "C", "c":
+                while i < chars.count, !chars[i].isLetter {
+                    let x1 = nextNumber(); let y1 = nextNumber()
+                    let x2 = nextNumber(); let y2 = nextNumber()
+                    x = nextNumber(); y = nextNumber()
+                    path.addCurve(to: CGPoint(x: x, y: y),
+                                  control1: CGPoint(x: x1, y: y1),
+                                  control2: CGPoint(x: x2, y: y2))
+                }
+            case "Z", "z":
+                path.closeSubpath()
+                x = startX; y = startY
+            default:
+                break // ignore unknown commands
+            }
         }
         return path
-    }
-
-    // MARK: Primitive builders
-
-    /// The shared pedestal: lip ellipse + flared foot.
-    private static func addBase(to path: inout Path) {
-        polygon(to: &path, [(26, 80), (74, 80), (78, 90), (22, 90)])
-        addEllipse(to: &path, 50, 80.5, 25, 4)
-    }
-
-    /// Concave flare from a collar down to the pedestal.
-    private static func addFlare(to path: inout Path, topY: Double, topHalf: Double,
-                                 botY: Double = 80, botHalf: Double = 20, concave: Double) {
-        var flare = Path()
-        addCubic(to: &flare, from: (50 - topHalf, topY),
-                 c1: (50 - topHalf + 2, topY + 10),
-                 c2: (50 - botHalf - concave, botY - 12),
-                 to: (50 - botHalf, botY))
-        addCubic(to: &flare, from: (50 + topHalf, topY),
-                 c1: (50 + topHalf - 2, topY + 10),
-                 c2: (50 + botHalf + concave, botY - 12),
-                 to: (50 + botHalf, botY))
-        flare.addLine(to: CGPoint(x: 50 - botHalf, y: botY))
-        flare.closeSubpath()
-        path.addPath(flare)
-    }
-
-    private static func polygon(to path: inout Path, _ points: [(Double, Double)]) {
-        guard let first = points.first else { return }
-        path.move(to: CGPoint(x: first.0, y: first.1))
-        for p in points.dropFirst() {
-            path.addLine(to: CGPoint(x: p.0, y: p.1))
-        }
-        path.closeSubpath()
-    }
-
-    private static func addCircle(to path: inout Path, _ x: Double, _ y: Double, _ r: Double) {
-        addEllipse(to: &path, x, y, r, r)
-    }
-
-    private static func addEllipse(to path: inout Path, _ x: Double, _ y: Double,
-                                   _ rx: Double, _ ry: Double) {
-        path.addEllipse(in: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2))
-    }
-
-    private static func addQuad(to path: inout Path, from: (Double, Double),
-                                control: (Double, Double), to: (Double, Double)) {
-        if path.currentPoint == nil ||
-           path.currentPoint != CGPoint(x: from.0, y: from.1) {
-            path.move(to: CGPoint(x: from.0, y: from.1))
-        }
-        path.addQuadCurve(to: CGPoint(x: to.0, y: to.1), control: CGPoint(x: control.0, y: control.1))
-    }
-
-    private static func addCubic(to path: inout Path, from: (Double, Double),
-                                 c1: (Double, Double), c2: (Double, Double), to: (Double, Double)) {
-        if path.currentPoint == nil ||
-           path.currentPoint != CGPoint(x: from.0, y: from.1) {
-            path.move(to: CGPoint(x: from.0, y: from.1))
-        }
-        path.addCurve(to: CGPoint(x: to.0, y: to.1),
-                      control1: CGPoint(x: c1.0, y: c1.1),
-                      control2: CGPoint(x: c2.0, y: c2.1))
     }
 }
