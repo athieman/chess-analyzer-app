@@ -118,15 +118,20 @@ struct BoardView: View {
                 }
             }
 
-            // Gold crown on the winner's king (top-left; badges use top-right).
+            // Gold crown on the winner's king (top-right). When a
+            // classification badge occupies the same corner (the king was
+            // the last piece moved), the crown steps left of it.
             if crownSquare == square {
+                let badgeOccupiesCorner = moveMark != nil && lastMove?.to == square
                 VStack {
                     HStack {
+                        Spacer()
                         CrownMark()
                             .frame(width: size * 0.30, height: size * 0.26)
                             .shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 0.5)
-                            .padding(size * 0.06)
-                        Spacer()
+                            .padding(.top, size * 0.06)
+                            .padding(.trailing, size * 0.06)
+                            .padding(.leading, badgeOccupiesCorner ? size * 0.36 : 0)
                     }
                     Spacer()
                 }
