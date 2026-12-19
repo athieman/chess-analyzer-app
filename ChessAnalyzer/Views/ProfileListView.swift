@@ -101,10 +101,11 @@ private struct ProfileRow: View {
             ZStack {
                 Circle()
                     .fill(profile.platform == .lichess ? Color.black : Color.green)
+                    .overlay(Circle().stroke(Theme.gold.opacity(0.55), lineWidth: 1.2))
                     .frame(width: 38, height: 38)
-                Text(profile.platform == .lichess ? "♞" : "♟")
-                    .font(.title3)
-                    .foregroundStyle(profile.platform == .lichess ? Color.white : Color.white)
+                // Vector pieces (font glyphs would hit the emoji-rendering bug).
+                ChessPieceShape(piece: Character(profile.platform == .lichess ? "N" : "p"))
+                    .frame(width: 26, height: 26)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(profile.displayName ?? profile.username)

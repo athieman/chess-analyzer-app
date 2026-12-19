@@ -1,5 +1,21 @@
 import SwiftUI
 
+// MARK: - Theme
+
+/// The app's dark theme. The app always presents in dark mode; these are the
+/// brand colours drawn from the app icon (deep board green + capture gold).
+enum Theme {
+    /// Primary accent (buttons, selection, progress) — icon green, lightened
+    /// for legibility on dark backgrounds.
+    static let accent = Color(red: 0.28, green: 0.71, blue: 0.52)
+
+    /// Secondary accent for highlights — the icon's capture spark.
+    static let gold = Color(red: 0.98, green: 0.82, blue: 0.42)
+
+    /// Card/panel background used instead of raw system greys.
+    static let panel = Color.white.opacity(0.06)
+}
+
 // MARK: - Classification visuals
 
 extension MoveClassification {

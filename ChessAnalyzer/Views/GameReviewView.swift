@@ -377,7 +377,7 @@ struct GameReviewView: View {
                         .font(.subheadline)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
                 }
 
             }
@@ -401,7 +401,8 @@ struct GameReviewView: View {
             }
         }
         .padding(14)
-        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.25), lineWidth: 1))
     }
 
     private func classificationSuffix(_ assessment: MoveAssessment?) -> String? {
