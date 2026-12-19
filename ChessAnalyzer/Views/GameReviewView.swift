@@ -504,6 +504,13 @@ struct GameReviewView: View {
         analysis = await model.fetchAnalysis(game, profile: profile)
         if analysis == nil, case .none = analysisState {
             model.analyze(game, profile: profile)
+        } else if let analysis, analysis.isStaleForCurrentSpeed {
+            // Speed setting changed since this analysis ran; the summary
+            // screen normally handles this before review is reachable.
+            switch analysisState {
+            case .running, .failed: break
+            default: model.analyze(game, profile: profile, force: true)
+            }
         }
     }
 

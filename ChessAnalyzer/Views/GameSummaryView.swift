@@ -11,6 +11,13 @@ struct GameSummaryView: View {
 
     @State private var analysis: GameAnalysis?
 
+    /// The analysis to display: only when it matches the current speed
+    /// setting; stale results trigger a re-run instead of being shown.
+    private var currentAnalysis: GameAnalysis? {
+        guard let analysis, !analysis.isStaleForCurrentSpeed else { return nil }
+        return analysis
+    }
+
     var body: some View {
         List {
             Section {
@@ -18,7 +25,7 @@ struct GameSummaryView: View {
                 playerRow(color: "b")
             }
 
-            if let analysis {
+            if let analysis = currentAnalysis {
                 Section("Move quality") {
                     // Best classification first, worst last; empty rows hidden.
                     ForEach(MoveClassification.all, id: \.self) { classification in
@@ -45,7 +52,7 @@ struct GameSummaryView: View {
                 }
             }
 
-            if analysis != nil {
+            if currentAnalysis != nil {
                 Section {
                     NavigationLink {
                         GameReviewView(game: game, profile: profile)
@@ -62,7 +69,12 @@ struct GameSummaryView: View {
         .task { await loadOrStart() }
         .onReceive(NotificationCenter.default.publisher(for: .analysisDidComplete)) { note in
             if let key = note.object as? String, key == AppModel.analysisKey(game) {
-                Task { analysis = await model.fetchAnalysis(game, profile: profile) }
+                // Reload from the store and re-check staleness (a re-run may
+                // itself be stale if the speed changed mid-analysis).
+                Task {
+                    analysis = await model.fetchAnalysis(game, profile: profile)
+                    await loadOrStart()
+                }
             }
         }
     }
@@ -81,7 +93,7 @@ struct GameSummaryView: View {
                     .foregroundStyle(Theme.accent)
             }
             Spacer()
-            Text(Formatting.accuracyText(color == "w" ? analysis?.accuracyWhite : analysis?.accuracyBlack))
+            Text(Formatting.accuracyText(color == "w" ? currentAnalysis?.accuracyWhite : currentAnalysis?.accuracyBlack))
                 .font(.title3.bold().monospacedDigit())
         }
         .padding(.vertical, 2)
@@ -109,9 +121,20 @@ struct GameSummaryView: View {
     private func loadOrStart() async {
         if analysis == nil {
             analysis = await model.fetchAnalysis(game, profile: profile)
-            if analysis == nil, case .none = model.analysisState(for: game) {
-                model.analyze(game, profile: profile)
-            }
         }
+        let state = model.analysisState(for: game)
+        if case .running = state { return } // progress is already showing
+        if analysis == nil {
+            if case .none = state { model.analyze(game, profile: profile) }
+        } else if analysis!.isStaleForCurrentSpeed, !isFailed(state) {
+            // The speed setting changed since this analysis ran (or a
+            // re-run finished at an older speed): redo it.
+            model.analyze(game, profile: profile, force: true)
+        }
+    }
+
+    private func isFailed(_ state: AnalysisState) -> Bool {
+        if case .failed = state { return true }
+        return false
     }
 }

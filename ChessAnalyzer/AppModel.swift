@@ -84,6 +84,22 @@ struct AnalysisSettings {
     }
 }
 
+extension GameAnalysis {
+    /// The per-position movetime this analysis ran at, parsed from the
+    /// engine's `engineInfo` stamp ("hobbes-<version>/<ms>ms").
+    var analysisMovetimeMs: UInt64? {
+        guard let slash = engineInfo.lastIndex(of: "/") else { return nil }
+        let tail = engineInfo[engineInfo.index(after: slash)...]
+        guard tail.hasSuffix("ms"), let value = UInt64(tail.dropLast(2)) else { return nil }
+        return value
+    }
+
+    /// True when the analysis predates a change to the speed setting.
+    var isStaleForCurrentSpeed: Bool {
+        analysisMovetimeMs != AnalysisSettings.movetimeMs
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var profiles: [PlayerProfile] = []
@@ -325,10 +341,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Start (or re-start) analysis of a game. Runs off the main actor and
-    /// publishes progress; the result is persisted.
-    func analyze(_ game: GameRecord, profile: PlayerProfile) {
+    /// publishes progress; the result is persisted. `force` re-runs even a
+    /// completed analysis (used when the speed setting changed).
+    func analyze(_ game: GameRecord, profile: PlayerProfile, force: Bool = false) {
         let key = Self.analysisKey(game)
-        guard analysisStates[key] == nil || analysisStates[key] == .none || isAnalysisFailed(key) else { return }
+        guard force || analysisStates[key] == nil || analysisStates[key] == .none || isAnalysisFailed(key) else { return }
         analysisStates[key] = .running(fraction: 0)
 
         let movetime = AnalysisSettings.movetimeMs
