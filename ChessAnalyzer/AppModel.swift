@@ -41,22 +41,26 @@ enum AnalysisState: Equatable {
 }
 
 struct AnalysisSettings {
-    static let movetimeDefaults: [String: UInt64] = ["Quick (150 ms)": 150, "Normal (400 ms)": 400, "Deep (1 s)": 1000]
+    static let movetimeDefaults: [String: UInt64] = ["Quick (1 s)": 1_000, "Normal (3 s)": 3_000, "Deep (5 s)": 5_000]
+
+    static let defaultSpeedName = "Normal (3 s)"
 
     /// Analysis speed per position.
     static var movetimeMs: UInt64 {
         get {
-            let raw = UserDefaults.standard.string(forKey: "analysisSpeed") ?? "Normal (400 ms)"
-            return movetimeDefaults[raw] ?? 400
+            let raw = UserDefaults.standard.string(forKey: "analysisSpeed") ?? defaultSpeedName
+            return movetimeDefaults[raw] ?? movetimeDefaults[defaultSpeedName]!
         }
         set {
-            let name = movetimeDefaults.first(where: { $0.value == newValue })?.key ?? "Normal (400 ms)"
+            let name = movetimeDefaults.first(where: { $0.value == newValue })?.key ?? defaultSpeedName
             UserDefaults.standard.set(name, forKey: "analysisSpeed")
         }
     }
 
     static var speedName: String {
-        UserDefaults.standard.string(forKey: "analysisSpeed") ?? "Normal (400 ms)"
+        // Names from older versions may be stored; fall back when unknown.
+        let raw = UserDefaults.standard.string(forKey: "analysisSpeed") ?? defaultSpeedName
+        return movetimeDefaults[raw] == nil ? defaultSpeedName : raw
     }
 
     /// Pause for "find the better move" practice after these classifications.

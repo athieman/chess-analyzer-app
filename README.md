@@ -52,7 +52,8 @@ Re-run `./setup.sh` after changing the engine, the FFI surface, or
    center", "delivers checkmate", …). The previous move's from/to squares are
    highlighted during playback and pauses.
 
-Analysis speed per position is configurable (150 ms / 400 ms / 1 s).
+Analysis speed per position is configurable (Quick 1 s / Normal 3 s / Deep 5 s);
+an 80-move game therefore takes a few minutes at Normal.
 
 ## Architecture
 
