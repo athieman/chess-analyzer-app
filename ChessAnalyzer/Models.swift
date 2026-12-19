@@ -23,9 +23,14 @@ struct PlayerProfile: Codable, Sendable, Identifiable, Equatable {
     var addedAt: Date
     var lastSyncAt: Date?
     var gameCount: Int
-    /// Platform-native cursor for incremental sync (Lichess: last game timestamp;
-    /// chess.com: last archive month URL fetched).
+    /// Sync cursor for incremental fetches; updated on every ingest. Never
+    /// use this for account-age decisions — see `joinedAt`.
     var syncCursor: String?
+    /// When the account was created (from the platform API at add time).
+    /// Download-all uses this to bound archive walks; it is never overwritten
+    /// by syncing. Absent on profiles stored before this field existed
+    /// (decodes to nil; downloads then walk the full history).
+    var joinedAt: Date?
 
     var id: String { "\(platform.rawValue):\(username.lowercased())" }
 
@@ -36,7 +41,8 @@ struct PlayerProfile: Codable, Sendable, Identifiable, Equatable {
         addedAt: Date = Date(),
         lastSyncAt: Date? = nil,
         gameCount: Int = 0,
-        syncCursor: String? = nil
+        syncCursor: String? = nil,
+        joinedAt: Date? = nil
     ) {
         self.platform = platform
         self.username = username
@@ -45,6 +51,7 @@ struct PlayerProfile: Codable, Sendable, Identifiable, Equatable {
         self.lastSyncAt = lastSyncAt
         self.gameCount = gameCount
         self.syncCursor = syncCursor
+        self.joinedAt = joinedAt
     }
 }
 

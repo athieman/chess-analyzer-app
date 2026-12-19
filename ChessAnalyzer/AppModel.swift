@@ -129,13 +129,13 @@ final class AppModel: ObservableObject {
                 throw NSError(domain: "ChessAnalyzer", code: 4, userInfo: [NSLocalizedDescriptionKey: LichessService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
             }
             profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
-                                     syncCursor: Self.dayString(info.createdAt))
+                                     syncCursor: Self.dayString(info.createdAt), joinedAt: info.createdAt)
         case .chesscom:
             guard let info = try await chesscom.profile(username: trimmed) else {
                 throw NSError(domain: "ChessAnalyzer", code: 5, userInfo: [NSLocalizedDescriptionKey: ChessComService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
             }
             profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
-                                    syncCursor: Self.dayString(info.joinedAt))
+                                    syncCursor: Self.dayString(info.joinedAt), joinedAt: info.joinedAt)
         }
         profiles.append(profile)
 
@@ -228,8 +228,8 @@ final class AppModel: ObservableObject {
             switch profile.platform {
             case .lichess:
                 // Page backwards with `since` until a page comes up empty.
-                let createdAt = profile.syncCursor.flatMap(Self.date(fromDayString:))
-                    ?? Date(timeIntervalSince1970: 0)
+                // (joinedAt, never syncCursor — syncing overwrites the cursor.)
+                let createdAt = profile.joinedAt ?? Date(timeIntervalSince1970: 0)
                 var cursor = Date()
                 var emptyPages = 0
                 while !Task.isCancelled, emptyPages < 2, cursor >= createdAt.addingTimeInterval(-86_400 * 30) {
@@ -251,7 +251,9 @@ final class AppModel: ObservableObject {
                 }
             case .chesscom:
                 let archives = try await chesscom.archiveURLs(username: profile.username)
-                let joined = profile.syncCursor.flatMap(Self.date(fromDayString:))
+                // Prune only archives predating account creation; nil (older
+                // profiles) downloads the full history.
+                let joined = profile.joinedAt
                 for (index, url) in archives.enumerated() {
                     if Task.isCancelled { break }
                     if let joined, let month = ChessComService.month(of: url), month < joined.addingTimeInterval(-86_400 * 62) {
