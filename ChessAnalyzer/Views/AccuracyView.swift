@@ -1,4 +1,3 @@
-import ChessAnalyzerCore
 import SwiftUI
 
 /// Post-game accuracy summary: per-side accuracy, classification counts, and
@@ -21,22 +20,22 @@ struct AccuracyView: View {
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                    Text("Analysis: \(analysis.engineInfo) · \(analysis.analyzedAt.formatted(date: .abbreviated, time: .shortened))")
+                    Text("Analysis: \(analysis.engineInfo) · \(Date(timeIntervalSince1970: Double(analysis.analyzedAtMs) / 1000).formatted(date: .abbreviated, time: .shortened))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Section("Move quality") {
-                    ForEach(MoveClassification.allCases.reversed(), id: \.self) { classification in
+                    ForEach(MoveClassification.all.reversed(), id: \.self) { classification in
                         HStack {
                             ClassificationChip(classification: classification)
                             Spacer()
-                            Text("\(analysis.counts(for: "w")[classification.rawValue] ?? 0)")
+                            Text("\(analysis.countsWhite[classification.key] ?? 0)")
                                 .font(.subheadline.monospacedDigit())
                                 .frame(minWidth: 28, alignment: .trailing)
                             Text("–")
                                 .foregroundStyle(.secondary)
-                            Text("\(analysis.counts(for: "b")[classification.rawValue] ?? 0)")
+                            Text("\(analysis.countsBlack[classification.key] ?? 0)")
                                 .font(.subheadline.monospacedDigit())
                                 .frame(minWidth: 28)
                         }
@@ -45,27 +44,25 @@ struct AccuracyView: View {
 
                 Section("Worst moments") {
                     let worst = analysis.plies
-                        .filter { $0.cpLoss ?? 0 >= 150 }
-                        .sorted { ($0.cpLoss ?? 0) > ($1.cpLoss ?? 0) }
+                        .filter { $0.cpLoss >= 150 }
+                        .sorted { $0.cpLoss > $1.cpLoss }
                         .prefix(5)
                     if worst.isEmpty {
                         Text("No major mistakes — a clean game!")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(Array(worst)) { assessment in
+                    ForEach(Array(worst.enumerated()), id: \.offset) { _, assessment in
                         HStack {
-                            Text(plyLabel(assessment.ply))
+                            Text(plyLabel(Int(assessment.ply)))
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                             Text(assessment.san)
                                 .font(.subheadline.weight(.semibold))
                             ClassificationChip(classification: assessment.classification)
                             Spacer()
-                            if let loss = assessment.cpLoss {
-                                Text("−\(loss) cp")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text("−\(Int(assessment.cpLoss)) cp")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -82,7 +79,7 @@ struct AccuracyView: View {
 
     private func accuracyCard(color: String, name: String) -> some View {
         VStack(spacing: 6) {
-            Text(Formatting.accuracyText(analysis.accuracy(for: color)))
+            Text(Formatting.accuracyText(color == "w" ? analysis.accuracyWhite : analysis.accuracyBlack))
                 .font(.title.bold().monospacedDigit())
             Text(name)
                 .font(.caption)

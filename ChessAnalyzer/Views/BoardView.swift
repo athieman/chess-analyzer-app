@@ -1,4 +1,3 @@
-import ChessAnalyzerCore
 import SwiftUI
 
 /// A tap-driven chess board rendered with Unicode pieces.

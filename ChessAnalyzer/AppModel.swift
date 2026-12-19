@@ -1,6 +1,19 @@
 import Foundation
-import ChessAnalyzerCore
 import SwiftUI
+
+/// Adapts a `@Sendable` closure to the UniFFI `AnalysisProgressListener`
+/// protocol (which requires AnyObject + Sendable).
+private final class AnalysisListenerAdapter: AnalysisProgressListener, @unchecked Sendable {
+    private let handler: @Sendable (UInt32, UInt32) -> Void
+
+    init(_ handler: @escaping @Sendable (UInt32, UInt32) -> Void) {
+        self.handler = handler
+    }
+
+    func onProgress(completed: UInt32, total: UInt32) {
+        handler(completed, total)
+    }
+}
 
 /// Per-profile sync/download status surfaced in the UI.
 enum SyncState: Equatable {
@@ -310,13 +323,22 @@ final class AppModel: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
+                // The whole replay + per-position search pipeline runs inside
+                // the Rust engine (analyzeGame); progress flows back through
+                // the listener adapter.
                 let analysis = try await Task.detached(priority: .userInitiated, operation: {
-                    try runGameAnalysis(game, movetimeMs: movetime) { done, total in
+                    let listener = AnalysisListenerAdapter { done, total in
                         let fraction = total > 0 ? Double(done) / Double(total) : 0
                         Task { @MainActor in
                             self.analysisStates[key] = .running(fraction: fraction)
                         }
                     }
+                    return try analyzeGame(
+                        startFen: game.startFen,
+                        movesSan: game.pgnMoves,
+                        movetimeMs: movetime,
+                        listener: listener
+                    )
                 }).value
                 try await store.saveAnalysis(
                     platform: game.platform, username: username, gameId: game.id, analysis: analysis)

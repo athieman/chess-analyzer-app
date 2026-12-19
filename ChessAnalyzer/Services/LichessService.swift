@@ -1,5 +1,4 @@
 import Foundation
-import ChessAnalyzerCore
 
 /// Lichess public API client (no auth needed for public game data).
 ///
@@ -151,7 +150,7 @@ struct LichessService {
             }
 
             let pgn = json["pgn"] as? String
-            let moves = pgn.map { PGN.parse($0).moves } ?? []
+            let moves = pgn.map { parsePgn(text: $0).moves } ?? []
 
             games.append(GameRecord(
                 id: id,

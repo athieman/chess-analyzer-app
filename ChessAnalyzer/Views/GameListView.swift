@@ -1,4 +1,3 @@
-import ChessAnalyzerCore
 import SwiftUI
 
 struct GameListView: View {

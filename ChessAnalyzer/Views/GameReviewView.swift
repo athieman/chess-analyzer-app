@@ -1,5 +1,12 @@
-import ChessAnalyzerCore
 import SwiftUI
+
+/// A game replayed through the Rust engine: UCI moves paired with their SAN,
+/// the position FENs, and any replay error.
+private struct ReplayOutcome {
+    var moves: [(uci: String, san: String)]
+    var fens: [String]
+    var errorMessage: String?
+}
 
 /// One "find the better move" practice session, paused at a bad move.
 struct TrainingSession: Equatable {
@@ -30,8 +37,9 @@ struct GameReviewView: View {
     @State private var showingAccuracy = false
     @State private var celebrate = false
 
-    /// UI-side engine bridge for board interaction (short calls only).
-    private let bridge = HobbesBridge()
+    /// UI-side engine instance for board interaction in training mode
+    /// (short setFen/legalMoves calls only).
+    private let engine = ChessEngine()
 
     // MARK: Derived state
 
@@ -45,7 +53,17 @@ struct GameReviewView: View {
 
     private var currentAssessment: MoveAssessment? {
         guard ply >= 1, ply <= moves.count else { return nil }
-        return analysis?.plies.first(where: { $0.ply == ply })
+        return assessment(at: ply)
+    }
+
+    /// Assessment for a 1-based ply (the FFI records carry UInt32 plies).
+    private func assessment(at ply: Int) -> MoveAssessment? {
+        analysis?.plies.first(where: { Int($0.ply) == ply })
+    }
+
+    /// Overall accuracy for a side ("w"/"b") from the Rust-computed record.
+    private func accuracy(for color: String, in analysis: GameAnalysis) -> Double? {
+        color == "w" ? analysis.accuracyWhite : analysis.accuracyBlack
     }
 
     private var lastMove: (from: String, to: String)? {
@@ -57,7 +75,7 @@ struct GameReviewView: View {
     /// The best-move arrow shown while a training result is displayed.
     private var bestArrow: (from: String, to: String)? {
         guard let training, case .result = training.phase,
-              let assessment = analysis?.plies.first(where: { $0.ply == training.ply }),
+              let assessment = assessment(at: training.ply),
               let best = assessment.bestUci, best.count >= 4 else { return nil }
         return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
     }
@@ -163,7 +181,7 @@ struct GameReviewView: View {
     private func accuracyPill(color: String, analysis: GameAnalysis) -> some View {
         let background: Color = color == "w" ? Color.gray.opacity(0.15) : Color.black.opacity(0.75)
         let foreground: Color = color == "w" ? .primary : .white
-        return Text(Formatting.accuracyText(analysis.accuracy(for: color)))
+        return Text(Formatting.accuracyText(accuracy(for: color, in: analysis)))
             .font(.caption.bold().monospacedDigit())
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -213,14 +231,14 @@ struct GameReviewView: View {
     private var currentMoveBanner: some View {
         HStack(spacing: 8) {
             if let assessment = currentAssessment {
-                Text(plyLabel(assessment.ply))
+                Text(plyLabel(Int(assessment.ply)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                 Text(assessment.san)
                     .font(.headline)
                 ClassificationChip(classification: assessment.classification)
-                if let loss = assessment.cpLoss, loss > 0 {
-                    Text("−\(loss) cp")
+                if assessment.cpLoss > 0 {
+                    Text("−\(Int(assessment.cpLoss)) cp")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -261,7 +279,7 @@ struct GameReviewView: View {
     }
 
     private func moveChip(ply: Int, label: String, san: String?) -> some View {
-        let assessment = san == nil ? nil : analysis?.plies.first(where: { $0.ply == ply })
+        let assessment = san == nil ? nil : assessment(at: ply)
         let isCurrent = ply == self.ply
         return Button {
             jump(to: ply)
@@ -313,7 +331,7 @@ struct GameReviewView: View {
 
     @ViewBuilder
     private func trainingPanel(_ session: TrainingSession) -> some View {
-        let assessment = analysis?.plies.first(where: { $0.ply == session.ply })
+        let assessment = assessment(at: session.ply)
         VStack(alignment: .leading, spacing: 10) {
             switch session.phase {
             case .asking:
@@ -345,7 +363,7 @@ struct GameReviewView: View {
                     Text("You played \(userMove); the best move was \(assessment?.bestSan ?? "?").")
                         .font(.subheadline)
                 }
-                if let explanation = assessment?.explanation ?? assessment.flatMap({ explainFallback($0) }) {
+                if let explanation = assessment?.explanation ?? fallbackExplanation(assessment) {
                     Text(explanation)
                         .font(.subheadline)
                         .padding(10)
@@ -387,25 +405,32 @@ struct GameReviewView: View {
         return color == "White" ? game.white : game.black
     }
 
-    private func explainFallback(_ assessment: MoveAssessment) -> String? {
-        guard let bestSan = assessment.bestSan else { return nil }
-        return Explainer.explainBestMove(ExplanationContext(
-            bestSan: bestSan,
-            evalBestCp: assessment.evalBeforeCp,
-            evalPlayedCp: assessment.evalAfterCp,
-            ply: assessment.ply,
-            playedSan: assessment.san
-        ))
+    /// Generic explanation when the engine didn't precompute one.
+    private func fallbackExplanation(_ assessment: MoveAssessment?) -> String? {
+        guard let bestSan = assessment?.bestSan else { return nil }
+        return "The engine's top choice here is \(bestSan)."
     }
 
     // MARK: Loading
 
+    /// Replay the game's SAN moves through the Rust engine (off the main
+    /// actor), zipping the resulting UCI moves with the original SAN.
+    private func loadReplay() async -> (moves: [(uci: String, san: String)], fens: [String], errorMessage: String?) {
+        await Task.detached(priority: .userInitiated, operation: {
+            let result = replayGame(startFen: game.startFen, movesSan: game.pgnMoves)
+            guard result.errorMessage == nil, result.failedAtPly == nil else {
+                let detail = result.errorMessage ?? "replay failed at ply \(result.failedAtPly.map { Int($0) } ?? -1)"
+                return ([(uci: "", san: "")], [], "cannot replay this game: \(detail)")
+            }
+            let moves = zip(result.moves, game.pgnMoves).map { (uci: $0.0, san: $0.1) }
+            return (moves, result.fens, nil)
+        }).value
+    }
+
     private func load() async {
         if replay == nil {
-            let outcome = await Task.detached(priority: .userInitiated, operation: {
-                replayGame(game)
-            }).value
-            replay = outcome
+            let outcome = await loadReplay()
+            replay = ReplayOutcome(moves: outcome.moves, fens: outcome.fens, errorMessage: outcome.errorMessage)
             replayError = outcome.errorMessage
         }
         analysis = await model.fetchAnalysis(game, profile: profile)
@@ -462,10 +487,9 @@ struct GameReviewView: View {
     /// haven't been practiced yet.
     private func maybeStartTraining() {
         guard AnalysisSettings.trainingEnabled,
-              let analysis,
               ply >= 1, ply <= moves.count,
               !trainedPlies.contains(ply),
-              let assessment = analysis.plies.first(where: { $0.ply == ply }),
+              let assessment = assessment(at: ply),
               let classification = assessment.classification
         else { return }
 
@@ -513,8 +537,8 @@ struct GameReviewView: View {
         }
 
         // First tap: select a piece that has legal moves from this square.
-        try? bridge.setFen(fen)
-        let legal = (try? bridge.legalMoves()) ?? []
+        try? engine.setFen(fen: fen)
+        let legal = (try? engine.legalMovesDetailed()) ?? []
         let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
         if fromSquareMoves.isEmpty {
             selectedSquare = nil
@@ -527,7 +551,7 @@ struct GameReviewView: View {
 
     private func submitUserMove(_ uci: String) {
         guard let session = training,
-              let assessment = analysis?.plies.first(where: { $0.ply == session.ply })
+              let assessment = assessment(at: session.ply)
         else { return }
 
         // Legality is guaranteed by construction: the tapped target came from
@@ -537,9 +561,9 @@ struct GameReviewView: View {
         let best = assessment.bestUci ?? ""
         let correct = !best.isEmpty && (uci == best || bestUciMatches(uci: uci, best: best))
 
-        // Display the user's move in SAN (the bridge sits at the training
-        // position, set when the piece was selected).
-        let userSan = (try? bridge.legalMoves())?
+        // Display the user's move in SAN (the engine instance sits at the
+        // training position, set when the piece was selected).
+        let userSan = (try? engine.legalMovesDetailed())?
             .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })?.san ?? uci
         training = TrainingSession(ply: session.ply, phase: .result(userMove: userSan, correct: correct))
         selectedSquare = nil

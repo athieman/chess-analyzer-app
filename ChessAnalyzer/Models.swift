@@ -1,13 +1,13 @@
 import Foundation
 
 /// Supported game sources. Both expose public, no-auth APIs keyed by username.
-public enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
+enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
     case lichess
     case chesscom
 
-    public var id: String { rawValue }
+    var id: String { rawValue }
 
-    public var displayName: String {
+    var displayName: String {
         switch self {
         case .lichess: return "Lichess"
         case .chesscom: return "Chess.com"
@@ -16,20 +16,20 @@ public enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
 }
 
 /// A user-added account to track.
-public struct PlayerProfile: Codable, Sendable, Identifiable, Equatable {
-    public var platform: Platform
-    public var username: String
-    public var displayName: String?
-    public var addedAt: Date
-    public var lastSyncAt: Date?
-    public var gameCount: Int
+struct PlayerProfile: Codable, Sendable, Identifiable, Equatable {
+    var platform: Platform
+    var username: String
+    var displayName: String?
+    var addedAt: Date
+    var lastSyncAt: Date?
+    var gameCount: Int
     /// Platform-native cursor for incremental sync (Lichess: last game timestamp;
     /// chess.com: last archive month URL fetched).
-    public var syncCursor: String?
+    var syncCursor: String?
 
-    public var id: String { "\(platform.rawValue):\(username.lowercased())" }
+    var id: String { "\(platform.rawValue):\(username.lowercased())" }
 
-    public init(
+    init(
         platform: Platform,
         username: String,
         displayName: String? = nil,
@@ -49,14 +49,14 @@ public struct PlayerProfile: Codable, Sendable, Identifiable, Equatable {
 }
 
 /// Normalized game outcome from White's perspective.
-public enum GameResult: String, Codable, Sendable, CaseIterable {
+enum GameResult: String, Codable, Sendable, CaseIterable {
     case whiteWin = "w"
     case blackWin = "b"
     case draw = "d"
     /// Unknown / in progress / not applicable.
     case unknown = "*"
 
-    public var label: String {
+    var label: String {
         switch self {
         case .whiteWin: return "1-0"
         case .blackWin: return "0-1"
@@ -68,25 +68,25 @@ public enum GameResult: String, Codable, Sendable, CaseIterable {
 
 /// One downloaded game. `pgnMoves` holds the main-line SAN moves (comments and
 /// variations stripped); everything needed for display and replay.
-public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
+struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     /// Platform-native game id, unique per platform.
-    public var id: String
-    public var platform: Platform
-    public var url: String?
-    public var white: String
-    public var black: String
-    public var whiteRating: Int?
-    public var blackRating: Int?
-    public var result: GameResult
+    var id: String
+    var platform: Platform
+    var url: String?
+    var white: String
+    var black: String
+    var whiteRating: Int?
+    var blackRating: Int?
+    var result: GameResult
     /// Time control label, e.g. "180+2" (chess.com) or "10+0" / "3.0" (Lichess).
-    public var timeControl: String?
-    public var endTime: Date?
+    var timeControl: String?
+    var endTime: Date?
     /// Position the game starts from; nil means the standard start position.
-    public var startFen: String?
+    var startFen: String?
     /// Main-line moves in SAN, without +/# annotations (replay-ready).
-    public var pgnMoves: [String]
+    var pgnMoves: [String]
 
-    public init(
+    init(
         id: String,
         platform: Platform,
         url: String? = nil,
@@ -115,12 +115,51 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     }
 
     /// Stable storage key component.
-    public var storageName: String { id }
+    var storageName: String { id }
 
     /// Color ("w"/"b") of the given username in this game, if present.
-    public func color(of username: String) -> String? {
+    func color(of username: String) -> String? {
         if white.lowercased() == username.lowercased() { return "w" }
         if black.lowercased() == username.lowercased() { return "b" }
         return nil
+    }
+}
+
+/// Minimal FEN reader for board display and side-to-move detection.
+enum Fen {
+    static let startpos = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+    /// Piece placement as a map from square (e.g. "e4") to piece character
+    /// (uppercase = white). Returns nil for a malformed board section.
+    static func placement(_ fen: String) -> [String: Character]? {
+        let fields = fen.split(separator: " ", maxSplits: 1).map(String.init)
+        guard let boardPart = fields.first else { return nil }
+        var squares: [String: Character] = [:]
+        var rank = 8
+        var file = 0
+        for c in boardPart {
+            switch c {
+            case "/":
+                rank -= 1
+                file = 0
+                if rank < 1 { return nil }
+            case "1"..."8":
+                file += Int(String(c))!
+                if file > 8 { return nil }
+            default:
+                guard file <= 8, rank >= 1 else { return nil }
+                let fileChar = Character(UnicodeScalar(UInt8(97 + file)))
+                squares["\(fileChar)\(rank)"] = c
+                file += 1
+            }
+        }
+        // After the eighth rank field the rank counter still reads 1 (only
+        // '/' decrements it) and the file counter has reached 8.
+        return rank == 1 && file == 8 ? squares : nil
+    }
+
+    /// "w" or "b": side to move. Defaults to white on malformed input.
+    static func sideToMove(_ fen: String) -> String {
+        fen.split(separator: " ").dropFirst().first.map(String.init) == "b" ? "b" : "w"
     }
 }

@@ -1,9 +1,52 @@
-import ChessAnalyzerCore
 import SwiftUI
 
 // MARK: - Classification visuals
 
 extension MoveClassification {
+    /// Stable key matching the Rust `MoveClassification::as_str` values; used
+    /// to index the analysis record's per-side count dictionaries.
+    var key: String {
+        switch self {
+        case .brilliant: return "brilliant"
+        case .best: return "best"
+        case .excellent: return "excellent"
+        case .good: return "good"
+        case .inaccuracy: return "inaccuracy"
+        case .mistake: return "mistake"
+        case .blunder: return "blunder"
+        }
+    }
+
+    /// UniFFI-generated enums don't get CaseIterable; list them explicitly.
+    static let all: [MoveClassification] = [
+        .brilliant, .best, .excellent, .good, .inaccuracy, .mistake, .blunder,
+    ]
+
+    /// chess.com-like symbol shown next to the move.
+    var symbol: String {
+        switch self {
+        case .brilliant: return "!!"
+        case .best: return "!"
+        case .excellent: return "!"
+        case .good: return ""
+        case .inaccuracy: return "?!"
+        case .mistake: return "?"
+        case .blunder: return "??"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .brilliant: return "Brilliant"
+        case .best: return "Best"
+        case .excellent: return "Excellent"
+        case .good: return "Good"
+        case .inaccuracy: return "Inaccuracy"
+        case .mistake: return "Mistake"
+        case .blunder: return "Blunder"
+        }
+    }
+
     /// chess.com-inspired colour for the classification chip.
     var tint: Color {
         switch self {

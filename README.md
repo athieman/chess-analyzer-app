@@ -56,25 +56,28 @@ Analysis speed per position is configurable (150 ms / 400 ms / 1 s).
 ```
 ChessAnalyzer/             SwiftUI app target
   AppModel.swift           profiles, sync orchestration, analysis state
+  Models.swift             platform models (profiles, games) + FEN reader
   Store.swift              JSON persistence (profiles, games, analyses)
   Services/                LichessService, ChessComService (public APIs)
-  Engine/HobbesBridge.swift  UniFFI bindings -> core protocols
   Views/                   profile list, game list, review, board, accuracy
-ChessAnalyzerCore/         engine-agnostic Swift package (23 unit tests)
-  PGN.swift                PGN parsing (comments/variations/NAGs/promotions)
-  Replay.swift             SAN -> UCI replay via a MoveResolver protocol
-  Classification.swift     cp-loss bands, accuracy curve
-  AnalysisPipeline.swift   per-ply losses, classifications, explanations
-  Explainer.swift          rule-based "why is this the best move"
 project.yml                xcodegen spec
 setup.sh                   engine artifacts + project generation
 ```
 
-The core package has no chess-engine dependency: it talks to the engine
-through the `MoveResolver` / `PositionAnalyzer` protocols, which
-`HobbesBridge` implements on top of the generated UniFFI Swift API. That
-keeps all the tricky logic (PGN parsing, loss maths, classification,
-explanations) unit-testable on the Mac with `swift test`.
+All chess-domain logic lives in the Rust engine and crosses the UniFFI
+boundary — the Swift app is platform glue only (HTTP services, storage, UI):
+
+- `parsePgn(text:)` — PGN parsing (comments/variations/NAGs/promotions)
+- `replayGame(startFen:movesSan:)` — SAN → UCI replay with position FENs
+- `analyzeGame(startFen:movesSan:movetimeMs:listener:)` — the full pipeline:
+  per-ply losses, chess.com-style classifications, per-side accuracy, and
+  rule-based explanations, with progress callbacks
+
+That keeps one implementation of the tricky logic (PGN parsing, loss maths,
+classification, explanations), unit-tested in the engine's Rust test suite.
+A future Android app reuses the same logic via generated Kotlin bindings
+(`make kotlin-bindings` in the engine repo + cargo-ndk); only the HTTP,
+storage, and UI layers would be written per platform.
 
 ## Notes and known limitations
 
@@ -82,9 +85,9 @@ explanations) unit-testable on the Mac with `swift test`.
   `Retry-After`; Lichess paging is gentle and retries once on 429.
 - **Classification/accuracy** are chess.com-*style* approximations: the
   exact bands and accuracy formula chess.com uses are not public. Bands and
-  the accuracy curve live in `Classification.swift` and are documented
-  there. "Brilliant" is approximated (a quiet engine-best move that
-  sacrifices material while the position stays sound).
+  the accuracy curve live in the engine's `src/analysis/classification.rs`
+  and are documented there. "Brilliant" is approximated (a quiet engine-best
+  move that sacrifices material while the position stays sound).
 - **No opening-book detection**, so there is no "Book" classification —
   offline book data would be needed.
 - **Standard rules only**: Chess960/variant games from chess.com archives

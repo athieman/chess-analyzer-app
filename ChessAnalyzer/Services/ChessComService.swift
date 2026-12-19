@@ -1,5 +1,4 @@
 import Foundation
-import ChessAnalyzerCore
 
 /// chess.com public API client (no auth needed for public game data).
 ///
@@ -82,7 +81,7 @@ struct ChessComService {
         else { return nil }
 
         let pgn = json["pgn"] as? String
-        let moves = pgn.map { PGN.parse($0).moves } ?? []
+        let moves = pgn.map { parsePgn(text: $0).moves } ?? []
         let result = normalizeResult(
             white: whiteInfo["result"] as? String,
             black: blackInfo["result"] as? String
