@@ -360,19 +360,15 @@ final class AppModel: ObservableObject {
     /// Merge fetched games into storage and published state. Re-fetched ids
     /// replace their stored records (so fields added in newer app versions,
     /// like end reasons, backfill on re-download).
+    ///
+    /// Published state is rebuilt from the store after writing, never merged
+    /// into the in-memory list: a sync that races the startup load (reading
+    /// thousands of game files takes seconds) used to see an empty in-memory
+    /// list and clobber both the displayed games and the persisted count with
+    /// just the freshly fetched batch.
     private func ingest(_ profile: PlayerProfile, _ fetched: [GameRecord]) async throws {
-        let existing = games[profile.id] ?? []
         try await store.saveGames(platform: profile.platform, username: profile.username, fetched)
-
-        var merged = existing
-        for game in fetched {
-            if let index = merged.firstIndex(where: { $0.id == game.id }) {
-                merged[index] = game
-            } else {
-                merged.append(game)
-            }
-        }
-        merged.sort { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
+        let merged = await store.loadGames(platform: profile.platform, username: profile.username)
         games[profile.id] = merged
 
         var updated = profile
