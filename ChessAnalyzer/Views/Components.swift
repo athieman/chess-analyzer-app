@@ -136,19 +136,6 @@ enum Formatting {
 // MARK: - Board helpers
 
 enum BoardRendering {
-    /// Filled glyphs for both colours; white pieces are drawn in white with a
-    /// dark outline shadow, black in near-black.
-    static func glyph(for piece: Character) -> String {
-        let map: [Character: String] = [
-            "k": "♚", "q": "♛", "r": "♜", "b": "♝", "n": "♞", "p": "♟",
-        ]
-        return map[Character(piece.lowercased())] ?? "?"
-    }
-
-    static func isWhite(_ piece: Character) -> Bool {
-        piece.isUppercase
-    }
-
     /// Square colour for a board square like "e4".
     static func isLightSquare(_ square: String) -> Bool {
         guard let file = square.first, let rank = square.last,

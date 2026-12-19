@@ -76,7 +76,12 @@ struct BoardView: View {
                 .fill(base)
                 .overlay {
                     if isHighlighted {
-                        Rectangle().fill(Color.yellow.opacity(0.40))
+                        // Previous move: clear tint plus a ring so the from
+                        // and to squares stand out on both square colors.
+                        Rectangle().fill(Color.yellow.opacity(0.42))
+                        Rectangle()
+                            .stroke(Color(red: 0.95, green: 0.78, blue: 0.10),
+                                    lineWidth: max(2, size * 0.055))
                     }
                     if isSelected {
                         Rectangle().fill(Color.green.opacity(0.45))
@@ -84,12 +89,8 @@ struct BoardView: View {
                 }
 
             if let piece {
-                Text(BoardRendering.glyph(for: piece))
-                    .font(.system(size: size * 0.72))
-                    .foregroundStyle(
-                        BoardRendering.isWhite(piece) ? Color.white : Color(red: 0.10, green: 0.10, blue: 0.12)
-                    )
-                    .shadow(color: .black.opacity(0.55), radius: 0.6, x: 0.4, y: 0.4)
+                ChessPieceShape(piece: piece)
+                    .padding(size * 0.10)
             }
 
             // Legal-move dots

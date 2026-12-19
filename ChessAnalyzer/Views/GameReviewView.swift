@@ -215,11 +215,20 @@ struct GameReviewView: View {
             lastMove: training == nil ? lastMove : nil,
             selectedSquare: selectedSquare,
             legalTargets: legalTargets,
-            highlightSquares: [],
+            highlightSquares: trainingHighlight,
             arrow: bestArrow,
             interactive: training != nil,
             onSquareTap: handleBoardTap
         )
+    }
+
+    /// From/to squares of the move that triggered the training pause, so the
+    /// board shows what was just played while asking for the improvement.
+    private var trainingHighlight: [String] {
+        guard let training, training.ply >= 1, training.ply - 1 < moves.count else { return [] }
+        let uci = moves[training.ply - 1].uci
+        guard uci.count >= 4 else { return [] }
+        return [String(uci.prefix(2)), String(uci.suffix(2))]
     }
 
     /// During training the board shows the position *before* the bad move.
@@ -497,6 +506,16 @@ struct GameReviewView: View {
             ? [.mistake, .blunder, .inaccuracy]
             : [.mistake, .blunder]
         guard triggers.contains(classification) else { return }
+
+        // By default only the profile player's own moves are practiced; the
+        // setting widens it to the opponent's moves as well.
+        let moverColor = assessment.color.lowercased()
+        if let playerColor = game.color(of: profile.username),
+           (moverColor == "w" || moverColor == "b"),
+           moverColor != playerColor,
+           !AnalysisSettings.trainingIncludesOpponentMoves {
+            return
+        }
 
         trainedPlies.insert(ply)
         selectedSquare = nil

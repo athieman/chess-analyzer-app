@@ -43,11 +43,14 @@ Re-run `./setup.sh` after changing the engine, the FFI surface, or
    "Analyze"). The summary bar shows both sides' accuracy; tap it for the
    full breakdown (classification counts, worst moments).
 5. **Training mode** — during playback the game pauses on mistakes and
-   blunders (inaccuracies too, if enabled in Settings) and asks you to find
-   the improvement on the board. Find the engine's best move for a
-   congratulation; otherwise the best move is shown on the board with an
-   arrow and explained in plain chess language ("wins material", "develops
-   a piece toward the center", "delivers checkmate", …).
+   blunders (inaccuracies too, if enabled) and asks you to find the
+   improvement on the board. By default only your own moves pause the game;
+   enable "Include opponent's moves" to also find the best moves for your
+   opponent's mistakes. Find the engine's best move for a congratulation;
+   otherwise the best move is shown on the board with an arrow and explained
+   in plain chess language ("wins material", "develops a piece toward the
+   center", "delivers checkmate", …). The previous move's from/to squares are
+   highlighted during playback and pauses.
 
 Analysis speed per position is configurable (150 ms / 400 ms / 1 s).
 
@@ -60,6 +63,8 @@ ChessAnalyzer/             SwiftUI app target
   Store.swift              JSON persistence (profiles, games, analyses)
   Services/                LichessService, ChessComService (public APIs)
   Views/                   profile list, game list, review, board, accuracy
+  Views/ChessPieceShape.swift  vector chess pieces (no font glyphs)
+  Assets.xcassets          app icon (pawn-takes-queen artwork)
 project.yml                xcodegen spec
 setup.sh                   engine artifacts + project generation
 ```

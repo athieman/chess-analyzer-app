@@ -35,7 +35,9 @@ struct ProfileListView: View {
                     Toggle("Pause to find better moves", isOn: trainingEnabledBinding)
                     Toggle("Include inaccuracies", isOn: inaccuraciesBinding)
                         .disabled(!AnalysisSettings.trainingEnabled)
-                    Text("When a mistake or blunder appears in playback, the game pauses and asks you to find the improvement. Hobbes confirms your find or explains the best move.")
+                    Toggle("Include opponent's moves", isOn: opponentMovesBinding)
+                        .disabled(!AnalysisSettings.trainingEnabled)
+                    Text("When a mistake or blunder appears in playback, the game pauses and asks you to find the improvement. By default only your own moves pause the game; turn on \"Include opponent's moves\" to also find the best moves for your opponent's mistakes. Hobbes confirms your find or explains the best move.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -79,6 +81,13 @@ struct ProfileListView: View {
         Binding(
             get: { AnalysisSettings.trainingIncludesInaccuracies },
             set: { AnalysisSettings.trainingIncludesInaccuracies = $0 }
+        )
+    }
+
+    private var opponentMovesBinding: Binding<Bool> {
+        Binding(
+            get: { AnalysisSettings.trainingIncludesOpponentMoves },
+            set: { AnalysisSettings.trainingIncludesOpponentMoves = $0 }
         )
     }
 }

@@ -71,6 +71,13 @@ struct AnalysisSettings {
         get { UserDefaults.standard.bool(forKey: "trainingIncludesInaccuracies") }
         set { UserDefaults.standard.set(newValue, forKey: "trainingIncludesInaccuracies") }
     }
+
+    /// Whether the training pause also covers the opponent's bad moves
+    /// (default: off — only the profile player's own moves are practiced).
+    static var trainingIncludesOpponentMoves: Bool {
+        get { UserDefaults.standard.bool(forKey: "trainingIncludesOpponentMoves") }
+        set { UserDefaults.standard.set(newValue, forKey: "trainingIncludesOpponentMoves") }
+    }
 }
 
 @MainActor
