@@ -25,8 +25,14 @@ targets:
       - framework: Frameworks/HobbesChessEngine.xcframework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.chessanalyzer.app
+        # com.chessanalyzer.app is taken by another developer on the
+        # portal; identifiers are globally unique.
+        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzer
         PRODUCT_NAME: ChessAnalyzer
+        # Personal development team for device installs (Xcode registers
+        # the connected device automatically with -allowProvisioningUpdates).
+        DEVELOPMENT_TEAM: AWAYFPB9X3
+        CODE_SIGN_STYLE: Automatic
         # Home-screen name (PRODUCT_NAME stays space-free for the binary).
         INFOPLIST_KEY_CFBundleDisplayName: Chess Analyzer
         GENERATE_INFOPLIST_FILE: YES
