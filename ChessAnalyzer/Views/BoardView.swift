@@ -71,9 +71,17 @@ struct BoardView: View {
 
     @ViewBuilder
     private func squareView(_ square: String, size: CGFloat) -> some View {
-        let base: Color = BoardRendering.isLightSquare(square)
+        let isLight = BoardRendering.isLightSquare(square)
+        let base: Color = isLight
             ? Color(red: 0.93, green: 0.87, blue: 0.75)
             : Color(red: 0.70, green: 0.55, blue: 0.40)
+        // Board-edge coordinates: opposite the square color for contrast.
+        let coordColor: Color = isLight
+            ? Color(red: 0.44, green: 0.32, blue: 0.20)
+            : Color(red: 0.94, green: 0.89, blue: 0.77)
+        // Leftmost column / bottom row follow the current orientation.
+        let isLeftColumn = displayFiles.first == square.first
+        let isBottomRow = displayRanks.last == String(square.last ?? " ")
 
         let piece = placement[square]
         let isSelected = square == selectedSquare
@@ -116,6 +124,28 @@ struct BoardView: View {
                         .stroke(Color.gray.opacity(0.55), lineWidth: size * 0.08)
                         .padding(size * 0.06)
                 }
+            }
+
+            // Board-edge coordinates (lichess style): rank numbers on the
+            // left column's top-left, file letters on the bottom row's
+            // bottom-right.
+            if isLeftColumn {
+                Text(square.last.map(String.init) ?? "")
+                    .font(.system(size: size * 0.17, weight: .semibold))
+                    .foregroundStyle(coordColor)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity,
+                           alignment: .topLeading)
+                    .padding(.leading, size * 0.06)
+                    .padding(.top, size * 0.04)
+            }
+            if isBottomRow {
+                Text(square.first.map(String.init) ?? "")
+                    .font(.system(size: size * 0.17, weight: .semibold))
+                    .foregroundStyle(coordColor)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity,
+                           alignment: .bottomTrailing)
+                    .padding(.trailing, size * 0.06)
+                    .padding(.bottom, size * 0.04)
             }
 
             // Gold crown on the winner's king (top-right). When a
