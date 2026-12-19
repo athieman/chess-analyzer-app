@@ -15,7 +15,7 @@ struct GameListView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     statsLine
-                    HStack {
+                    HStack(alignment: .firstTextBaseline) {
                         Button {
                             Task { await model.syncProfile(profile) }
                         } label: {
@@ -35,18 +35,25 @@ struct GameListView: View {
                                 model.cancelDownloadAll(profile)
                             }
                         }
+                        Spacer()
+                        Text("\(games.count) games")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     .font(.subheadline)
                 }
                 .padding(.vertical, 4)
             }
 
-            Section("\(games.count) games") {
-                ForEach(games) { game in
-                    NavigationLink {
-                        GameReviewView(game: game, profile: profile)
-                    } label: {
-                        GameRow(game: game, profile: profile)
+            // Games grouped by month, newest first.
+            ForEach(groupedGames, id: \.header) { group in
+                Section(group.header) {
+                    ForEach(group.games) { game in
+                        NavigationLink {
+                            GameReviewView(game: game, profile: profile)
+                        } label: {
+                            GameRow(game: game, profile: profile)
+                        }
                     }
                 }
             }
@@ -67,6 +74,36 @@ struct GameListView: View {
             Text("This walks the full archive and can take a while. Progress is shown on the account row; you can cancel at any time.")
         }
     }
+
+    /// Games bucketed by calendar month (newest month first), preserving the
+    /// newest-first order within each bucket. Games without an end time
+    /// collect under "Undated" at the bottom.
+    private var groupedGames: [(header: String, games: [GameRecord])] {
+        let calendar = Calendar.current
+        var buckets: [Date: [GameRecord]] = [:]
+        var undated: [GameRecord] = []
+        for game in games {
+            guard let end = game.endTime else {
+                undated.append(game)
+                continue
+            }
+            let key = calendar.date(from: calendar.dateComponents([.year, .month], from: end)) ?? end
+            buckets[key, default: []].append(game)
+        }
+        var result = buckets
+            .sorted { $0.key > $1.key }
+            .map { (Self.monthFormatter.string(from: $0.key), $0.value) }
+        if !undated.isEmpty {
+            result.append(("Undated", undated))
+        }
+        return result
+    }
+
+    private static let monthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMMM yyyy"
+        return formatter
+    }()
 
     private var isBusy: Bool {
         if case .syncing = model.syncStates[profile.id] { return true }
