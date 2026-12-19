@@ -203,10 +203,12 @@ struct BoardView: View {
                 let ux = dx / length
                 let uy = dy / length
                 // `size` is the whole board; scale features by one square.
+                // Deliberately slim and see-through: suggestions annotate,
+                // they should not obscure the position.
                 let square = size / 8
-                let headLength = square * 0.62
-                let headWidth = square * 0.80
-                let shaftWidth = square * 0.34
+                let headLength = square * 0.52
+                let headWidth = square * 0.58
+                let shaftWidth = square * 0.20
                 let shaftStart = CGPoint(x: start.x + ux * square * 0.10, y: start.y + uy * square * 0.10)
                 let shaftEnd = CGPoint(x: end.x - ux * headLength * 0.8, y: end.y - uy * headLength * 0.8)
 
@@ -228,14 +230,14 @@ struct BoardView: View {
                 let blue = Color(red: 0.15, green: 0.55, blue: 0.95)
                 ZStack {
                     // Thin white casing so the arrow reads on dark squares.
-                    shaft.stroke(Color.white.opacity(0.9),
-                                 style: StrokeStyle(lineWidth: shaftWidth + square * 0.10, lineCap: .round))
-                    head.stroke(Color.white.opacity(0.9),
-                                style: StrokeStyle(lineWidth: square * 0.09, lineJoin: .round))
+                    shaft.stroke(Color.white.opacity(0.85),
+                                 style: StrokeStyle(lineWidth: shaftWidth + square * 0.06, lineCap: .round))
+                    head.stroke(Color.white.opacity(0.85),
+                                style: StrokeStyle(lineWidth: square * 0.05, lineJoin: .round))
                     shaft.stroke(blue, style: StrokeStyle(lineWidth: shaftWidth, lineCap: .round))
                     head.fill(blue)
                 }
-                .opacity(0.92)
+                .opacity(0.6)
             }
         }
     }

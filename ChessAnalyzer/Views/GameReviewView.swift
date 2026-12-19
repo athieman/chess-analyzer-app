@@ -8,6 +8,18 @@ private struct ReplayOutcome {
     var errorMessage: String?
 }
 
+/// A move explored beyond the game's final position.
+private struct ExplorationStep: Identifiable {
+    let id = UUID()
+    let uci: String
+    let san: String
+    /// Position after this move.
+    let fen: String
+    /// Engine suggestion at this position (nil while searching).
+    var bestUci: String?
+    var bestSan: String?
+}
+
 /// One "find the better move" practice session, paused at a bad move.
 struct TrainingSession: Equatable {
     /// 1-based ply of the bad move being reviewed.
@@ -35,6 +47,13 @@ struct GameReviewView: View {
     @State private var selectedSquare: String?
     @State private var legalTargets: [String] = []
     @State private var celebrate = false
+    /// Moves explored beyond the game's final position — positions that were
+    /// not actually played, analyzed on demand with best-move arrows.
+    @State private var exploration: [ExplorationStep] = []
+    /// Engine suggestion at the game's final position (computed lazily).
+    @State private var endBestUci: String?
+    @State private var endBestSan: String?
+    @State private var endBestLoading = false
     /// Toggled by the Flip board button; default orientation shows the
     /// player's own side at the bottom.
     @State private var boardFlipped = false
@@ -48,9 +67,14 @@ struct GameReviewView: View {
     private var moves: [(uci: String, san: String)] { replay?.moves ?? [] }
     private var fens: [String] { replay?.fens ?? [] }
 
+    /// Total position count: the game plus any explored moves beyond it.
+    private var totalPlies: Int { moves.count + exploration.count }
+
     private var currentFen: String {
-        guard ply < fens.count else { return fens.last ?? Fen.startpos }
-        return fens[ply]
+        if ply < fens.count { return fens[ply] }
+        let idx = ply - moves.count - 1
+        guard idx >= 0, idx < exploration.count else { return fens.last ?? Fen.startpos }
+        return exploration[idx].fen
     }
 
     private var currentAssessment: MoveAssessment? {
@@ -64,8 +88,17 @@ struct GameReviewView: View {
     }
 
     private var lastMove: (from: String, to: String)? {
-        guard ply >= 1, ply <= moves.count else { return nil }
-        let uci = moves[ply - 1].uci
+        guard ply >= 1 else { return nil }
+        let uci: String
+        if ply <= moves.count {
+            guard ply - 1 < moves.count else { return nil }
+            uci = moves[ply - 1].uci
+        } else {
+            let idx = ply - moves.count - 1
+            guard idx >= 0, idx < exploration.count else { return nil }
+            uci = exploration[idx].uci
+        }
+        guard uci.count >= 4 else { return nil }
         return (String(uci.prefix(2)), String(uci.suffix(2)))
     }
 
@@ -74,6 +107,21 @@ struct GameReviewView: View {
         guard let training, case .result = training.phase,
               let assessment = assessment(at: training.ply),
               let best = assessment.bestUci, best.count >= 4 else { return nil }
+        return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
+    }
+
+    /// Best-move arrow for positions at or beyond the game's end: the
+    /// engine suggestion for the final position and for explored moves.
+    private var suggestionArrow: (from: String, to: String)? {
+        guard training == nil, ply >= moves.count else { return nil }
+        let best: String?
+        if ply == moves.count {
+            best = endBestUci
+        } else {
+            let idx = ply - moves.count - 1
+            best = (idx >= 0 && idx < exploration.count) ? exploration[idx].bestUci : nil
+        }
+        guard let best, best.count >= 4 else { return nil }
         return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
     }
 
@@ -114,6 +162,13 @@ struct GameReviewView: View {
             }
         }
         .onDisappear { autoPlayTask?.cancel() }
+        .onChange(of: ply) { newValue in
+            // First arrival at the final position: compute the suggestion
+            // arrow lazily (guarded against repeat work).
+            if newValue == moves.count {
+                analyzeEndPosition()
+            }
+        }
     }
 
     private var resultTitle: String {
@@ -246,7 +301,7 @@ struct GameReviewView: View {
                 selectedSquare: selectedSquare,
                 legalTargets: legalTargets,
                 highlightSquares: trainingHighlight,
-                arrow: bestArrow,
+                arrow: bestArrow ?? suggestionArrow,
                 interactive: true,
                 moveMark: training == nil ? boardMark : nil,
                 onSquareTap: handleBoardTap
@@ -352,6 +407,14 @@ struct GameReviewView: View {
                             ply: index + 1,
                             label: plyLabel(index + 1),
                             san: move.san
+                        )
+                    }
+                    // Explored moves beyond the game, tappable like game moves.
+                    ForEach(Array(exploration.enumerated()), id: \.element.id) { index, step in
+                        moveChip(
+                            ply: moves.count + index + 1,
+                            label: plyLabel(moves.count + index + 1),
+                            san: step.san
                         )
                     }
                 }
@@ -540,7 +603,7 @@ struct GameReviewView: View {
         autoPlaying = false
         selectedSquare = nil
         legalTargets = []
-        ply = max(0, min(target, moves.count))
+        ply = max(0, min(target, totalPlies))
         maybeStartTraining()
     }
 
@@ -666,10 +729,10 @@ struct GameReviewView: View {
                 clearSelection()
                 return
             }
-            // Tapping a legal target: advance only if it is the game's move.
-            // The tapped square is the destination; pair it with the
-            // from-square to form the UCI move (promotion suffix ignored).
-            if legalTargets.contains(where: { $0 == square || $0.hasPrefix(square) }) {
+            // Tapping a legal target: in the game, advance only if it is
+            // the game's move; at or beyond the end, explore the move as a
+            // new position (positions that were not actually played).
+            if let target = legalTargets.first(where: { $0 == square || $0.hasPrefix(square) }) {
                 if ply < moves.count {
                     let gameMove = moves[ply].uci
                     let tapped = selectedSquare + square
@@ -677,8 +740,10 @@ struct GameReviewView: View {
                         jump(to: ply + 1) // also cancels auto-play and clears markers
                         return
                     }
+                    clearSelection()
+                    return
                 }
-                clearSelection()
+                exploreMove(from: selectedSquare, target: target)
                 return
             }
         }
@@ -698,6 +763,91 @@ struct GameReviewView: View {
     private func clearSelection() {
         selectedSquare = nil
         legalTargets = []
+    }
+
+    // MARK: Post-game exploration
+
+    /// Play a move beyond the game's end: branch off the explored line at
+    /// the current position, append the move, and analyze the new position
+    /// for a best-move arrow.
+    private func exploreMove(from: String, target: String) {
+        // Branching: drop explored moves past the current position.
+        let keep = ply > moves.count ? ply - moves.count : 0
+        exploration = Array(exploration.prefix(keep))
+
+        let uci = from + target
+        guard let legal = try? engine.legalMovesDetailed(),
+              let chosen = legal.first(where: { $0.uci == uci })
+                  ?? legal.first(where: { $0.uci.hasPrefix(String(uci.prefix(4))) }) else {
+            clearSelection()
+            return
+        }
+        do {
+            try engine.setFen(fen: currentFen)
+            try engine.makeMove(uci: chosen.uci)
+            let newFen = engine.getFen()
+            exploration.append(
+                ExplorationStep(uci: chosen.uci, san: chosen.san, fen: newFen))
+            let index = exploration.count - 1
+            jump(to: moves.count + index + 1)
+            analyzeExploration(at: index)
+        } catch {
+            clearSelection()
+        }
+    }
+
+    /// Search the position after explored move `idx` for the best move.
+    private func analyzeExploration(at idx: Int) {
+        guard idx >= 0, idx < exploration.count else { return }
+        let fen = exploration[idx].fen
+        let movetime = AnalysisSettings.movetimeMs
+        Task.detached(priority: .userInitiated) {
+            let search = ChessEngine()
+            var bestUci: String?
+            var bestSan: String?
+            if (try? search.setFen(fen: fen)) != nil,
+               let result = try? search.analyze(limits: SearchLimits(
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
+               !result.bestMove.isEmpty {
+                bestUci = result.bestMove
+                bestSan = (try? search.legalMovesDetailed())?
+                    .first(where: { $0.uci == result.bestMove })?.san
+            }
+            let (u, s) = (bestUci, bestSan)
+            await MainActor.run {
+                // The branch may have moved on; only apply to the same position.
+                guard idx < exploration.count, exploration[idx].fen == fen else { return }
+                exploration[idx].bestUci = u
+                exploration[idx].bestSan = s
+            }
+        }
+    }
+
+    /// Lazily compute the engine suggestion for the game's final position.
+    private func analyzeEndPosition() {
+        guard endBestUci == nil, !endBestLoading,
+              let fen = fens.last, !moves.isEmpty else { return }
+        endBestLoading = true
+        let movetime = AnalysisSettings.movetimeMs
+        Task.detached(priority: .userInitiated) {
+            let search = ChessEngine()
+            var bestUci: String?
+            var bestSan: String?
+            if (try? search.setFen(fen: fen)) != nil,
+               let result = try? search.analyze(limits: SearchLimits(
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
+               !result.bestMove.isEmpty {
+                bestUci = result.bestMove
+                bestSan = (try? search.legalMovesDetailed())?
+                    .first(where: { $0.uci == result.bestMove })?.san
+            }
+            let (u, s) = (bestUci, bestSan)
+            await MainActor.run {
+                endBestLoading = false
+                endBestUci = u
+                endBestSan = s
+            }
+        }
     }
 
     private func handleTrainingTap(_ square: String) {
