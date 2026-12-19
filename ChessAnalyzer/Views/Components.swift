@@ -51,6 +51,21 @@ extension MoveClassification {
         }
     }
 
+    /// Badge glyph drawn on the board corner of the moved piece, chess.com
+    /// style. "Good" moves get no badge (like chess.com); excellent uses an
+    /// up-arrow so it reads distinctly from "best".
+    var boardMarkGlyph: String? {
+        switch self {
+        case .brilliant: return "!!"
+        case .best: return "!"
+        case .excellent: return "↑"
+        case .good: return nil
+        case .inaccuracy: return "?!"
+        case .mistake: return "?"
+        case .blunder: return "??"
+        }
+    }
+
     var label: String {
         switch self {
         case .brilliant: return "Brilliant"

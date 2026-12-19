@@ -5,6 +5,8 @@ struct GameListView: View {
     let profile: PlayerProfile
 
     @State private var confirmingDownloadAll = false
+    /// The expanded month in the accordion; months start collapsed.
+    @State private var expandedMonth: String? = nil
 
     private var games: [GameRecord] {
         model.games[profile.id] ?? []
@@ -41,14 +43,39 @@ struct GameListView: View {
                 .padding(.vertical, 4)
             }
 
-            // Games grouped by month, newest first.
-            ForEach(groupedGames, id: \.header) { group in
-                Section(group.header) {
-                    ForEach(group.games) { game in
-                        NavigationLink {
-                            GameReviewView(game: game, profile: profile)
-                        } label: {
-                            GameRow(game: game, profile: profile)
+            // Games grouped by month, newest first; months are collapsed
+            // until the user picks one (one open at a time).
+            Section {
+                ForEach(groupedGames, id: \.header) { group in
+                    Button {
+                        withAnimation(.default) {
+                            expandedMonth = expandedMonth == group.header ? nil : group.header
+                        }
+                    } label: {
+                        HStack {
+                            Text(group.header.uppercased())
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(group.games.count)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Image(systemName: expandedMonth == group.header ? "chevron.up" : "chevron.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if expandedMonth == group.header {
+                        ForEach(group.games) { game in
+                            NavigationLink {
+                                GameReviewView(game: game, profile: profile)
+                            } label: {
+                                GameRow(game: game, profile: profile)
+                            }
                         }
                     }
                 }

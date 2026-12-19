@@ -15,6 +15,9 @@ struct BoardView: View {
     var highlightSquares: [String] = []
     var arrow: (from: String, to: String)? = nil
     var interactive = false
+    /// chess.com-style classification badge drawn on the top-right corner of
+    /// the square the last move landed on.
+    var moveMark: (glyph: String, tint: Color)? = nil
     var onSquareTap: ((String) -> Void)? = nil
 
     private let files = Array("abcdefgh")
@@ -104,6 +107,24 @@ struct BoardView: View {
                     Circle()
                         .stroke(Color.gray.opacity(0.55), lineWidth: size * 0.08)
                         .padding(size * 0.06)
+                }
+            }
+
+            // Classification badge on the moved-to square's top-right corner.
+            if let mark = moveMark, lastMove?.to == square {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Text(mark.glyph)
+                            .font(.system(size: size * 0.20, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.45), radius: 0.5, x: 0, y: 0.5)
+                            .padding(.horizontal, size * 0.055)
+                            .padding(.vertical, size * 0.02)
+                            .background(mark.tint, in: Capsule())
+                            .padding(size * 0.04)
+                    }
+                    Spacer()
                 }
             }
         }

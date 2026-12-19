@@ -218,8 +218,17 @@ struct GameReviewView: View {
             highlightSquares: trainingHighlight,
             arrow: bestArrow,
             interactive: true,
+            moveMark: training == nil ? boardMark : nil,
             onSquareTap: handleBoardTap
         )
+    }
+
+    /// chess.com-style classification badge for the move on screen
+    /// (playback only; the training board shows the pre-move position).
+    private var boardMark: (glyph: String, tint: Color)? {
+        guard let classification = currentAssessment?.classification,
+              let glyph = classification.boardMarkGlyph else { return nil }
+        return (glyph, classification.tint)
     }
 
     /// From/to squares of the move that triggered the training pause, so the
