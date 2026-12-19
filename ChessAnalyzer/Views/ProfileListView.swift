@@ -3,6 +3,9 @@ import SwiftUI
 struct ProfileListView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingAdd = false
+    /// Backed by AppStorage so selecting a speed re-renders the picker
+    /// immediately (a plain UserDefaults binding does not invalidate the view).
+    @AppStorage("analysisSpeed") private var speedName: String = AnalysisSettings.defaultSpeedName
     /// Account awaiting delete confirmation; deletion also wipes its
     /// downloaded games and analyses, so it is always confirmed.
     @State private var pendingDeletion: PlayerProfile? = nil
@@ -38,7 +41,7 @@ struct ProfileListView: View {
                 }
 
                 Section("Analysis") {
-                    Picker("Speed per position", selection: speedBinding) {
+                    Picker("Speed per position", selection: $speedName) {
                         ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
                             Text(name).tag(name)
                         }
@@ -71,6 +74,12 @@ struct ProfileListView: View {
             .sheet(isPresented: $showingAdd) {
                 AddProfileView()
             }
+            .onAppear {
+                // Names stored by older versions are no longer options; reset.
+                if AnalysisSettings.movetimeDefaults[speedName] == nil {
+                    speedName = AnalysisSettings.defaultSpeedName
+                }
+            }
             .refreshable {
                 await model.syncOnForeground()
             }
@@ -94,15 +103,6 @@ struct ProfileListView: View {
                 }
             }
         }
-    }
-
-    // Bindings that round-trip through UserDefaults without triggering
-    // spurious view updates.
-    private var speedBinding: Binding<String> {
-        Binding(
-            get: { AnalysisSettings.speedName },
-            set: { AnalysisSettings.movetimeMs = AnalysisSettings.movetimeDefaults[$0] ?? 400 }
-        )
     }
 
     private var trainingEnabledBinding: Binding<Bool> {
