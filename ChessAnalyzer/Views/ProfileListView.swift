@@ -184,7 +184,8 @@ struct AddProfileView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
-    @State private var platform: Platform = .lichess
+    /// Chess.com is the primary platform; it leads the segmented picker.
+    @State private var platform: Platform = .chesscom
     @State private var username = ""
     @State private var busy = false
     @State private var error: String?
