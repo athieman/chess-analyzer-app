@@ -236,8 +236,8 @@ struct GameReviewView: View {
     }
 
     private var boardSection: some View {
-        HStack(spacing: 8) {
-            EvalBar(whiteShare: currentEvalShare, whiteAtBottom: bottomColor == "w")
+        HStack(spacing: 6) {
+            EvalBar(whiteShare: currentEvalShare, evalCp: currentEvalCp, whiteAtBottom: bottomColor == "w")
             BoardView(
                 fen: trainingBoardFen ?? currentFen,
                 flipped: bottomColor == "b",
@@ -648,10 +648,12 @@ struct GameReviewView: View {
                 return
             }
             // Tapping a legal target: advance only if it is the game's move.
+            // The tapped square is the destination; pair it with the
+            // from-square to form the UCI move (promotion suffix ignored).
             if legalTargets.contains(where: { $0 == square || $0.hasPrefix(square) }) {
                 if ply < moves.count {
                     let gameMove = moves[ply].uci
-                    let tapped = selectedSquare + String(square.dropFirst(2))
+                    let tapped = selectedSquare + square
                     if String(gameMove.prefix(4)) == String(tapped.prefix(4)) {
                         jump(to: ply + 1) // also cancels auto-play and clears markers
                         return
@@ -682,11 +684,13 @@ struct GameReviewView: View {
     private func handleTrainingTap(_ square: String) {
         let fen = trainingBoardFen ?? currentFen
 
-        // Second tap on a legal target: commit the move. Promotion targets
-        // carry a piece suffix ("e8q"), so match by prefix.
+        // Second tap on a legal target: commit the move. legalTargets hold
+        // destination-only strings (the from-square already stripped),
+        // possibly with a promotion suffix ("e8q"), so reattach them to the
+        // from-square to rebuild the UCI move.
         if let selectedSquare,
            let target = legalTargets.first(where: { $0 == square || $0.hasPrefix(square) }) {
-            let uci = selectedSquare + String(target.dropFirst(2))
+            let uci = selectedSquare + target
             submitUserMove(uci)
             return
         }

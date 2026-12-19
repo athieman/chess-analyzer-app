@@ -168,32 +168,97 @@ enum Formatting {
 
 /// The vertical evaluation bar beside the board, chess.com style: the fill
 /// grows from the side with the advantage. `whiteShare` is 0...1 (0.5 =
-/// equal); mate-scale evaluations saturate at the ends.
+/// equal); mate-scale evaluations saturate at the ends. The White win
+/// percentage sits in the middle and the evaluation score (in pawns, White's
+/// perspective) at the winning side's end of the bar.
 struct EvalBar: View {
     let whiteShare: Double
+    /// Evaluation in centipawns from White's perspective.
+    let evalCp: Int
     /// True when White sits at the bottom of the board (fill grows upward
     /// from the bottom); when false the bar is mirrored for a flipped board.
     var whiteAtBottom = true
 
+    private static let light = Color(red: 0.96, green: 0.95, blue: 0.92)
+    private static let dark = Color(red: 0.12, green: 0.12, blue: 0.14)
+
+    private var whitePercentText: String { "\(Int((whiteShare * 100).rounded()))%" }
+
+    /// Score label at the winner's end: pawns with White's sign, or "M" for
+    /// mate; nil when the position is essentially equal.
+    private var scoreLabel: String? {
+        if abs(evalCp) >= 8000 { return "M" }
+        if abs(evalCp) < 30 { return nil }
+        let pawns = Double(evalCp) / 100.0
+        let sign = pawns > 0 ? "+" : "−"
+        return "\(sign)\(String(format: "%.1f", abs(pawns)))"
+    }
+
+    /// Readable text color for a label sitting at the top or bottom end of
+    /// the bar, given which side the fill grows from.
+    private func endTextColor(atTop: Bool) -> Color {
+        let onDark = atTop ? whiteAtBottom : !whiteAtBottom
+        return onDark ? .white : .black
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: whiteAtBottom ? .bottom : .top) {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(red: 0.12, green: 0.12, blue: 0.14))
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(red: 0.96, green: 0.95, blue: 0.92))
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(Self.dark)
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(Self.light)
                     .frame(height: max(0, min(1, whiteShare)) * geo.size.height)
                 Rectangle()
                     .fill(Color.gray.opacity(0.55))
                     .frame(height: 1.5)
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
+
+                // White win percentage, centered; readable on either fill.
+                percentText
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+
+                // Evaluation score at the winning side's end.
+                if let label = scoreLabel {
+                    VStack(spacing: 0) {
+                        if evalCp > 0 {
+                            scoreText(label, atTop: true)
+                            Spacer()
+                        } else {
+                            Spacer()
+                            scoreText(label, atTop: false)
+                        }
+                    }
+                    .padding(.horizontal, 1)
+                }
             }
         }
-        .frame(width: 14)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.18), lineWidth: 1))
+        .frame(width: 30)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.18), lineWidth: 1))
         .animation(.easeOut(duration: 0.25), value: whiteShare)
-        .accessibilityHidden(true)
+        .animation(.easeOut(duration: 0.25), value: evalCp)
+        .accessibilityLabel("Evaluation: \(whitePercentText) for White")
+    }
+
+    private var percentText: some View {
+        let color: Color = whiteShare > 0.5 ? .black : .white
+        let shadow: Color = whiteShare > 0.5 ? .white : .black
+        return Text(whitePercentText)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(color)
+            .shadow(color: shadow.opacity(0.5), radius: 1)
+    }
+
+    private func scoreText(_ label: String, atTop: Bool) -> some View {
+        let color = endTextColor(atTop: atTop)
+        let shadow: Color = color == .white ? .black : .white
+        return Text(label)
+            .font(.system(size: 9, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .shadow(color: shadow.opacity(0.6), radius: 1)
+            .padding(atTop ? .top : .bottom, 7)
     }
 }
 
