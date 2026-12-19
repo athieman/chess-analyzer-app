@@ -20,33 +20,55 @@ struct GameSummaryView: View {
 
     var body: some View {
         List {
-            Section {
-                playerRow(color: "w")
-                playerRow(color: "b")
-            }
-
             if let analysis = currentAnalysis {
+                // Player names head the table as columns; accuracy is the
+                // first data row.
                 Section("Move quality") {
-                    // Best classification first, worst last; empty rows hidden.
-                    ForEach(MoveClassification.all, id: \.self) { classification in
-                        let white = analysis.countsWhite[classification.key] ?? 0
-                        let black = analysis.countsBlack[classification.key] ?? 0
-                        if white > 0 || black > 0 {
-                            HStack {
-                                ClassificationChip(classification: classification)
-                                Spacer()
-                                Text("\(white)")
-                                    .font(.subheadline.monospacedDigit())
-                                    .frame(minWidth: 28, alignment: .trailing)
-                                Text("–").foregroundStyle(.secondary)
-                                Text("\(black)")
-                                    .font(.subheadline.monospacedDigit())
-                                    .frame(minWidth: 28)
+                    Grid(horizontalSpacing: 8, verticalSpacing: 10) {
+                        GridRow {
+                            Text(" ")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            playerNameHeader(color: "w")
+                            playerNameHeader(color: "b")
+                        }
+
+                        GridRow {
+                            Text("Accuracy")
+                                .font(.subheadline.weight(.medium))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(Formatting.accuracyText(analysis.accuracyWhite))
+                                .font(.title3.bold().monospacedDigit())
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(Formatting.accuracyText(analysis.accuracyBlack))
+                                .font(.title3.bold().monospacedDigit())
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+
+                        // Best classification first, worst last; empty rows hidden.
+                        ForEach(MoveClassification.all, id: \.self) { classification in
+                            let white = analysis.countsWhite[classification.key] ?? 0
+                            let black = analysis.countsBlack[classification.key] ?? 0
+                            if white > 0 || black > 0 {
+                                GridRow {
+                                    ClassificationChip(classification: classification)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Text("\(white)")
+                                        .font(.subheadline.monospacedDigit())
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                    Text("\(black)")
+                                        .font(.subheadline.monospacedDigit())
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                }
                             }
                         }
                     }
+                    .padding(.vertical, 4)
                 }
             } else {
+                Section {
+                    playerRow(color: "w")
+                    playerRow(color: "b")
+                }
                 Section {
                     statusRow
                 }
@@ -77,6 +99,24 @@ struct GameSummaryView: View {
                 }
             }
         }
+    }
+
+    /// A player-name column header in the Move quality table.
+    private func playerNameHeader(color: String) -> some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            Text(color == "w" ? game.white : game.black)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+            if game.color(of: profile.username) == color {
+                Text("You")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Theme.accent.opacity(0.2), in: Capsule())
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func playerRow(color: String) -> some View {
