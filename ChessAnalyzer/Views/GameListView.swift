@@ -93,6 +93,10 @@ struct GameListView: View {
         }
         .navigationTitle(profile.displayName ?? profile.username)
         .navigationBarTitleDisplayMode(.inline)
+        // A single month needs no tapping: expand it automatically, whether
+        // it is already loaded or still arriving.
+        .onAppear { expandIfSingleMonth() }
+        .onChange(of: games.count) { _ in expandIfSingleMonth() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -158,6 +162,12 @@ struct GameListView: View {
         formatter.dateFormat = "MMMM yyyy"
         return formatter
     }()
+
+    private func expandIfSingleMonth() {
+        if expandedMonth == nil, groupedGames.count == 1 {
+            expandedMonth = groupedGames[0].header
+        }
+    }
 
     private var isBusy: Bool {
         if case .syncing = model.syncStates[profile.id] { return true }

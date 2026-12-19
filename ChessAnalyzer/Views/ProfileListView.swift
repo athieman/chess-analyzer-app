@@ -3,6 +3,9 @@ import SwiftUI
 struct ProfileListView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingAdd = false
+    /// Account awaiting delete confirmation; deletion also wipes its
+    /// downloaded games and analyses, so it is always confirmed.
+    @State private var pendingDeletion: PlayerProfile? = nil
 
     var body: some View {
         NavigationStack {
@@ -18,10 +21,18 @@ struct ProfileListView: View {
                         } label: {
                             ProfileRow(profile: profile, syncState: model.syncStates[profile.id])
                         }
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                pendingDeletion = profile
+                            } label: {
+                                Label("Delete Account…", systemImage: "trash")
+                            }
+                        }
                     }
+                    // Swipe-to-delete routes through the same confirmation.
                     .onDelete { offsets in
-                        for index in offsets {
-                            model.removeProfile(model.profiles[index])
+                        if let index = offsets.first {
+                            pendingDeletion = model.profiles[index]
                         }
                     }
                 }
@@ -62,6 +73,25 @@ struct ProfileListView: View {
             }
             .refreshable {
                 await model.syncOnForeground()
+            }
+            .alert(
+                "Delete \(pendingDeletion?.username ?? "")?",
+                isPresented: Binding(
+                    get: { pendingDeletion != nil },
+                    set: { if !$0 { pendingDeletion = nil } }
+                )
+            ) {
+                Button("Delete", role: .destructive) {
+                    if let profile = pendingDeletion {
+                        model.removeProfile(profile)
+                    }
+                    pendingDeletion = nil
+                }
+                Button("Cancel", role: .cancel) { pendingDeletion = nil }
+            } message: {
+                if let profile = pendingDeletion {
+                    Text("This removes the account and deletes its \(profile.gameCount) downloaded games and analyses from this device. This cannot be undone.")
+                }
             }
         }
     }
