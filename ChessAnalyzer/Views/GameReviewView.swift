@@ -35,6 +35,7 @@ struct GameReviewView: View {
     @State private var selectedSquare: String?
     @State private var legalTargets: [String] = []
     @State private var showingAccuracy = false
+    @State private var showingLegend = false
     @State private var celebrate = false
 
     /// UI-side engine instance for board interaction in training mode
@@ -122,6 +123,9 @@ struct GameReviewView: View {
                 AccuracyView(game: game, profile: profile, analysis: analysis)
             }
         }
+        .sheet(isPresented: $showingLegend) {
+            ClassificationLegendView()
+        }
     }
 
     private var resultTitle: String {
@@ -175,6 +179,14 @@ struct GameReviewView: View {
             } else {
                 analysisStatusView
             }
+            Button {
+                showingLegend = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("legendButton")
+            .padding(.leading, 4)
         }
     }
 
