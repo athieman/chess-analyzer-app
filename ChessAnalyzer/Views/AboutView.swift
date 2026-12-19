@@ -40,6 +40,17 @@ struct AboutView: View {
                 }
                 .padding(.vertical, 4)
             }
+
+            Section("Why Not Stockfish?") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("**License.** Stockfish is GPL-3; Hobbes is MIT, so this app can use it without copyleft obligations.")
+                    Text("**Built to be embedded.** Hobbes is written in Rust and exposes a small UniFFI interface, so it links straight into this app as a static library — and into the planned Android app the same way.")
+                    Text("**Strong enough.** Hobbes is a top-20 hobbyist engine with NNUE evaluation — plenty for post-game analysis of human games.")
+                    Text("And the name was irresistible: it comes from Calvin and Hobbes.")
+                }
+                .font(.subheadline)
+                .padding(.vertical, 4)
+            }
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
