@@ -36,6 +36,9 @@ struct GameReviewView: View {
     @State private var legalTargets: [String] = []
     @State private var showingAccuracy = false
     @State private var celebrate = false
+    /// Toggled by the Flip board button; default orientation shows the
+    /// player's own side at the bottom.
+    @State private var boardFlipped = false
 
     /// UI-side engine instance for board interaction in training mode
     /// (short setFen/legalMoves calls only).
@@ -138,7 +141,9 @@ struct GameReviewView: View {
         ScrollView {
             VStack(spacing: 12) {
                 statusBar
+                playerRow(color: topColor, isTop: true)
                 boardSection
+                playerRow(color: bottomColor, isTop: false)
                 currentMoveBanner
                 if analysis != nil {
                     MoveBadgeLegend()
@@ -154,13 +159,66 @@ struct GameReviewView: View {
         }
     }
 
+    // MARK: Orientation & player sides
+
+    /// The profile player's side, defaulting to White when the game record
+    /// doesn't match the username.
+    private var playerColor: String? { game.color(of: profile.username) }
+
+    /// Which color sits at the bottom: the player's side, swapped while the
+    /// Flip Board toggle is on.
+    private var bottomColor: String {
+        let preferred = playerColor ?? "w"
+        return boardFlipped ? (preferred == "w" ? "b" : "w") : preferred
+    }
+
+    private var topColor: String { bottomColor == "w" ? "b" : "w" }
+
+    private func playerName(_ color: String) -> String {
+        color == "w" ? game.white : game.black
+    }
+
+    private func playerRating(_ color: String) -> Int? {
+        color == "w" ? game.whiteRating : game.blackRating
+    }
+
+    /// One player's label on the side of the board they played on.
+    private func playerRow(color: String, isTop: Bool) -> some View {
+        HStack {
+            Text(playerName(color))
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            if let rating = playerRating(color) {
+                Text("(\(rating))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if color == playerColor {
+                Text("You")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Theme.accent.opacity(0.2), in: Capsule())
+                    .foregroundStyle(Theme.accent)
+            }
+            Spacer()
+            if !isTop {
+                Button {
+                    boardFlipped.toggle()
+                } label: {
+                    Label("Flip board", systemImage: "flip.horizontal")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     // MARK: Sections
 
     private var statusBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Formatting.playerLine(game, profile: profile))
-                    .font(.subheadline.weight(.medium))
                 Text(Formatting.dateLine(game))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -216,6 +274,7 @@ struct GameReviewView: View {
     private var boardSection: some View {
         BoardView(
             fen: trainingBoardFen ?? currentFen,
+            flipped: bottomColor == "b",
             lastMove: training == nil ? lastMove : nil,
             selectedSquare: selectedSquare,
             legalTargets: legalTargets,

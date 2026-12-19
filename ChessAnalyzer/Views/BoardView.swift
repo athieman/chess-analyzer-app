@@ -9,6 +9,8 @@ import SwiftUI
 ///   square a blunder was played from).
 struct BoardView: View {
     let fen: String
+    /// When true the board is shown from Black's side (rank 1 at the top).
+    var flipped = false
     var lastMove: (from: String, to: String)? = nil
     var selectedSquare: String? = nil
     var legalTargets: [String] = []
@@ -23,6 +25,10 @@ struct BoardView: View {
     private let files = Array("abcdefgh")
     private let ranks = Array((1...8).map(String.init))
 
+    /// Rows top→bottom and columns left→right for the current orientation.
+    private var displayRanks: [String] { flipped ? ranks : Array(ranks.reversed()) }
+    private var displayFiles: [Character] { flipped ? Array(files.reversed()) : files }
+
     private var placement: [String: Character] {
         Fen.placement(fen) ?? [:]
     }
@@ -35,9 +41,9 @@ struct BoardView: View {
             ZStack(alignment: .topLeading) {
                 // Squares
                 VStack(spacing: 0) {
-                    ForEach(ranks.reversed(), id: \.self) { rank in
+                    ForEach(displayRanks, id: \.self) { rank in
                         HStack(spacing: 0) {
-                            ForEach(files, id: \.self) { file in
+                            ForEach(displayFiles, id: \.self) { file in
                                 let square = "\(file)\(rank)"
                                 squareView(square, size: squareSize)
                                     .onTapGesture { handleTap(square) }
@@ -173,12 +179,11 @@ struct BoardView: View {
 
     private func center(of square: String, size: CGFloat) -> CGPoint? {
         guard let file = square.first, let rankChar = square.last,
-              let fileIndex = files.firstIndex(of: file),
-              let rankIndex = ranks.firstIndex(of: String(rankChar)) else { return nil }
+              let fileIndex = displayFiles.firstIndex(of: file),
+              let rankIndex = displayRanks.firstIndex(of: String(rankChar)) else { return nil }
         let squareSize = size / 8
-        // Rank 8 is the top row.
         let x = (CGFloat(fileIndex) + 0.5) * squareSize
-        let y = (CGFloat(7 - rankIndex) + 0.5) * squareSize
+        let y = (CGFloat(rankIndex) + 0.5) * squareSize
         return CGPoint(x: x, y: y)
     }
 
