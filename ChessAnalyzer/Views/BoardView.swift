@@ -139,40 +139,52 @@ struct BoardView: View {
 
     // MARK: Arrow
 
+    /// A chess.com-style arrow: a thick blue shaft from the origin square to
+    /// the destination square, ending in a large filled triangular head.
     @ViewBuilder
     private func arrowView(from: String, to: String, size: CGFloat) -> some View {
         if let start = center(of: from, size: size),
            let end = center(of: to, size: size) {
             GeometryReader { _ in
-                Path { path in
-                    // Stop the arrow a little short of the target so the
-                    // arrowhead reads clearly.
-                    let dx = end.x - start.x
-                    let dy = end.y - start.y
-                    let length = sqrt(dx * dx + dy * dy)
-                    let shrink = length > 0 ? max(0, length - size * 0.18) / length : 0
-                    let tipX = start.x + dx * shrink
-                    let tipY = start.y + dy * shrink
-                    path.move(to: start)
-                    path.addLine(to: CGPoint(x: tipX, y: tipY))
+                let dx = end.x - start.x
+                let dy = end.y - start.y
+                let length = max(sqrt(dx * dx + dy * dy), 0.001)
+                let ux = dx / length
+                let uy = dy / length
+                // `size` is the whole board; scale features by one square.
+                let square = size / 8
+                let headLength = square * 0.62
+                let headWidth = square * 0.80
+                let shaftWidth = square * 0.34
+                let shaftStart = CGPoint(x: start.x + ux * square * 0.10, y: start.y + uy * square * 0.10)
+                let shaftEnd = CGPoint(x: end.x - ux * headLength * 0.8, y: end.y - uy * headLength * 0.8)
 
-                    // Arrowhead
-                    let angle = atan2(dy, dx)
-                    let headLength = size * 0.14
-                    let headSpread: CGFloat = 0.5
-                    path.move(to: CGPoint(x: tipX, y: tipY))
-                    path.addLine(to: CGPoint(
-                        x: tipX - headLength * cos(angle - headSpread),
-                        y: tipY - headLength * sin(angle - headSpread)
-                    ))
-                    path.move(to: CGPoint(x: tipX, y: tipY))
-                    path.addLine(to: CGPoint(
-                        x: tipX - headLength * cos(angle + headSpread),
-                        y: tipY - headLength * sin(angle + headSpread)
-                    ))
+                let shaft = Path { path in
+                    path.move(to: shaftStart)
+                    path.addLine(to: shaftEnd)
                 }
-                .stroke(Color(red: 0.15, green: 0.55, blue: 0.95), style: StrokeStyle(lineWidth: size * 0.045, lineCap: .round, lineJoin: .round))
-                .opacity(0.85)
+
+                // Filled triangle: tip at the destination center, base
+                // perpendicular to the direction at the head's start.
+                let baseCenter = CGPoint(x: end.x - ux * headLength, y: end.y - uy * headLength)
+                let head = Path { path in
+                    path.move(to: end)
+                    path.addLine(to: CGPoint(x: baseCenter.x - uy * headWidth / 2, y: baseCenter.y + ux * headWidth / 2))
+                    path.addLine(to: CGPoint(x: baseCenter.x + uy * headWidth / 2, y: baseCenter.y - ux * headWidth / 2))
+                    path.closeSubpath()
+                }
+
+                let blue = Color(red: 0.15, green: 0.55, blue: 0.95)
+                ZStack {
+                    // Thin white casing so the arrow reads on dark squares.
+                    shaft.stroke(Color.white.opacity(0.9),
+                                 style: StrokeStyle(lineWidth: shaftWidth + square * 0.10, lineCap: .round))
+                    head.stroke(Color.white.opacity(0.9),
+                                style: StrokeStyle(lineWidth: square * 0.09, lineJoin: .round))
+                    shaft.stroke(blue, style: StrokeStyle(lineWidth: shaftWidth, lineCap: .round))
+                    head.fill(blue)
+                }
+                .opacity(0.92)
             }
         }
     }

@@ -82,7 +82,7 @@ struct GameListView: View {
                     if expandedMonth == group.header {
                         ForEach(group.games) { game in
                             NavigationLink {
-                                GameReviewView(game: game, profile: profile)
+                                GameSummaryView(game: game, profile: profile)
                             } label: {
                                 GameRow(game: game, profile: profile)
                             }

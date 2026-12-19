@@ -34,7 +34,6 @@ struct GameReviewView: View {
     @State private var trainedPlies: Set<Int> = []
     @State private var selectedSquare: String?
     @State private var legalTargets: [String] = []
-    @State private var showingAccuracy = false
     @State private var celebrate = false
     /// Toggled by the Flip board button; default orientation shows the
     /// player's own side at the bottom.
@@ -62,11 +61,6 @@ struct GameReviewView: View {
     /// Assessment for a 1-based ply (the FFI records carry UInt32 plies).
     private func assessment(at ply: Int) -> MoveAssessment? {
         analysis?.plies.first(where: { Int($0.ply) == ply })
-    }
-
-    /// Overall accuracy for a side ("w"/"b") from the Rust-computed record.
-    private func accuracy(for color: String, in analysis: GameAnalysis) -> Double? {
-        color == "w" ? analysis.accuracyWhite : analysis.accuracyBlack
     }
 
     private var lastMove: (from: String, to: String)? {
@@ -120,12 +114,6 @@ struct GameReviewView: View {
             }
         }
         .onDisappear { autoPlayTask?.cancel() }
-        .sheet(isPresented: $showingAccuracy) {
-            if let analysis {
-                AccuracyView(game: game, profile: profile, analysis: analysis)
-            }
-        }
-
     }
 
     private var resultTitle: String {
@@ -216,39 +204,15 @@ struct GameReviewView: View {
 
     // MARK: Sections
 
+    /// The game's players, accuracies, and classification counts live on the
+    /// summary screen; the review only surfaces analysis status while it runs.
     private var statusBar: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Formatting.dateLine(game))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let analysis {
-                Button {
-                    showingAccuracy = true
-                } label: {
-                    HStack(spacing: 8) {
-                        accuracyPill(color: "w", analysis: analysis)
-                        accuracyPill(color: "b", analysis: analysis)
-                    }
-                }
-                .buttonStyle(.plain)
-            } else {
+            if analysis == nil {
                 analysisStatusView
             }
+            Spacer()
         }
-    }
-
-    private func accuracyPill(color: String, analysis: GameAnalysis) -> some View {
-        let background: Color = color == "w" ? Color.gray.opacity(0.15) : Color.black.opacity(0.75)
-        let foreground: Color = color == "w" ? .primary : .white
-        return Text(Formatting.accuracyText(accuracy(for: color, in: analysis)))
-            .font(.caption.bold().monospacedDigit())
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(background, in: Capsule())
-            .foregroundStyle(foreground)
     }
 
     @ViewBuilder
@@ -395,9 +359,10 @@ struct GameReviewView: View {
         HStack(spacing: 28) {
             transportButton("backward.end.fill", disabled: autoPlaying) { jump(to: 0) }
             transportButton("backward.fill", disabled: autoPlaying) { step(by: -1) }
-            // Pause stays enabled while auto-playing.
-            transportButton(autoPlaying ? "pause.fill" : "play.fill") { toggleAutoPlay() }
-                .foregroundStyle(autoPlaying ? Color.accentColor : Color.primary)
+            // While a training pause is up, playback is halted: show play, and
+            // pressing it dismisses the pause and resumes the game.
+            transportButton(transportShowsPause ? "pause.fill" : "play.fill") { toggleAutoPlay() }
+                .foregroundStyle(transportShowsPause ? Color.accentColor : Color.primary)
             transportButton("forward.fill", disabled: autoPlaying) { step(by: 1) }
             transportButton("forward.end.fill", disabled: autoPlaying) { jump(to: moves.count) }
         }
@@ -543,7 +508,27 @@ struct GameReviewView: View {
         jump(to: ply + delta)
     }
 
+    /// The center transport button shows pause only while playback is
+    /// genuinely running (a training pause halts it).
+    private var transportShowsPause: Bool {
+        autoPlaying && training == nil
+    }
+
     private func toggleAutoPlay() {
+        // After a move has been guessed, play dismisses the training pause
+        // and continues playing the game from here.
+        if let session = training, case .result = session.phase {
+            training = nil
+            selectedSquare = nil
+            legalTargets = []
+            if autoPlaying {
+                // The auto-play loop is still alive; it resumes on its own.
+                return
+            }
+        } else if let training {
+            // Mid-question: answer or skip first.
+            return
+        }
         if autoPlaying {
             autoPlayTask?.cancel()
             autoPlaying = false
