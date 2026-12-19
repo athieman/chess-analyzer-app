@@ -84,11 +84,18 @@ enum PieceArt {
     // MARK: Loading
 
     private static let cache: [Character: [Element]] = {
+        // Keyed by piece character, NOT the file name's first character:
+        // the knight's file is "knight.svg" but its piece is "n" (and a
+        // first-letter key would collide with the king anyway).
+        let files: [(name: String, piece: Character)] = [
+            ("pawn", "p"), ("knight", "n"), ("bishop", "b"),
+            ("rook", "r"), ("queen", "q"), ("king", "k"),
+        ]
         var result: [Character: [Element]] = [:]
-        for name in ["pawn", "knight", "bishop", "rook", "queen", "king"] {
-            guard let url = Bundle.main.url(forResource: name, withExtension: "svg"),
+        for file in files {
+            guard let url = Bundle.main.url(forResource: file.name, withExtension: "svg"),
                   let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            result[name.first!] = parse(text)
+            result[file.piece] = parse(text)
         }
         return result
     }()
