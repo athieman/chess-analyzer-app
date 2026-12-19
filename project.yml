@@ -9,7 +9,7 @@ options:
   createIntermediateGroups: true
   # Sets LastUpgradeCheck so Xcode 26+ doesn't offer "Update to recommended
   # settings" (the settings it would apply are set explicitly below).
-  xcodeVersion: "27.0"
+  xcodeVersion: "27.3"
 
 targets:
   ChessAnalyzer:
