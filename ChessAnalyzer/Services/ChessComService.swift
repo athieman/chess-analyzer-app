@@ -85,6 +85,10 @@ struct ChessComService {
             white: whiteInfo["result"] as? String,
             black: blackInfo["result"] as? String
         )
+        let endReason = endReasonFromOutcomes(
+            white: whiteInfo["result"] as? String,
+            black: blackInfo["result"] as? String
+        )
 
         return GameRecord(
             id: urlString,
@@ -98,8 +102,31 @@ struct ChessComService {
             timeControl: json["time_control"] as? String,
             endTime: (json["end_time"] as? Double).map(Date.init(timeIntervalSince1970:)),
             startFen: nil,
-            pgnMoves: moves
+            pgnMoves: moves,
+            endReason: endReason
         )
+    }
+
+    /// Normalize per-player outcome strings to one end-of-game reason.
+    static func endReasonFromOutcomes(white: String?, black: String?) -> String? {
+        func has(_ outcome: String) -> Bool {
+            white == outcome || black == outcome
+        }
+        if has("checkmated") { return "checkmate" }
+        if has("resigned") { return "resigned" }
+        if has("timeout") { return "timeout" }
+        if has("abandoned") { return "abandoned" }
+        if has("stalemate") { return "stalemate" }
+        if has("insufficient") { return "insufficientMaterial" }
+        if has("agreed") { return "agreement" }
+        if has("repetition") { return "repetition" }
+        if has("50move") { return "fiftyMoves" }
+        if has("timevsinsufficient") { return "timeVsInsufficient" }
+        if has("bughousepartnerdraw") { return "bughousePartnerDraw" }
+        if has("kingofthehill") { return "kingOfTheHill" }
+        if has("threecheck") { return "threeCheck" }
+        if has("cheat") { return "cheat" }
+        return nil
     }
 
     /// chess.com records per-player outcome strings; normalise to the game

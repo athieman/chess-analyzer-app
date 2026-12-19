@@ -20,6 +20,18 @@ struct GameSummaryView: View {
 
     var body: some View {
         List {
+            if let endText = Formatting.endDescription(game) {
+                Section {
+                    HStack(spacing: 8) {
+                        Image(systemName: "flag.fill")
+                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                        Text(endText)
+                            .font(.subheadline.weight(.medium))
+                    }
+                }
+            }
+
             if let analysis = currentAnalysis {
                 // Player names head the table as columns; accuracy is the
                 // first data row.

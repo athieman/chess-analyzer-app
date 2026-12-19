@@ -13,6 +13,28 @@ struct LichessService {
         "materialdraw", "bughousepartnerdraw", "oldTimevsInsufficient",
     ]
 
+    /// Normalize a Lichess `status` to the shared end-of-game reason keys.
+    static func endReasonFromStatus(_ status: String?) -> String? {
+        guard let status else { return nil }
+        switch status {
+        case "checkmated": return "checkmate"
+        case "resigned": return "resigned"
+        case "timeout": return "timeout"
+        case "lose", "abandoned": return "abandoned"
+        case "stalemate": return "stalemate"
+        case "agreed": return "agreement"
+        case "repetition": return "repetition"
+        case "insufficient", "materialdraw": return "insufficientMaterial"
+        case "50move": return "fiftyMoves"
+        case "timevsinsufficient", "oldTimevsInsufficient": return "timeVsInsufficient"
+        case "bughousepartnerdraw": return "bughousePartnerDraw"
+        case "threecheck": return "threeCheck"
+        case "kingofthehill": return "kingOfTheHill"
+        case "cheat", "cheated": return "cheat"
+        default: return nil
+        }
+    }
+
     enum ServiceError: LocalizedError {
         case notFound(String)
         case http(Int)
@@ -158,6 +180,7 @@ struct LichessService {
                     result = .draw
                 }
             }
+            let endReason = Self.endReasonFromStatus(json["status"] as? String)
 
             let pgn = json["pgn"] as? String
             let moves = pgn.map { parsePgn(text: $0).moves } ?? []
@@ -174,7 +197,8 @@ struct LichessService {
                 timeControl: json["speed"] as? String,
                 endTime: Self.date(from: json["lastMoveAt"]) ?? Self.date(from: json["createdAt"]),
                 startFen: nil,
-                pgnMoves: moves
+                pgnMoves: moves,
+                endReason: endReason
             ))
         }
         return games

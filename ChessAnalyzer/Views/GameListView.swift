@@ -311,7 +311,7 @@ private struct GameRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                ResultBadge(result: game.result, profileColor: game.color(of: profile.username))
+                ResultBadge(game: game, profileColor: game.color(of: profile.username))
                 analysisBadge
             }
         }

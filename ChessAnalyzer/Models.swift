@@ -93,6 +93,10 @@ struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     var startFen: String?
     /// Main-line moves in SAN, without +/# annotations (replay-ready).
     var pgnMoves: [String]
+    /// Normalized end-of-game reason ("checkmate", "resigned", "timeout",
+    /// "stalemate", "insufficientMaterial", ...). Absent on records stored
+    /// before this field existed; they simply show no reason.
+    var endReason: String?
 
     init(
         id: String,
@@ -106,7 +110,8 @@ struct GameRecord: Codable, Sendable, Identifiable, Equatable {
         timeControl: String? = nil,
         endTime: Date? = nil,
         startFen: String? = nil,
-        pgnMoves: [String]
+        pgnMoves: [String],
+        endReason: String? = nil
     ) {
         self.id = id
         self.platform = platform
@@ -120,6 +125,7 @@ struct GameRecord: Codable, Sendable, Identifiable, Equatable {
         self.endTime = endTime
         self.startFen = startFen
         self.pgnMoves = pgnMoves
+        self.endReason = endReason
     }
 
     /// Stable storage key component.

@@ -118,17 +118,19 @@ struct ClassificationChip: View {
     }
 }
 
-/// Win/draw/loss chip for the profile's own games.
+/// Win/draw/loss chip for the profile's own games; when the game record
+/// knows why it ended, the chip shows the reason instead (same colours).
 struct ResultBadge: View {
-    let result: GameResult
+    let game: GameRecord
     let profileColor: String? // "w"/"b"/nil — the profile's side
 
     private var outcome: (text: String, color: Color) {
-        switch (result, profileColor) {
-        case (.whiteWin, "w"), (.blackWin, "b"): return ("Win", .green)
-        case (.blackWin, "w"), (.whiteWin, "b"): return ("Loss", .red)
-        case (.draw, _): return ("Draw", .secondary)
-        default: return (result.label, .secondary)
+        let reason = Formatting.badgeReason(game)
+        switch (game.result, profileColor) {
+        case (.whiteWin, "w"), (.blackWin, "b"): return (reason ?? "Win", .green)
+        case (.blackWin, "w"), (.whiteWin, "b"): return (reason ?? "Loss", .red)
+        case (.draw, _): return (reason ?? "Draw", .secondary)
+        default: return (reason ?? game.result.label, .secondary)
         }
     }
 
@@ -161,6 +163,70 @@ enum Formatting {
 
     static func accuracyText(_ value: Double?) -> String {
         value.map { String(format: "%.1f%%", $0) } ?? "—"
+    }
+
+    // MARK: End-of-game reasons
+
+    private static func winnerName(_ game: GameRecord) -> String? {
+        switch game.result {
+        case .whiteWin: return game.white
+        case .blackWin: return game.black
+        default: return nil
+        }
+    }
+
+    private static func loserName(_ game: GameRecord) -> String? {
+        switch game.result {
+        case .whiteWin: return game.black
+        case .blackWin: return game.white
+        default: return nil
+        }
+    }
+
+    /// Short reason for result chips (list rows).
+    static func badgeReason(_ game: GameRecord) -> String? {
+        switch game.endReason {
+        case "checkmate": return "Checkmate"
+        case "resigned": return "Resignation"
+        case "timeout": return "Timeout"
+        case "abandoned": return "Abandoned"
+        case "stalemate": return "Stalemate"
+        case "agreement": return "Agreement"
+        case "repetition": return "Repetition"
+        case "insufficientMaterial": return "Insufficient"
+        case "fiftyMoves": return "50-move"
+        case "timeVsInsufficient": return "Time draw"
+        case "bughousePartnerDraw": return "Partner draw"
+        case "kingOfTheHill": return "King of Hill"
+        case "threeCheck": return "3-check"
+        case "cheat": return "Forfeit"
+        default: return nil
+        }
+    }
+
+    /// Full sentence for the summary screen, e.g. "seeduser resigned",
+    /// "attacker won on time", "Draw — stalemate".
+    static func endDescription(_ game: GameRecord) -> String? {
+        guard let reason = game.endReason else { return nil }
+        let winner = winnerName(game)
+        let loser = loserName(game)
+        switch reason {
+        case "checkmate": return "Checkmate"
+        case "resigned": return loser.map { "\($0) resigned" } ?? "Resignation"
+        case "timeout": return winner.map { "\($0) won on time" } ?? "Timeout"
+        case "abandoned": return loser.map { "\($0) abandoned the game" } ?? "Abandoned"
+        case "stalemate": return "Draw — stalemate"
+        case "agreement": return "Draw by agreement"
+        case "repetition": return "Draw by repetition"
+        case "insufficientMaterial": return "Draw — insufficient material"
+        case "fiftyMoves": return "Draw — 50-move rule"
+        case "timeVsInsufficient": return "Draw — time vs insufficient material"
+        case "bughousePartnerDraw": return "Draw — bughouse partner"
+        case "kingOfTheHill": return winner.map { "\($0) won — King of the Hill" } ?? "King of the Hill"
+        case "threeCheck": return winner.map { "\($0) won — three-check" } ?? "Three-check"
+        case "cheat": return winner.map { "\($0) won — the opponent cheated" } ?? "Opponent cheated"
+        default: return nil
+        }
     }
 }
 

@@ -357,15 +357,21 @@ final class AppModel: ObservableObject {
         downloadTasks[profile.id] = nil
     }
 
-    /// Merge fetched games into storage and published state.
+    /// Merge fetched games into storage and published state. Re-fetched ids
+    /// replace their stored records (so fields added in newer app versions,
+    /// like end reasons, backfill on re-download).
     private func ingest(_ profile: PlayerProfile, _ fetched: [GameRecord]) async throws {
         let existing = games[profile.id] ?? []
-        let existingIDs = Set(existing.map(\.id))
-        let fresh = fetched.filter { !existingIDs.contains($0.id) }
         try await store.saveGames(platform: profile.platform, username: profile.username, fetched)
 
         var merged = existing
-        merged.append(contentsOf: fresh)
+        for game in fetched {
+            if let index = merged.firstIndex(where: { $0.id == game.id }) {
+                merged[index] = game
+            } else {
+                merged.append(game)
+            }
+        }
         merged.sort { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
         games[profile.id] = merged
 
