@@ -11,10 +11,10 @@ struct GameSummaryView: View {
 
     @State private var analysis: GameAnalysis?
 
-    /// The analysis to display: only when it matches the current speed
-    /// setting; stale results trigger a re-run instead of being shown.
+    /// The analysis to display: only while fresh (current speed setting and
+    /// within the one-week lifetime); anything else triggers a re-run.
     private var currentAnalysis: GameAnalysis? {
-        guard let analysis, !analysis.isStaleForCurrentSpeed else { return nil }
+        guard let analysis, !analysis.needsRefresh else { return nil }
         return analysis
     }
 
@@ -126,9 +126,8 @@ struct GameSummaryView: View {
         if case .running = state { return } // progress is already showing
         if analysis == nil {
             if case .none = state { model.analyze(game, profile: profile) }
-        } else if analysis!.isStaleForCurrentSpeed, !isFailed(state) {
-            // The speed setting changed since this analysis ran (or a
-            // re-run finished at an older speed): redo it.
+        } else if analysis!.needsRefresh, !isFailed(state) {
+            // Speed setting changed or the cache expired: redo it.
             model.analyze(game, profile: profile, force: true)
         }
     }

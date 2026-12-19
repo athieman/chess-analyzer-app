@@ -53,7 +53,9 @@ Re-run `./setup.sh` after changing the engine, the FFI surface, or
    highlighted during playback and pauses.
 
 Analysis speed per position is configurable (Quick 1 s / Normal 3 s / Deep 5 s);
-an 80-move game therefore takes a few minutes at Normal.
+an 80-move game therefore takes a few minutes at Normal. Results are cached
+per game and shown instantly on reopen, but they expire after one week or
+whenever the speed setting changes — the app re-runs them automatically.
 
 ## Architecture
 

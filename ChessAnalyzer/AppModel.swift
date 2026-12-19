@@ -85,8 +85,12 @@ struct AnalysisSettings {
 }
 
 extension GameAnalysis {
+    /// Cached analyses older than this (one week) are re-run when the game
+    /// is next opened.
+    static let analysisLifetimeMs: Double = 7 * 24 * 60 * 60 * 1000
+
     /// The per-position movetime this analysis ran at, parsed from the
-    /// engine's `engineInfo` stamp ("hobbes-<version>/<ms>ms").
+    /// engine's `engineInfo` stamp ("hobbes-4.0/<ms>ms").
     var analysisMovetimeMs: UInt64? {
         guard let slash = engineInfo.lastIndex(of: "/") else { return nil }
         let tail = engineInfo[engineInfo.index(after: slash)...]
@@ -97,6 +101,18 @@ extension GameAnalysis {
     /// True when the analysis predates a change to the speed setting.
     var isStaleForCurrentSpeed: Bool {
         analysisMovetimeMs != AnalysisSettings.movetimeMs
+    }
+
+    /// True when the analysis is older than one week. A missing or bogus
+    /// timestamp counts as expired.
+    var isExpired: Bool {
+        Date().timeIntervalSince1970 * 1000 - Double(analyzedAtMs) > Self.analysisLifetimeMs
+    }
+
+    /// True when the stored analysis must not be shown: the speed setting
+    /// changed since it ran, or it has aged out.
+    var needsRefresh: Bool {
+        isStaleForCurrentSpeed || isExpired
     }
 }
 
