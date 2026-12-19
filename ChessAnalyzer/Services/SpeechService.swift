@@ -72,6 +72,88 @@ enum VoiceCatalog {
     }
 }
 
+/// Renders chess text for speech: SAN tokens become spoken phrases so the
+/// voice says "Knight takes f7, checkmate" instead of spelling letters.
+enum SpeechText {
+    /// One SAN token as a spoken phrase: "Nf6" → "Knight to f6",
+    /// "Qxf7#" → "Queen takes f7, checkmate", "O-O" → "short castling".
+    static func spokenForm(of san: String) -> String {
+        if san == "O-O" { return "short castling" }
+        if san == "O-O-O" { return "long castling" }
+
+        var s = san
+        var suffix = ""
+        if s.hasSuffix("#") { suffix = ", checkmate"; s.removeLast() }
+        else if s.hasSuffix("+") { suffix = ", check"; s.removeLast() }
+
+        // Promotion piece, if any.
+        var promotionPiece: String?
+        if let eq = s.firstIndex(of: "=") {
+            promotionPiece = String(s[s.index(after: eq)...])
+            s = String(s[..<eq])
+        }
+        let promotion = promotionPiece.map { ", promotes to " + pieceName($0) } ?? ""
+
+        // Destination is the trailing file+rank.
+        guard s.count >= 2, let last = s.last, last.isNumber else { return san + suffix }
+        let destination = String(s.suffix(2))
+        let body = String(s.dropLast(2)) // piece, disambiguation, capture marker
+
+        if body.isEmpty {
+            // Bare promotion ("e8=Q") or unrecognized shape.
+            guard let piece = promotionPiece else { return san + suffix }
+            return "promotes to \(pieceName(piece)) on \(destination)" + suffix
+        }
+        if body.contains("x"), let first = body.first {
+            if ("a"..."h").contains(first) {
+                return "pawn takes \(destination)" + promotion + suffix
+            }
+            if "KRQBN".contains(first) {
+                return "\(pieceName(String(first))) takes \(destination)" + promotion + suffix
+            }
+            return san + suffix
+        }
+        if let first = body.first, "KRQBN".contains(first) {
+            return "\(pieceName(String(first))) to \(destination)" + promotion + suffix
+        }
+        return san + suffix // quiet pawn move ("e4") reads fine as-is
+    }
+
+    /// Replace SAN tokens inside running prose (explanations) with spoken
+    /// forms; plain words and pawn moves pass through untouched.
+    static func convertingSAN(in text: String) -> String {
+        let pattern =
+            "(?<![A-Za-z])(?:O-O-O|O-O|[KNBRQ][a-h1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z])"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        let nsText = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
+        guard !matches.isEmpty else { return text }
+
+        var result = ""
+        var cursor = 0
+        for match in matches {
+            result += nsText.substring(with: NSRange(location: cursor,
+                                                     length: match.range.location - cursor))
+            result += spokenForm(of: nsText.substring(with: match.range))
+            cursor = match.range.location + match.range.length
+        }
+        result += nsText.substring(from: cursor)
+        return result
+    }
+
+    private static func pieceName(_ letter: String) -> String {
+        switch letter.uppercased() {
+        case "K": return "King"
+        case "Q": return "Queen"
+        case "R": return "Rook"
+        case "B": return "Bishop"
+        case "N": return "Knight"
+        case "P": return "pawn"
+        default: return letter
+        }
+    }
+}
+
 /// Speaks training feedback with the user's selected voice. Selection lives
 /// in UserDefaults ("speechVoiceId"; empty = silent) so the settings picker
 /// and this manager stay in sync without shared state.
