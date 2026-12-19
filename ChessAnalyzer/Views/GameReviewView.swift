@@ -161,7 +161,10 @@ struct GameReviewView: View {
                 Task { analysis = await model.fetchAnalysis(game, profile: profile) }
             }
         }
-        .onDisappear { autoPlayTask?.cancel() }
+        .onDisappear {
+            autoPlayTask?.cancel()
+            SpeechManager.shared.stop()
+        }
         .onChange(of: ply) { newValue in
             // First arrival at the final position: compute the suggestion
             // arrow lazily (guarded against repeat work).
@@ -621,6 +624,7 @@ struct GameReviewView: View {
         // After a move has been guessed, play dismisses the training pause
         // and continues playing the game from here.
         if let session = training, case .result = session.phase {
+            SpeechManager.shared.stop()
             training = nil
             selectedSquare = nil
             legalTargets = []
@@ -693,12 +697,14 @@ struct GameReviewView: View {
 
     private func restartTraining() {
         guard let session = training else { return }
+        SpeechManager.shared.stop()
         selectedSquare = nil
         legalTargets = []
         training = TrainingSession(ply: session.ply)
     }
 
     private func endTraining(advance: Bool) {
+        SpeechManager.shared.stop()
         training = nil
         selectedSquare = nil
         legalTargets = []
@@ -899,6 +905,24 @@ struct GameReviewView: View {
         if correct {
             celebrate = true
         }
+        speakResult(userSan: userSan, correct: correct, assessment: assessment)
+    }
+
+    /// Voice the Congratulatory / Not Quite response plus the move's
+    /// explanation, when a voice is selected.
+    private func speakResult(userSan: String, correct: Bool, assessment: MoveAssessment) {
+        var text: String
+        if correct {
+            text = "Great find! \(assessment.bestSan ?? userSan) is the best move."
+        } else {
+            text = "Not quite. You played \(userSan)."
+        }
+        if let explanation = assessment.explanation {
+            text += " " + explanation
+        } else if !correct, let bestSan = assessment.bestSan {
+            text += " The best move was \(bestSan)."
+        }
+        SpeechManager.shared.speak(text)
     }
 
     /// Promotion moves differ only by the piece suffix; treat "e7e8q" and

@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileListView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingAdd = false
+    @State private var speechVoiceId = UserDefaults.standard.string(forKey: "speechVoiceId") ?? ""
     /// Backed by AppStorage so selecting a speed re-renders the picker
     /// immediately (a plain UserDefaults binding does not invalidate the view).
     @AppStorage("analysisSpeed") private var speedName: String = AnalysisSettings.defaultSpeedName
@@ -51,6 +52,17 @@ struct ProfileListView: View {
                         .disabled(!AnalysisSettings.trainingEnabled)
                     Toggle("Include opponent's moves", isOn: opponentMovesBinding)
                         .disabled(!AnalysisSettings.trainingEnabled)
+
+                    // Text-to-speech voice for training feedback; empty = off.
+                    Picker("Spoken feedback", selection: $speechVoiceId) {
+                        Text("Off").tag("")
+                        ForEach(VoiceCatalog.options) { option in
+                            Text(option.displayName).tag(option.id)
+                        }
+                    }
+                    .onChange(of: speechVoiceId) { _ in
+                        UserDefaults.standard.set(speechVoiceId, forKey: "speechVoiceId")
+                    }
                 }
 
                 Section {
