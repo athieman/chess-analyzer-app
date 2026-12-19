@@ -93,15 +93,16 @@ struct BoardView: View {
                     .padding(size * 0.10)
             }
 
-            // Legal-move dots
+            // Legal-move markers: a small semi-transparent gray circle on
+            // empty squares, a ring on captures.
             if isTarget, interactive {
                 if piece == nil {
                     Circle()
-                        .fill(Color.black.opacity(0.25))
+                        .fill(Color.gray.opacity(0.45))
                         .frame(width: size * 0.28)
                 } else {
                     Circle()
-                        .stroke(Color.black.opacity(0.35), lineWidth: size * 0.08)
+                        .stroke(Color.gray.opacity(0.55), lineWidth: size * 0.08)
                         .padding(size * 0.06)
                 }
             }

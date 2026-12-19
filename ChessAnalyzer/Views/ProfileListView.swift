@@ -37,9 +37,14 @@ struct ProfileListView: View {
                         .disabled(!AnalysisSettings.trainingEnabled)
                     Toggle("Include opponent's moves", isOn: opponentMovesBinding)
                         .disabled(!AnalysisSettings.trainingEnabled)
-                    Text("When a mistake or blunder appears in playback, the game pauses and asks you to find the improvement. By default only your own moves pause the game; turn on \"Include opponent's moves\" to also find the best moves for your opponent's mistakes. Hobbes confirms your find or explains the best move.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                }
+
+                Section {
+                    NavigationLink {
+                        AboutView()
+                    } label: {
+                        Label("About", systemImage: "info.circle")
+                    }
                 }
             }
             .navigationTitle("Chess Analyzer")

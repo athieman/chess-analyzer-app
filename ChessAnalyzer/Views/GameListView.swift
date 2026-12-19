@@ -16,22 +16,18 @@ struct GameListView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     statsLine
                     HStack(alignment: .firstTextBaseline) {
+                        // Sync only; the (destructive-feeling) full-archive
+                        // download lives in the toolbar menu so the two can
+                        // never be confused.
                         Button {
                             Task { await model.syncProfile(profile) }
                         } label: {
-                            Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                        .disabled(isBusy)
-
-                        Button {
-                            confirmingDownloadAll = true
-                        } label: {
-                            Label("Download all games", systemImage: "square.and.arrow.down")
+                            Label("Check for new games", systemImage: "arrow.triangle.2.circlepath")
                         }
                         .disabled(isBusy)
 
                         if isDownloadRunning {
-                            Button("Cancel", role: .destructive) {
+                            Button("Cancel download", role: .destructive) {
                                 model.cancelDownloadAll(profile)
                             }
                         }
@@ -60,6 +56,27 @@ struct GameListView: View {
         }
         .navigationTitle(profile.displayName ?? profile.username)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button {
+                        Task { await model.syncProfile(profile) }
+                    } label: {
+                        Label("Check for new games", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(isBusy)
+
+                    Button {
+                        confirmingDownloadAll = true
+                    } label: {
+                        Label("Download all games…", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(isBusy)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
         .refreshable {
             await model.syncProfile(profile)
         }

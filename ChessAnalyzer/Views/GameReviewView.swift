@@ -217,7 +217,7 @@ struct GameReviewView: View {
             legalTargets: legalTargets,
             highlightSquares: trainingHighlight,
             arrow: bestArrow,
-            interactive: training != nil,
+            interactive: true,
             onSquareTap: handleBoardTap
         )
     }
@@ -541,10 +541,60 @@ struct GameReviewView: View {
         }
     }
 
-    // MARK: Board interaction (training)
+    // MARK: Board interaction
 
     private func handleBoardTap(_ square: String) {
-        guard let training, case .asking = training.phase else { return }
+        if let training {
+            guard case .asking = training.phase else { return }
+            handleTrainingTap(square)
+        } else {
+            handleReviewTap(square)
+        }
+    }
+
+    /// Review browsing: tap a piece to see its legal moves as gray markers;
+    /// tapping the game's next move on the board plays it (other moves only
+    /// deselect). The board is a review surface, not free play.
+    private func handleReviewTap(_ square: String) {
+        if let selectedSquare {
+            // Tapping the selected piece again deselects it.
+            if square == selectedSquare {
+                clearSelection()
+                return
+            }
+            // Tapping a legal target: advance only if it is the game's move.
+            if legalTargets.contains(where: { $0 == square || $0.hasPrefix(square) }) {
+                if ply < moves.count {
+                    let gameMove = moves[ply].uci
+                    let tapped = selectedSquare + String(square.dropFirst(2))
+                    if String(gameMove.prefix(4)) == String(tapped.prefix(4)) {
+                        jump(to: ply + 1) // also cancels auto-play and clears markers
+                        return
+                    }
+                }
+                clearSelection()
+                return
+            }
+        }
+
+        // Select a piece that has legal moves from this square, or clear.
+        try? engine.setFen(fen: currentFen)
+        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
+        guard !fromSquareMoves.isEmpty else {
+            clearSelection()
+            return
+        }
+        selectedSquare = square
+        legalTargets = fromSquareMoves.map { String($0.uci.dropFirst(2)) }
+    }
+
+    private func clearSelection() {
+        selectedSquare = nil
+        legalTargets = []
+    }
+
+    private func handleTrainingTap(_ square: String) {
         let fen = trainingBoardFen ?? currentFen
 
         // Second tap on a legal target: commit the move. Promotion targets
