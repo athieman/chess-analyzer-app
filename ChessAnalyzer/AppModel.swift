@@ -277,8 +277,19 @@ final class AppModel: ObservableObject {
                 let createdAt = profile.joinedAt ?? Date(timeIntervalSince1970: 0)
                 var cursor = Date()
                 var emptyPages = 0
+                var lastPageError: Error?
                 while !Task.isCancelled, emptyPages < 2, cursor >= createdAt.addingTimeInterval(-86_400 * 30) {
-                    let page = try await lichess.fetchGames(username: profile.username, since: cursor, max: 100)
+                    let page: [GameRecord]
+                    do {
+                        page = try await lichess.fetchGames(username: profile.username, since: cursor, max: 100)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        // A failed page stops paging but keeps what we have;
+                        // only a total failure surfaces as an error.
+                        lastPageError = error
+                        break
+                    }
                     fetched.append(contentsOf: page)
                     total += page.count
                     syncStates[profile.id] = .downloading(fraction: min(1, Double(total) / 2000), games: total)
@@ -294,22 +305,43 @@ final class AppModel: ObservableObject {
                     }
                     try? await Task.sleep(nanoseconds: 300_000_000)
                 }
+                if fetched.isEmpty, let lastPageError {
+                    throw lastPageError
+                }
             case .chesscom:
                 let archives = try await chesscom.archiveURLs(username: profile.username)
                 // Prune only archives predating account creation; nil (older
                 // profiles) downloads the full history.
                 let joined = profile.joinedAt
+                // A single bad month (the API occasionally 404s or 5xxes one)
+                // must not abort a multi-minute walk; skip it and only fail
+                // if nothing at all could be fetched.
+                var lastMonthError: Error?
+                var failedMonths = 0
                 for (index, url) in archives.enumerated() {
                     if Task.isCancelled { break }
                     if let joined, let month = ChessComService.month(of: url), month < joined.addingTimeInterval(-86_400 * 62) {
                         continue
                     }
-                    let games = try await chesscom.fetchArchive(url)
-                    fetched.append(contentsOf: games)
-                    total += games.count
+                    do {
+                        let games = try await chesscom.fetchArchive(url)
+                        fetched.append(contentsOf: games)
+                        total += games.count
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        lastMonthError = error
+                        failedMonths += 1
+                    }
                     syncStates[profile.id] = .downloading(
                         fraction: Double(index + 1) / Double(archives.count), games: total)
                     try? await Task.sleep(nanoseconds: ChessComService.requestDelay)
+                }
+                if fetched.isEmpty, let lastMonthError {
+                    throw lastMonthError
+                }
+                if failedMonths > 0 {
+                    print("DownloadAll: skipped \(failedMonths) of \(archives.count) chess.com archives")
                 }
             }
             if Task.isCancelled {

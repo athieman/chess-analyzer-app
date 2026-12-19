@@ -189,19 +189,33 @@ struct ChessComService {
         var statusCode: Int
     }
 
+    /// Server-side failures the API produces under load; worth retrying.
+    private static let transientStatuses: Set<Int> = [500, 502, 503, 504]
+
     private func get(_ urlString: String) async throws -> (Data, HTTPResponse) {
         var request = URLRequest(url: URL(string: urlString)!)
         request.setValue("chess-analyzer-app/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
-        if http.statusCode == 429 {
-            // Honour Retry-After, then retry once.
-            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) } ?? 10
-            try await Task.sleep(nanoseconds: UInt64(retryAfter) * 1_000_000_000)
-            let (retryData, retryResponse) = try await URLSession.shared.data(for: request)
-            guard let retryHttp = retryResponse as? HTTPURLResponse else { throw ServiceError.http(-1) }
-            return (retryData, HTTPResponse(statusCode: retryHttp.statusCode))
+
+        var delayNs: UInt64 = 0
+        var last: (Data, HTTPResponse)?
+        // Retry 429 (honouring Retry-After) and transient 5xx a few times;
+        // chess.com serves both under load and one bad response used to
+        // abort whole downloads.
+        for attempt in 0..<4 {
+            if delayNs > 0 { try await Task.sleep(nanoseconds: delayNs) }
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
+            last = (data, HTTPResponse(statusCode: http.statusCode))
+
+            if http.statusCode == 429 {
+                let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) } ?? 10
+                delayNs = UInt64(max(retryAfter, 2)) * 1_000_000_000
+            } else if Self.transientStatuses.contains(http.statusCode), attempt < 3 {
+                delayNs = 3_000_000_000
+            } else {
+                return last!
+            }
         }
-        return (data, HTTPResponse(statusCode: http.statusCode))
+        return last!
     }
 }

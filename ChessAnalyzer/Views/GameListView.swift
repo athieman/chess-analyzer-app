@@ -7,9 +7,21 @@ struct GameListView: View {
     @State private var confirmingDownloadAll = false
     /// The expanded month in the accordion; months start collapsed.
     @State private var expandedMonth: String? = nil
+    /// Opponent (or player) name filter from the search bar.
+    @State private var searchQuery = ""
 
     private var games: [GameRecord] {
         model.games[profile.id] ?? []
+    }
+
+    /// Games matching the search query by either player's name
+    /// (case-insensitive substring).
+    private var filteredGames: [GameRecord] {
+        let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !query.isEmpty else { return games }
+        return games.filter {
+            $0.white.lowercased().contains(query) || $0.black.lowercased().contains(query)
+        }
     }
 
     var body: some View {
@@ -56,6 +68,11 @@ struct GameListView: View {
             // Games grouped by month, newest first; months are collapsed
             // until the user picks one (one open at a time).
             Section {
+                if !searchQuery.isEmpty && filteredGames.isEmpty {
+                    Text("No games match “\(searchQuery.trimmingCharacters(in: .whitespaces))”.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(groupedGames, id: \.header) { group in
                     Button {
                         withAnimation(.default) {
@@ -93,10 +110,13 @@ struct GameListView: View {
         }
         .navigationTitle(profile.displayName ?? profile.username)
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $searchQuery, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: "Search by player name")
         // A single month needs no tapping: expand it automatically, whether
         // it is already loaded or still arriving.
         .onAppear { expandIfSingleMonth() }
         .onChange(of: games.count) { _ in expandIfSingleMonth() }
+        .onChange(of: searchQuery) { _ in expandIfSingleMonth() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -140,7 +160,7 @@ struct GameListView: View {
         let calendar = Calendar.current
         var buckets: [Date: [GameRecord]] = [:]
         var undated: [GameRecord] = []
-        for game in games {
+        for game in filteredGames {
             guard let end = game.endTime else {
                 undated.append(game)
                 continue

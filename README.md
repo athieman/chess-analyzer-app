@@ -36,7 +36,8 @@ Re-run `./setup.sh` after changing the engine, the FFI surface, or
 1. **Add accounts** — enter a chess.com or Lichess username (no password).
    The last 100 games are fetched automatically.
 2. **Download all games** — per-account button; walks the full archive with
-   progress and cancel.
+   progress and cancel. The game history has a search bar for finding
+   games by player (opponent) name.
 3. **Sync** — pull-to-refresh, the per-account "Sync now" button, or
    automatic throttled sync when the app returns to the foreground.
 4. **Analyze** — open a game; analysis starts automatically (or tap
