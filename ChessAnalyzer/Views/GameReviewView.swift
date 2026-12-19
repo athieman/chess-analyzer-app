@@ -271,8 +271,11 @@ struct GameReviewView: View {
     }
 
     /// Square of the winner's king in the position on screen, for the gold
-    /// crown marker. Draws are unfinished/unknown-result games get no crown.
+    /// crown marker. The crown marks an outcome, so it appears only while
+    /// viewing the game's final position — never mid-playback, during a
+    /// training pause, or for draws/unknown-result games.
     private var winnerKingSquare: String? {
+        guard training == nil, ply >= moves.count, !moves.isEmpty else { return nil }
         let winnerColor: String?
         switch game.result {
         case .whiteWin: winnerColor = "w"
@@ -281,7 +284,7 @@ struct GameReviewView: View {
         }
         guard let winnerColor else { return nil }
         let king = winnerColor == "w" ? Character("K") : Character("k")
-        let placement = Fen.placement(trainingBoardFen ?? currentFen) ?? [:]
+        let placement = Fen.placement(currentFen) ?? [:]
         return placement.first(where: { $0.value == king })?.key
     }
 
