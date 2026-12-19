@@ -1,0 +1,96 @@
+# Chess Analyzer — iOS chess analysis app
+
+**Chess Analyzer** is an iOS app that downloads games from **chess.com** and
+**Lichess** accounts and analyzes them locally with the Hobbes chess engine:
+chess.com-style move classification (Brilliant → Blunder), per-side accuracy,
+and an interactive "find the better move" training mode that pauses on
+mistakes and blunders.
+
+Everything runs on-device: games are fetched from the platforms' public
+(no-auth) APIs, and analysis uses the Hobbes engine static library linked into
+the app. Nothing leaves the device except the game-fetch requests.
+
+## Setup
+
+The engine lives in the Hobbes repository (default
+`~/Developer/Rust/hobbes-chess-engine`; override with `ENGINE_REPO`). From
+this directory:
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios  # one-time
+brew install xcodegen                                                        # one-time
+./setup.sh
+```
+
+`setup.sh` builds the engine XCFramework (device arm64 + a fat arm64/x86_64
+simulator slice) from the engine repo, regenerates the UniFFI Swift bindings,
+stages them under `Frameworks/`, and runs `xcodegen` to produce
+`ChessAnalyzer.xcodeproj`. Open the project in Xcode and run it on any
+iOS 16+ simulator or device.
+
+Re-run `./setup.sh` after changing the engine, the FFI surface, or
+`project.yml`.
+
+## Using the app
+
+1. **Add accounts** — enter a chess.com or Lichess username (no password).
+   The last 100 games are fetched automatically.
+2. **Download all games** — per-account button; walks the full archive with
+   progress and cancel.
+3. **Sync** — pull-to-refresh, the per-account "Sync now" button, or
+   automatic throttled sync when the app returns to the foreground.
+4. **Analyze** — open a game; analysis starts automatically (or tap
+   "Analyze"). The summary bar shows both sides' accuracy; tap it for the
+   full breakdown (classification counts, worst moments).
+5. **Training mode** — during playback the game pauses on mistakes and
+   blunders (inaccuracies too, if enabled in Settings) and asks you to find
+   the improvement on the board. Find the engine's best move for a
+   congratulation; otherwise the best move is shown on the board with an
+   arrow and explained in plain chess language ("wins material", "develops
+   a piece toward the center", "delivers checkmate", …).
+
+Analysis speed per position is configurable (150 ms / 400 ms / 1 s).
+
+## Architecture
+
+```
+ChessAnalyzer/             SwiftUI app target
+  AppModel.swift           profiles, sync orchestration, analysis state
+  Store.swift              JSON persistence (profiles, games, analyses)
+  Services/                LichessService, ChessComService (public APIs)
+  Engine/HobbesBridge.swift  UniFFI bindings -> core protocols
+  Views/                   profile list, game list, review, board, accuracy
+ChessAnalyzerCore/         engine-agnostic Swift package (23 unit tests)
+  PGN.swift                PGN parsing (comments/variations/NAGs/promotions)
+  Replay.swift             SAN -> UCI replay via a MoveResolver protocol
+  Classification.swift     cp-loss bands, accuracy curve
+  AnalysisPipeline.swift   per-ply losses, classifications, explanations
+  Explainer.swift          rule-based "why is this the best move"
+project.yml                xcodegen spec
+setup.sh                   engine artifacts + project generation
+```
+
+The core package has no chess-engine dependency: it talks to the engine
+through the `MoveResolver` / `PositionAnalyzer` protocols, which
+`HobbesBridge` implements on top of the generated UniFFI Swift API. That
+keeps all the tricky logic (PGN parsing, loss maths, classification,
+explanations) unit-testable on the Mac with `swift test`.
+
+## Notes and known limitations
+
+- **Rate limits**: chess.com requests are spaced 1.5 s apart and honour
+  `Retry-After`; Lichess paging is gentle and retries once on 429.
+- **Classification/accuracy** are chess.com-*style* approximations: the
+  exact bands and accuracy formula chess.com uses are not public. Bands and
+  the accuracy curve live in `Classification.swift` and are documented
+  there. "Brilliant" is approximated (a quiet engine-best move that
+  sacrifices material while the position stays sound).
+- **No opening-book detection**, so there is no "Book" classification —
+  offline book data would be needed.
+- **Standard rules only**: Chess960/variant games from chess.com archives
+  will fail replay and show a friendly error instead of misanalyzing.
+- **Mates** are normalised to a ±9000-scale so loss maths stays uniform;
+  the FFI layer guarantees mate scores never leak raw engine sentinels.
+- The x86_64 simulator slice is built with baseline `+avx2` (the engine's
+  evaluation requires SIMD; every Intel Mac that runs current iOS
+  simulators has AVX2, and Apple Silicon uses the arm64 slice).

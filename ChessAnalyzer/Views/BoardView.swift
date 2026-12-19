@@ -1,0 +1,169 @@
+import ChessAnalyzerCore
+import SwiftUI
+
+/// A tap-driven chess board rendered with Unicode pieces.
+///
+/// - `selectedSquare` / `legalTargets`: selection state driven by the parent
+///   (the parent filters the engine's legal moves by the tapped square).
+/// - `arrow`: an optional best-move arrow overlay (from-square → to-square).
+/// - `highlightSquares`: extra highlighted squares (e.g. last move, the
+///   square a blunder was played from).
+struct BoardView: View {
+    let fen: String
+    var lastMove: (from: String, to: String)? = nil
+    var selectedSquare: String? = nil
+    var legalTargets: [String] = []
+    var highlightSquares: [String] = []
+    var arrow: (from: String, to: String)? = nil
+    var interactive = false
+    var onSquareTap: ((String) -> Void)? = nil
+
+    private let files = Array("abcdefgh")
+    private let ranks = Array((1...8).map(String.init))
+
+    private var placement: [String: Character] {
+        Fen.placement(fen) ?? [:]
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            let squareSize = side / 8
+
+            ZStack(alignment: .topLeading) {
+                // Squares
+                VStack(spacing: 0) {
+                    ForEach(ranks.reversed(), id: \.self) { rank in
+                        HStack(spacing: 0) {
+                            ForEach(files, id: \.self) { file in
+                                let square = "\(file)\(rank)"
+                                squareView(square, size: squareSize)
+                                    .onTapGesture { handleTap(square) }
+                            }
+                        }
+                    }
+                }
+
+                // Best-move arrow
+                if let arrow {
+                    arrowView(from: arrow.from, to: arrow.to, size: side)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(width: side, height: side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    // MARK: Squares
+
+    @ViewBuilder
+    private func squareView(_ square: String, size: CGFloat) -> some View {
+        let base: Color = BoardRendering.isLightSquare(square)
+            ? Color(red: 0.93, green: 0.87, blue: 0.75)
+            : Color(red: 0.70, green: 0.55, blue: 0.40)
+
+        let piece = placement[square]
+        let isSelected = square == selectedSquare
+        // Targets may carry a promotion suffix ("e8q"); match the square part.
+        let isTarget = legalTargets.contains { $0 == square || $0.hasPrefix(square) }
+        let isHighlighted = highlightSquares.contains(square)
+            || lastMove.map { square == $0.from || square == $0.to } == true
+
+        ZStack {
+            Rectangle()
+                .fill(base)
+                .overlay {
+                    if isHighlighted {
+                        Rectangle().fill(Color.yellow.opacity(0.40))
+                    }
+                    if isSelected {
+                        Rectangle().fill(Color.green.opacity(0.45))
+                    }
+                }
+
+            if let piece {
+                Text(BoardRendering.glyph(for: piece))
+                    .font(.system(size: size * 0.72))
+                    .foregroundStyle(
+                        BoardRendering.isWhite(piece) ? Color.white : Color(red: 0.10, green: 0.10, blue: 0.12)
+                    )
+                    .shadow(color: .black.opacity(0.55), radius: 0.6, x: 0.4, y: 0.4)
+            }
+
+            // Legal-move dots
+            if isTarget, interactive {
+                if piece == nil {
+                    Circle()
+                        .fill(Color.black.opacity(0.25))
+                        .frame(width: size * 0.28)
+                } else {
+                    Circle()
+                        .stroke(Color.black.opacity(0.35), lineWidth: size * 0.08)
+                        .padding(size * 0.06)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    // MARK: Arrow
+
+    @ViewBuilder
+    private func arrowView(from: String, to: String, size: CGFloat) -> some View {
+        if let start = center(of: from, size: size),
+           let end = center(of: to, size: size) {
+            GeometryReader { _ in
+                Path { path in
+                    // Stop the arrow a little short of the target so the
+                    // arrowhead reads clearly.
+                    let dx = end.x - start.x
+                    let dy = end.y - start.y
+                    let length = sqrt(dx * dx + dy * dy)
+                    let shrink = length > 0 ? max(0, length - size * 0.18) / length : 0
+                    let tipX = start.x + dx * shrink
+                    let tipY = start.y + dy * shrink
+                    path.move(to: start)
+                    path.addLine(to: CGPoint(x: tipX, y: tipY))
+
+                    // Arrowhead
+                    let angle = atan2(dy, dx)
+                    let headLength = size * 0.14
+                    let headSpread: CGFloat = 0.5
+                    path.move(to: CGPoint(x: tipX, y: tipY))
+                    path.addLine(to: CGPoint(
+                        x: tipX - headLength * cos(angle - headSpread),
+                        y: tipY - headLength * sin(angle - headSpread)
+                    ))
+                    path.move(to: CGPoint(x: tipX, y: tipY))
+                    path.addLine(to: CGPoint(
+                        x: tipX - headLength * cos(angle + headSpread),
+                        y: tipY - headLength * sin(angle + headSpread)
+                    ))
+                }
+                .stroke(Color(red: 0.15, green: 0.55, blue: 0.95), style: StrokeStyle(lineWidth: size * 0.045, lineCap: .round, lineJoin: .round))
+                .opacity(0.85)
+            }
+        }
+    }
+
+    private func center(of square: String, size: CGFloat) -> CGPoint? {
+        guard let file = square.first, let rankChar = square.last,
+              let fileIndex = files.firstIndex(of: file),
+              let rankIndex = ranks.firstIndex(of: String(rankChar)) else { return nil }
+        let squareSize = size / 8
+        // Rank 8 is the top row.
+        let x = (CGFloat(fileIndex) + 0.5) * squareSize
+        let y = (CGFloat(7 - rankIndex) + 0.5) * squareSize
+        return CGPoint(x: x, y: y)
+    }
+
+    // MARK: Interaction
+
+    private func handleTap(_ square: String) {
+        guard interactive else { return }
+        onSquareTap?(square)
+    }
+}

@@ -1,0 +1,115 @@
+import ChessAnalyzerCore
+import SwiftUI
+
+// MARK: - Classification visuals
+
+extension MoveClassification {
+    /// chess.com-inspired colour for the classification chip.
+    var tint: Color {
+        switch self {
+        case .brilliant: return Color(red: 0.16, green: 0.67, blue: 0.55)
+        case .best: return Color(red: 0.30, green: 0.69, blue: 0.31)
+        case .excellent: return Color(red: 0.55, green: 0.78, blue: 0.29)
+        case .good: return Color(red: 0.45, green: 0.62, blue: 0.80)
+        case .inaccuracy: return Color(red: 0.95, green: 0.77, blue: 0.06)
+        case .mistake: return Color(red: 0.94, green: 0.55, blue: 0.14)
+        case .blunder: return Color(red: 0.87, green: 0.20, blue: 0.20)
+        }
+    }
+}
+
+/// Coloured chip showing a move's classification (symbol + label).
+struct ClassificationChip: View {
+    let classification: MoveClassification?
+    var compact = false
+
+    var body: some View {
+        if let classification {
+            Text(compact
+                 ? (classification.symbol.isEmpty ? classification.label.prefix(1).uppercased() : classification.symbol)
+                 : [classification.symbol, classification.label]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " "))
+            .font(.caption.bold())
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(classification.tint.opacity(0.18), in: Capsule())
+            .foregroundStyle(classification.tint)
+        } else {
+            Text("—")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+        }
+    }
+}
+
+/// Win/draw/loss chip for the profile's own games.
+struct ResultBadge: View {
+    let result: GameResult
+    let profileColor: String? // "w"/"b"/nil — the profile's side
+
+    private var outcome: (text: String, color: Color) {
+        switch (result, profileColor) {
+        case (.whiteWin, "w"), (.blackWin, "b"): return ("Win", .green)
+        case (.blackWin, "w"), (.whiteWin, "b"): return ("Loss", .red)
+        case (.draw, _): return ("Draw", .secondary)
+        default: return (result.label, .secondary)
+        }
+    }
+
+    var body: some View {
+        Text(outcome.text)
+            .font(.caption.bold())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(outcome.color.opacity(0.15), in: Capsule())
+            .foregroundStyle(outcome.color)
+    }
+}
+
+// MARK: - Formatting
+
+enum Formatting {
+    static func playerLine(_ game: GameRecord, profile: PlayerProfile) -> String {
+        let white = game.whiteRating.map { "\(game.white) (\($0))" } ?? game.white
+        let black = game.blackRating.map { "\(game.black) (\($0))" } ?? game.black
+        return "\(white) vs \(black)"
+    }
+
+    static func dateLine(_ game: GameRecord) -> String {
+        guard let end = game.endTime else { return game.timeControl ?? "" }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return [formatter.string(from: end), game.timeControl].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    static func accuracyText(_ value: Double?) -> String {
+        value.map { String(format: "%.1f%%", $0) } ?? "—"
+    }
+}
+
+// MARK: - Board helpers
+
+enum BoardRendering {
+    /// Filled glyphs for both colours; white pieces are drawn in white with a
+    /// dark outline shadow, black in near-black.
+    static func glyph(for piece: Character) -> String {
+        let map: [Character: String] = [
+            "k": "♚", "q": "♛", "r": "♜", "b": "♝", "n": "♞", "p": "♟",
+        ]
+        return map[Character(piece.lowercased())] ?? "?"
+    }
+
+    static func isWhite(_ piece: Character) -> Bool {
+        piece.isUppercase
+    }
+
+    /// Square colour for a board square like "e4".
+    static func isLightSquare(_ square: String) -> Bool {
+        guard let file = square.first, let rank = square.last,
+              let fileNumber = file.asciiValue, let rankNumber = Int(String(rank)) else { return false }
+        return (Int(fileNumber) + rankNumber) % 2 == 0
+    }
+}

@@ -1,0 +1,9 @@
+# Build artifacts (regenerate with ./setup.sh / xcodebuild)
+Frameworks/
+ChessAnalyzer.xcodeproj/
+ChessAnalyzerCore/.build/
+build/
+DerivedData/
+*.xcresult
+
+.DS_Store

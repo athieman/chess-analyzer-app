@@ -1,0 +1,365 @@
+import Foundation
+import ChessAnalyzerCore
+import SwiftUI
+
+/// Per-profile sync/download status surfaced in the UI.
+enum SyncState: Equatable {
+    case idle
+    case syncing(String)
+    case downloading(fraction: Double, games: Int)
+    case error(String)
+}
+
+/// Per-game analysis status surfaced in the UI.
+enum AnalysisState: Equatable {
+    case none
+    case running(fraction: Double)
+    case complete
+    case failed(String)
+
+    static func == (lhs: AnalysisState, rhs: AnalysisState) -> Bool {
+        switch (lhs, rhs) {
+        case (.none, .none), (.complete, .complete): return true
+        case let (.running(a), .running(b)): return a == b
+        case let (.failed(a), .failed(b)): return a == b
+        default: return false
+        }
+    }
+}
+
+struct AnalysisSettings {
+    static let movetimeDefaults: [String: UInt64] = ["Quick (150 ms)": 150, "Normal (400 ms)": 400, "Deep (1 s)": 1000]
+
+    /// Analysis speed per position.
+    static var movetimeMs: UInt64 {
+        get {
+            let raw = UserDefaults.standard.string(forKey: "analysisSpeed") ?? "Normal (400 ms)"
+            return movetimeDefaults[raw] ?? 400
+        }
+        set {
+            let name = movetimeDefaults.first(where: { $0.value == newValue })?.key ?? "Normal (400 ms)"
+            UserDefaults.standard.set(name, forKey: "analysisSpeed")
+        }
+    }
+
+    static var speedName: String {
+        UserDefaults.standard.string(forKey: "analysisSpeed") ?? "Normal (400 ms)"
+    }
+
+    /// Pause for "find the better move" practice after these classifications.
+    static var trainingEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "trainingEnabled") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "trainingEnabled") }
+    }
+
+    /// Whether inaccuracies also trigger the training pause (default: only
+    /// mistakes and blunders).
+    static var trainingIncludesInaccuracies: Bool {
+        get { UserDefaults.standard.bool(forKey: "trainingIncludesInaccuracies") }
+        set { UserDefaults.standard.set(newValue, forKey: "trainingIncludesInaccuracies") }
+    }
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var profiles: [PlayerProfile] = []
+    /// profile.id -> games, newest first.
+    @Published var games: [String: [GameRecord]] = [:]
+    @Published var syncStates: [String: SyncState] = [:]
+    /// "platform/user/gameId" -> analysis state.
+    @Published var analysisStates: [String: AnalysisState] = [:]
+
+    let store = Store()
+    private let lichess = LichessService()
+    private let chesscom = ChessComService()
+    private var downloadTasks: [String: Task<Void, Never>] = [:]
+    private var lastForegroundSync = Date.distantPast
+
+    static let syncThrottle: TimeInterval = 300
+
+    // MARK: - Keys
+
+    static func analysisKey(_ game: GameRecord) -> String {
+        "\(game.platform.rawValue)/\(game.id)"
+    }
+
+    // MARK: - Profiles
+
+    func load() async {
+        profiles = await store.loadProfiles()
+        for profile in profiles {
+            games[profile.id] = await store.loadGames(platform: profile.platform, username: profile.username)
+        }
+    }
+
+    /// Validate a username against its platform and add the profile. Throws
+    /// with a user-friendly message when the account does not exist.
+    func addProfile(platform: Platform, username: String) async throws {
+        let trimmed = username.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { throw NSError(domain: "ChessAnalyzer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Enter a username."]) }
+        guard !profiles.contains(where: { $0.platform == platform && $0.username.lowercased() == trimmed.lowercased() }) else {
+            throw NSError(domain: "ChessAnalyzer", code: 3, userInfo: [NSLocalizedDescriptionKey: "That account is already added."])
+        }
+
+        // Validate against the platform and build the profile.
+        let profile: PlayerProfile
+        switch platform {
+        case .lichess:
+            guard let info = try await lichess.profile(username: trimmed) else {
+                throw NSError(domain: "ChessAnalyzer", code: 4, userInfo: [NSLocalizedDescriptionKey: LichessService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
+            }
+            profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
+                                     syncCursor: Self.dayString(info.createdAt))
+        case .chesscom:
+            guard let info = try await chesscom.profile(username: trimmed) else {
+                throw NSError(domain: "ChessAnalyzer", code: 5, userInfo: [NSLocalizedDescriptionKey: ChessComService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
+            }
+            profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
+                                    syncCursor: Self.dayString(info.joinedAt))
+        }
+        profiles.append(profile)
+
+        try await store.saveProfiles(profiles)
+        // Kick off the initial 100-game fetch in the background.
+        syncStates[profile.id] = .syncing("Fetching recent games…")
+        Task { await initialFetch(profile) }
+    }
+
+    func removeProfile(_ profile: PlayerProfile) {
+        downloadTasks[profile.id]?.cancel()
+        downloadTasks[profile.id] = nil
+        profiles.removeAll { $0.id == profile.id }
+        games[profile.id] = nil
+        syncStates[profile.id] = nil
+        Task {
+            try? await store.deleteProfileData(platform: profile.platform, username: profile.username)
+            try? await store.saveProfiles(profiles)
+        }
+    }
+
+    // MARK: - Sync / download
+
+    /// First fetch when a profile is added: the last 100 games.
+    private func initialFetch(_ profile: PlayerProfile) async {
+        do {
+            let fetched: [GameRecord]
+            switch profile.platform {
+            case .lichess:
+                fetched = try await lichess.fetchGames(username: profile.username, max: 100)
+            case .chesscom:
+                fetched = try await chesscom.fetchRecent(username: profile.username, count: 100)
+            }
+            try await ingest(profile, fetched)
+            syncStates[profile.id] = .idle
+        } catch {
+            syncStates[profile.id] = .error(errorMessage(error))
+        }
+    }
+
+    /// Incremental sync: only games finished since the last sync.
+    func syncProfile(_ profile: PlayerProfile) async {
+        guard syncStates[profile.id] == nil || syncStates[profile.id] == .idle || isSyncError(profile.id) else { return }
+        syncStates[profile.id] = .syncing("Syncing…")
+        do {
+            let fetched: [GameRecord]
+            switch profile.platform {
+            case .lichess:
+                let since = profile.lastSyncAt.map { $0.addingTimeInterval(-86_400) } // 1-day overlap
+                fetched = try await lichess.fetchGames(username: profile.username, since: since, max: 100)
+            case .chesscom:
+                fetched = try await chesscom.fetchIncremental(username: profile.username)
+            }
+            try await ingest(profile, fetched)
+            syncStates[profile.id] = .idle
+        } catch {
+            syncStates[profile.id] = .error(errorMessage(error))
+        }
+    }
+
+    private func isSyncError(_ id: String) -> Bool {
+        if case .error = syncStates[id] { return true }
+        return false
+    }
+
+    /// Full download of every game, with progress. Cancels any running
+    /// download for the same profile.
+    func downloadAll(_ profile: PlayerProfile) {
+        downloadTasks[profile.id]?.cancel()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.runDownloadAll(profile)
+        }
+        downloadTasks[profile.id] = task
+    }
+
+    func cancelDownloadAll(_ profile: PlayerProfile) {
+        downloadTasks[profile.id]?.cancel()
+        downloadTasks[profile.id] = nil
+        if syncStates[profile.id] != nil {
+            syncStates[profile.id] = .idle
+        }
+    }
+
+    private func runDownloadAll(_ profile: PlayerProfile) async {
+        syncStates[profile.id] = .downloading(fraction: 0, games: 0)
+        do {
+            var total = 0
+            var fetched: [GameRecord] = []
+            switch profile.platform {
+            case .lichess:
+                // Page backwards with `since` until a page comes up empty.
+                let createdAt = profile.syncCursor.flatMap(Self.date(fromDayString:))
+                    ?? Date(timeIntervalSince1970: 0)
+                var cursor = Date()
+                var emptyPages = 0
+                while !Task.isCancelled, emptyPages < 2, cursor >= createdAt.addingTimeInterval(-86_400 * 30) {
+                    let page = try await lichess.fetchGames(username: profile.username, since: cursor, max: 100)
+                    fetched.append(contentsOf: page)
+                    total += page.count
+                    syncStates[profile.id] = .downloading(fraction: min(1, Double(total) / 2000), games: total)
+                    if page.isEmpty {
+                        emptyPages += 1
+                    } else {
+                        emptyPages = 0
+                        if let oldest = page.compactMap(\.endTime).min() {
+                            cursor = oldest.addingTimeInterval(-1)
+                        } else {
+                            break
+                        }
+                    }
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                }
+            case .chesscom:
+                let archives = try await chesscom.archiveURLs(username: profile.username)
+                let joined = profile.syncCursor.flatMap(Self.date(fromDayString:))
+                for (index, url) in archives.enumerated() {
+                    if Task.isCancelled { break }
+                    if let joined, let month = ChessComService.month(of: url), month < joined.addingTimeInterval(-86_400 * 62) {
+                        continue
+                    }
+                    let games = try await chesscom.fetchArchive(url)
+                    fetched.append(contentsOf: games)
+                    total += games.count
+                    syncStates[profile.id] = .downloading(
+                        fraction: Double(index + 1) / Double(archives.count), games: total)
+                    try? await Task.sleep(nanoseconds: ChessComService.requestDelay)
+                }
+            }
+            if Task.isCancelled {
+                syncStates[profile.id] = .idle
+                return
+            }
+            try await ingest(profile, fetched)
+            syncStates[profile.id] = .idle
+        } catch is CancellationError {
+            syncStates[profile.id] = .idle
+        } catch {
+            syncStates[profile.id] = .error(errorMessage(error))
+        }
+        downloadTasks[profile.id] = nil
+    }
+
+    /// Merge fetched games into storage and published state.
+    private func ingest(_ profile: PlayerProfile, _ fetched: [GameRecord]) async throws {
+        let existing = games[profile.id] ?? []
+        let existingIDs = Set(existing.map(\.id))
+        let fresh = fetched.filter { !existingIDs.contains($0.id) }
+        try await store.saveGames(platform: profile.platform, username: profile.username, fetched)
+
+        var merged = existing
+        merged.append(contentsOf: fresh)
+        merged.sort { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
+        games[profile.id] = merged
+
+        var updated = profile
+        updated.lastSyncAt = Date()
+        updated.gameCount = merged.count
+        if let newest = merged.first?.endTime {
+            updated.syncCursor = Self.dayString(newest)
+        }
+        if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+            profiles[index] = updated
+        }
+        try await store.saveProfiles(profiles)
+    }
+
+    /// Sync every profile when the app returns to the foreground (throttled).
+    func syncOnForeground() async {
+        guard Date().timeIntervalSince(lastForegroundSync) > Self.syncThrottle else { return }
+        lastForegroundSync = Date()
+        for profile in profiles {
+            await syncProfile(profile)
+        }
+    }
+
+    // MARK: - Analysis
+
+    func analysisState(for game: GameRecord) -> AnalysisState {
+        analysisStates[Self.analysisKey(game)] ?? .none
+    }
+
+    /// Start (or re-start) analysis of a game. Runs off the main actor and
+    /// publishes progress; the result is persisted.
+    func analyze(_ game: GameRecord, profile: PlayerProfile) {
+        let key = Self.analysisKey(game)
+        guard analysisStates[key] == nil || analysisStates[key] == .none || isAnalysisFailed(key) else { return }
+        analysisStates[key] = .running(fraction: 0)
+
+        let movetime = AnalysisSettings.movetimeMs
+        let username = profile.username
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let analysis = try await Task.detached(priority: .userInitiated, operation: {
+                    try runGameAnalysis(game, movetimeMs: movetime) { done, total in
+                        let fraction = total > 0 ? Double(done) / Double(total) : 0
+                        Task { @MainActor in
+                            self.analysisStates[key] = .running(fraction: fraction)
+                        }
+                    }
+                }).value
+                try await store.saveAnalysis(
+                    platform: game.platform, username: username, gameId: game.id, analysis: analysis)
+                analysisStates[key] = .complete
+                // Refresh any open review view.
+                NotificationCenter.default.post(name: .analysisDidComplete, object: key)
+            } catch {
+                analysisStates[key] = .failed(errorMessage(error))
+            }
+        }
+    }
+
+    /// Async load of a stored analysis (used by the review view).
+    func fetchAnalysis(_ game: GameRecord, profile: PlayerProfile) async -> GameAnalysis? {
+        await store.loadAnalysis(platform: game.platform, username: profile.username, gameId: game.id)
+    }
+
+    private func isAnalysisFailed(_ key: String) -> Bool {
+        if case .failed = analysisStates[key] { return true }
+        return false
+    }
+
+    // MARK: - Helpers
+
+    private func errorMessage(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+    }
+
+    static func dayString(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: date)
+    }
+
+    static func date(fromDayString string: String) -> Date? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.date(from: string)
+    }
+}
+
+extension Notification.Name {
+    static let analysisDidComplete = Notification.Name("ChessAnalyzer.analysisDidComplete")
+}

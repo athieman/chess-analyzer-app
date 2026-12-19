@@ -1,0 +1,205 @@
+import ChessAnalyzerCore
+import SwiftUI
+
+struct ProfileListView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var showingAdd = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Accounts") {
+                    if model.profiles.isEmpty {
+                        Text("Add a chess.com or Lichess account to start downloading games.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(model.profiles) { profile in
+                        NavigationLink {
+                            GameListView(profile: profile)
+                        } label: {
+                            ProfileRow(profile: profile, syncState: model.syncStates[profile.id])
+                        }
+                    }
+                    .onDelete { offsets in
+                        for index in offsets {
+                            model.removeProfile(model.profiles[index])
+                        }
+                    }
+                }
+
+                Section("Analysis") {
+                    Picker("Speed per position", selection: speedBinding) {
+                        ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
+                            Text(name).tag(name)
+                        }
+                    }
+                    Toggle("Pause to find better moves", isOn: trainingEnabledBinding)
+                    Toggle("Include inaccuracies", isOn: inaccuraciesBinding)
+                        .disabled(!AnalysisSettings.trainingEnabled)
+                    Text("When a mistake or blunder appears in playback, the game pauses and asks you to find the improvement. Hobbes confirms your find or explains the best move.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Chess Analyzer")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingAdd = true
+                    } label: {
+                        Label("Add account", systemImage: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAdd) {
+                AddProfileView()
+            }
+            .refreshable {
+                await model.syncOnForeground()
+            }
+        }
+    }
+
+    // Bindings that round-trip through UserDefaults without triggering
+    // spurious view updates.
+    private var speedBinding: Binding<String> {
+        Binding(
+            get: { AnalysisSettings.speedName },
+            set: { AnalysisSettings.movetimeMs = AnalysisSettings.movetimeDefaults[$0] ?? 400 }
+        )
+    }
+
+    private var trainingEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { AnalysisSettings.trainingEnabled },
+            set: { AnalysisSettings.trainingEnabled = $0 }
+        )
+    }
+
+    private var inaccuraciesBinding: Binding<Bool> {
+        Binding(
+            get: { AnalysisSettings.trainingIncludesInaccuracies },
+            set: { AnalysisSettings.trainingIncludesInaccuracies = $0 }
+        )
+    }
+}
+
+private struct ProfileRow: View {
+    let profile: PlayerProfile
+    let syncState: SyncState?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(profile.platform == .lichess ? Color.black : Color.green)
+                    .frame(width: 38, height: 38)
+                Text(profile.platform == .lichess ? "♞" : "♟")
+                    .font(.title3)
+                    .foregroundStyle(profile.platform == .lichess ? Color.white : Color.white)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(profile.displayName ?? profile.username)
+                    .font(.headline)
+                Text("\(profile.platform.displayName) · \(profile.gameCount) games")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                statusLine
+            }
+            Spacer()
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private var statusLine: some View {
+        switch syncState {
+        case .syncing(let message):
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.small)
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
+        case .downloading(let fraction, let games):
+            HStack(spacing: 6) {
+                ProgressView(value: fraction).frame(width: 60)
+                Text("Downloading… \(games)").font(.caption).foregroundStyle(.secondary)
+            }
+        case .error(let message):
+            Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
+        case .idle, .none:
+            if let last = profile.lastSyncAt {
+                Text("Synced \(last.formatted(.relative(presentation: .named)))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct AddProfileView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var platform: Platform = .lichess
+    @State private var username = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Platform") {
+                    Picker("Platform", selection: $platform) {
+                        ForEach(Platform.allCases) { p in
+                            Text(p.displayName).tag(p)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("Username") {
+                    TextField(platform == .lichess ? "e.g. doctoroyale" : "e.g. hikaru", text: $username)
+                        .textContentType(.username)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    if let error {
+                        Text(error).font(.caption).foregroundStyle(.red)
+                    }
+                    Text("Public games only — no password or token is needed. The last 100 games are fetched when the account is added; use “Download all” on the account for everything.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section {
+                    Button {
+                        Task { await add() }
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if busy { ProgressView() } else { Text("Add account").bold() }
+                            Spacer()
+                        }
+                    }
+                    .disabled(busy || username.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .navigationTitle("Add account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func add() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            try await model.addProfile(platform: platform, username: username)
+            dismiss()
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+}

@@ -1,0 +1,558 @@
+import ChessAnalyzerCore
+import SwiftUI
+
+/// One "find the better move" practice session, paused at a bad move.
+struct TrainingSession: Equatable {
+    /// 1-based ply of the bad move being reviewed.
+    var ply: Int
+    enum Phase: Equatable {
+        case asking(userMove: String?)
+        case result(userMove: String, correct: Bool)
+    }
+    var phase: Phase = .asking(userMove: nil)
+}
+
+struct GameReviewView: View {
+    @EnvironmentObject private var model: AppModel
+    let game: GameRecord
+    let profile: PlayerProfile
+
+    @State private var replay: ReplayOutcome?
+    @State private var replayError: String?
+    @State private var ply = 0
+    @State private var analysis: GameAnalysis?
+    @State private var autoPlaying = false
+    @State private var autoPlayTask: Task<Void, Never>?
+    @State private var training: TrainingSession?
+    @State private var trainedPlies: Set<Int> = []
+    @State private var selectedSquare: String?
+    @State private var legalTargets: [String] = []
+    @State private var showingAccuracy = false
+    @State private var celebrate = false
+
+    /// UI-side engine bridge for board interaction (short calls only).
+    private let bridge = HobbesBridge()
+
+    // MARK: Derived state
+
+    private var moves: [(uci: String, san: String)] { replay?.moves ?? [] }
+    private var fens: [String] { replay?.fens ?? [] }
+
+    private var currentFen: String {
+        guard ply < fens.count else { return fens.last ?? Fen.startpos }
+        return fens[ply]
+    }
+
+    private var currentAssessment: MoveAssessment? {
+        guard ply >= 1, ply <= moves.count else { return nil }
+        return analysis?.plies.first(where: { $0.ply == ply })
+    }
+
+    private var lastMove: (from: String, to: String)? {
+        guard ply >= 1, ply <= moves.count else { return nil }
+        let uci = moves[ply - 1].uci
+        return (String(uci.prefix(2)), String(uci.suffix(2)))
+    }
+
+    /// The best-move arrow shown while a training result is displayed.
+    private var bestArrow: (from: String, to: String)? {
+        guard let training, case .result = training.phase,
+              let assessment = analysis?.plies.first(where: { $0.ply == training.ply }),
+              let best = assessment.bestUci, best.count >= 4 else { return nil }
+        return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
+    }
+
+    private var analysisState: AnalysisState {
+        model.analysisState(for: game)
+    }
+
+    // MARK: Body
+
+    var body: some View {
+        Group {
+            if let replayError {
+                VStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+                    Text("Cannot replay this game").font(.headline)
+                    Text(replayError)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
+            } else if replay == nil {
+                ProgressView("Replaying game…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                reviewBody
+            }
+        }
+        .navigationTitle(resultTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .analysisDidComplete)) { note in
+            if let key = note.object as? String, key == AppModel.analysisKey(game) {
+                Task { analysis = await model.fetchAnalysis(game, profile: profile) }
+            }
+        }
+        .onDisappear { autoPlayTask?.cancel() }
+        .sheet(isPresented: $showingAccuracy) {
+            if let analysis {
+                AccuracyView(game: game, profile: profile, analysis: analysis)
+            }
+        }
+    }
+
+    private var resultTitle: String {
+        let myColor = game.color(of: profile.username)
+        return "vs \(opponentName) · \(game.result.label)\(myColor.map { " (\($0 == "w" ? "White" : "Black"))" } ?? "")"
+    }
+
+    private var opponentName: String {
+        game.white.lowercased() == profile.username.lowercased() ? game.black : game.white
+    }
+
+    private var reviewBody: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                statusBar
+                boardSection
+                currentMoveBanner
+                moveStrip
+                transport
+                if let training {
+                    trainingPanel(training)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 24)
+        }
+    }
+
+    // MARK: Sections
+
+    private var statusBar: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Formatting.playerLine(game, profile: profile))
+                    .font(.subheadline.weight(.medium))
+                Text(Formatting.dateLine(game))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let analysis {
+                Button {
+                    showingAccuracy = true
+                } label: {
+                    HStack(spacing: 8) {
+                        accuracyPill(color: "w", analysis: analysis)
+                        accuracyPill(color: "b", analysis: analysis)
+                    }
+                }
+                .buttonStyle(.plain)
+            } else {
+                analysisStatusView
+            }
+        }
+    }
+
+    private func accuracyPill(color: String, analysis: GameAnalysis) -> some View {
+        let background: Color = color == "w" ? Color.gray.opacity(0.15) : Color.black.opacity(0.75)
+        let foreground: Color = color == "w" ? .primary : .white
+        return Text(Formatting.accuracyText(analysis.accuracy(for: color)))
+            .font(.caption.bold().monospacedDigit())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(background, in: Capsule())
+            .foregroundStyle(foreground)
+    }
+
+    @ViewBuilder
+    private var analysisStatusView: some View {
+        switch analysisState {
+        case .running(let fraction):
+            HStack(spacing: 6) {
+                ProgressView(value: fraction).frame(width: 70)
+                Text("Analyzing \(Int(fraction * 100))%")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        case .failed(let message):
+            Button("Analysis failed — retry") { model.analyze(game, profile: profile) }
+                .font(.caption)
+                .foregroundStyle(.red)
+        default:
+            Button("Analyze") { model.analyze(game, profile: profile) }
+                .font(.caption.bold())
+        }
+    }
+
+    private var boardSection: some View {
+        BoardView(
+            fen: trainingBoardFen ?? currentFen,
+            lastMove: training == nil ? lastMove : nil,
+            selectedSquare: selectedSquare,
+            legalTargets: legalTargets,
+            highlightSquares: [],
+            arrow: bestArrow,
+            interactive: training != nil,
+            onSquareTap: handleBoardTap
+        )
+    }
+
+    /// During training the board shows the position *before* the bad move.
+    private var trainingBoardFen: String? {
+        guard let training, training.ply - 1 < fens.count else { return nil }
+        return fens[training.ply - 1]
+    }
+
+    private var currentMoveBanner: some View {
+        HStack(spacing: 8) {
+            if let assessment = currentAssessment {
+                Text(plyLabel(assessment.ply))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(assessment.san)
+                    .font(.headline)
+                ClassificationChip(classification: assessment.classification)
+                if let loss = assessment.cpLoss, loss > 0 {
+                    Text("−\(loss) cp")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(ply == 0 ? "Start of game" : "Move \(ply)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func plyLabel(_ ply: Int) -> String {
+        let moveNumber = (ply + 1) / 2
+        return ply % 2 == 1 ? "\(moveNumber)." : "\(moveNumber)…"
+    }
+
+    private var moveStrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    moveChip(ply: 0, label: "1", san: nil)
+                    ForEach(Array(moves.enumerated()), id: \.offset) { index, move in
+                        moveChip(
+                            ply: index + 1,
+                            label: plyLabel(index + 1),
+                            san: move.san
+                        )
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .onChange(of: ply) { newValue in
+                withAnimation(.default) { proxy.scrollTo(newValue, anchor: .center) }
+            }
+        }
+    }
+
+    private func moveChip(ply: Int, label: String, san: String?) -> some View {
+        let assessment = san == nil ? nil : analysis?.plies.first(where: { $0.ply == ply })
+        let isCurrent = ply == self.ply
+        return Button {
+            jump(to: ply)
+        } label: {
+            VStack(spacing: 2) {
+                Text(label).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                Text(san ?? "·").font(.caption.weight(.semibold))
+                if let classification = assessment?.classification {
+                    Circle()
+                        .fill(classification.tint)
+                        .frame(width: 6, height: 6)
+                } else {
+                    Circle().fill(Color.clear).frame(width: 6, height: 6)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .background(isCurrent ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .id(ply)
+    }
+
+    private var transport: some View {
+        HStack(spacing: 28) {
+            transportButton("backward.end.fill", disabled: autoPlaying) { jump(to: 0) }
+            transportButton("backward.fill", disabled: autoPlaying) { step(by: -1) }
+            // Pause stays enabled while auto-playing.
+            transportButton(autoPlaying ? "pause.fill" : "play.fill") { toggleAutoPlay() }
+                .foregroundStyle(autoPlaying ? Color.accentColor : Color.primary)
+            transportButton("forward.fill", disabled: autoPlaying) { step(by: 1) }
+            transportButton("forward.end.fill", disabled: autoPlaying) { jump(to: moves.count) }
+        }
+        .font(.title3)
+        .padding(.vertical, 4)
+    }
+
+    private func transportButton(_ symbol: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+    }
+
+    // MARK: Training panel
+
+    @ViewBuilder
+    private func trainingPanel(_ session: TrainingSession) -> some View {
+        let assessment = analysis?.plies.first(where: { $0.ply == session.ply })
+        VStack(alignment: .leading, spacing: 10) {
+            switch session.phase {
+            case .asking:
+                Label("Pause — find a better move", systemImage: "figure.wave")
+                    .font(.headline)
+                Text("Your opponent just played \(assessment?.san ?? "a move")\(classificationSuffix(assessment)). Can you find the best move for \(moverName(session.ply))? Tap a piece, then its destination.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+            case .result(let userMove, let correct):
+                if correct {
+                    HStack(spacing: 8) {
+                        Text(celebrate ? "🎉" : "🎯")
+                            .font(.largeTitle)
+                            .scaleEffect(celebrate ? 1.15 : 1.0)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Great find — \(assessment?.bestSan ?? userMove) is best!")
+                                .font(.headline)
+                            Text("You spotted the improvement over \(assessment?.san ?? "?").")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .animation(.spring(duration: 0.45), value: celebrate)
+                } else {
+                    Label("Not quite", systemImage: "xmark.octagon")
+                        .font(.headline)
+                        .foregroundStyle(.orange)
+                    Text("You played \(userMove); the best move was \(assessment?.bestSan ?? "?").")
+                        .font(.subheadline)
+                }
+                if let explanation = assessment?.explanation ?? assessment.flatMap({ explainFallback($0) }) {
+                    Text(explanation)
+                        .font(.subheadline)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                }
+
+            }
+
+            HStack {
+                if case .asking = session.phase {
+                    Button("Skip") { endTraining(advance: true) }
+                        .font(.subheadline)
+                } else {
+                    Button("Try again") { restartTraining() }
+                        .font(.subheadline)
+                    Spacer()
+                    Button {
+                        endTraining(advance: true)
+                    } label: {
+                        Text("Continue").bold()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .font(.subheadline)
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func classificationSuffix(_ assessment: MoveAssessment?) -> String? {
+        guard let classification = assessment?.classification else { return nil }
+        return " (\(classification.label.lowercased()))"
+    }
+
+    private func moverName(_ ply: Int) -> String {
+        let color = ply % 2 == 1 ? "White" : "Black"
+        return color == "White" ? game.white : game.black
+    }
+
+    private func explainFallback(_ assessment: MoveAssessment) -> String? {
+        guard let bestSan = assessment.bestSan else { return nil }
+        return Explainer.explainBestMove(ExplanationContext(
+            bestSan: bestSan,
+            evalBestCp: assessment.evalBeforeCp,
+            evalPlayedCp: assessment.evalAfterCp,
+            ply: assessment.ply,
+            playedSan: assessment.san
+        ))
+    }
+
+    // MARK: Loading
+
+    private func load() async {
+        if replay == nil {
+            let outcome = await Task.detached(priority: .userInitiated, operation: {
+                replayGame(game)
+            }).value
+            replay = outcome
+            replayError = outcome.errorMessage
+        }
+        analysis = await model.fetchAnalysis(game, profile: profile)
+        if analysis == nil, case .none = analysisState {
+            model.analyze(game, profile: profile)
+        }
+    }
+
+    // MARK: Navigation
+
+    private func jump(to target: Int) {
+        autoPlayTask?.cancel()
+        autoPlaying = false
+        selectedSquare = nil
+        legalTargets = []
+        ply = max(0, min(target, moves.count))
+        maybeStartTraining()
+    }
+
+    private func step(by delta: Int) {
+        jump(to: ply + delta)
+    }
+
+    private func toggleAutoPlay() {
+        if autoPlaying {
+            autoPlayTask?.cancel()
+            autoPlaying = false
+            return
+        }
+        autoPlaying = true
+        autoPlayTask = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_100_000_000)
+                if Task.isCancelled { break }
+                await MainActor.run {
+                    if ply >= moves.count {
+                        autoPlaying = false
+                        autoPlayTask?.cancel()
+                        return
+                    }
+                    // Training pauses auto-play; it resumes after "Continue".
+                    if training == nil {
+                        ply += 1
+                        maybeStartTraining()
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Training flow
+
+    /// Pause on bad moves (mistakes/blunders, optionally inaccuracies) that
+    /// haven't been practiced yet.
+    private func maybeStartTraining() {
+        guard AnalysisSettings.trainingEnabled,
+              let analysis,
+              ply >= 1, ply <= moves.count,
+              !trainedPlies.contains(ply),
+              let assessment = analysis.plies.first(where: { $0.ply == ply }),
+              let classification = assessment.classification
+        else { return }
+
+        let triggers: Set<MoveClassification> = AnalysisSettings.trainingIncludesInaccuracies
+            ? [.mistake, .blunder, .inaccuracy]
+            : [.mistake, .blunder]
+        guard triggers.contains(classification) else { return }
+
+        trainedPlies.insert(ply)
+        selectedSquare = nil
+        legalTargets = []
+        training = TrainingSession(ply: ply)
+    }
+
+    private func restartTraining() {
+        guard let session = training else { return }
+        selectedSquare = nil
+        legalTargets = []
+        training = TrainingSession(ply: session.ply)
+    }
+
+    private func endTraining(advance: Bool) {
+        training = nil
+        selectedSquare = nil
+        legalTargets = []
+        celebrate = false
+        if advance {
+            ply += 1
+        }
+    }
+
+    // MARK: Board interaction (training)
+
+    private func handleBoardTap(_ square: String) {
+        guard let training, case .asking = training.phase else { return }
+        let fen = trainingBoardFen ?? currentFen
+
+        // Second tap on a legal target: commit the move. Promotion targets
+        // carry a piece suffix ("e8q"), so match by prefix.
+        if let selectedSquare,
+           let target = legalTargets.first(where: { $0 == square || $0.hasPrefix(square) }) {
+            let uci = selectedSquare + String(target.dropFirst(2))
+            submitUserMove(uci)
+            return
+        }
+
+        // First tap: select a piece that has legal moves from this square.
+        try? bridge.setFen(fen)
+        let legal = (try? bridge.legalMoves()) ?? []
+        let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
+        if fromSquareMoves.isEmpty {
+            selectedSquare = nil
+            legalTargets = []
+            return
+        }
+        selectedSquare = square
+        legalTargets = fromSquareMoves.map { String($0.uci.dropFirst(2)) }
+    }
+
+    private func submitUserMove(_ uci: String) {
+        guard let session = training,
+              let assessment = analysis?.plies.first(where: { $0.ply == session.ply })
+        else { return }
+
+        // Legality is guaranteed by construction: the tapped target came from
+        // the engine's legal-move list for this position. Promotions are
+        // accepted in any spelling the engine offers (we list them all); the
+        // comparison below ignores the promotion piece.
+        let best = assessment.bestUci ?? ""
+        let correct = !best.isEmpty && (uci == best || bestUciMatches(uci: uci, best: best))
+
+        // Display the user's move in SAN (the bridge sits at the training
+        // position, set when the piece was selected).
+        let userSan = (try? bridge.legalMoves())?
+            .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })?.san ?? uci
+        training = TrainingSession(ply: session.ply, phase: .result(userMove: userSan, correct: correct))
+        selectedSquare = nil
+        legalTargets = []
+        if correct {
+            celebrate = true
+        }
+    }
+
+    /// Promotion moves differ only by the piece suffix; treat "e7e8q" and
+    /// "e7e8r" as reaching the same target square pair.
+    private func bestUciMatches(uci: String, best: String) -> Bool {
+        guard uci.count >= 4, best.count >= 4 else { return false }
+        return String(uci.prefix(4)) == String(best.prefix(4))
+    }
+}

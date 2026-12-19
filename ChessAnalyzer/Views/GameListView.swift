@@ -1,0 +1,171 @@
+import ChessAnalyzerCore
+import SwiftUI
+
+struct GameListView: View {
+    @EnvironmentObject private var model: AppModel
+    let profile: PlayerProfile
+
+    @State private var confirmingDownloadAll = false
+
+    private var games: [GameRecord] {
+        model.games[profile.id] ?? []
+    }
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    statsLine
+                    HStack {
+                        Button {
+                            Task { await model.syncProfile(profile) }
+                        } label: {
+                            Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .disabled(isBusy)
+
+                        Button {
+                            confirmingDownloadAll = true
+                        } label: {
+                            Label("Download all games", systemImage: "square.and.arrow.down")
+                        }
+                        .disabled(isBusy)
+
+                        if isDownloadRunning {
+                            Button("Cancel", role: .destructive) {
+                                model.cancelDownloadAll(profile)
+                            }
+                        }
+                    }
+                    .font(.subheadline)
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("\(games.count) games") {
+                ForEach(games) { game in
+                    NavigationLink {
+                        GameReviewView(game: game, profile: profile)
+                    } label: {
+                        GameRow(game: game, profile: profile)
+                    }
+                }
+            }
+        }
+        .navigationTitle(profile.displayName ?? profile.username)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable {
+            await model.syncProfile(profile)
+        }
+        .confirmationDialog(
+            "Download every game for \(profile.username)?",
+            isPresented: $confirmingDownloadAll,
+            titleVisibility: .visible
+        ) {
+            Button("Download all") { model.downloadAll(profile) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This walks the full archive and can take a while. Progress is shown on the account row; you can cancel at any time.")
+        }
+    }
+
+    private var isBusy: Bool {
+        if case .syncing = model.syncStates[profile.id] { return true }
+        return isDownloadRunning
+    }
+
+    private var isDownloadRunning: Bool {
+        if case .downloading = model.syncStates[profile.id] { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private var statsLine: some View {
+        HStack(spacing: 10) {
+            StatPill(text: "\(profileColorWins)W", color: .green)
+            StatPill(text: "\(profileColorDraws)D", color: .secondary)
+            StatPill(text: "\(profileColorLosses)L", color: .red)
+            Spacer()
+        }
+    }
+
+    // The profile's own W/D/L from its games.
+    private var profileColorWins: Int {
+        games.filter { game in
+            guard let color = game.color(of: profile.username) else { return false }
+            return (game.result == .whiteWin && color == "w") || (game.result == .blackWin && color == "b")
+        }.count
+    }
+
+    private var profileColorDraws: Int {
+        games.filter { $0.result == .draw && $0.color(of: profile.username) != nil }.count
+    }
+
+    private var profileColorLosses: Int {
+        games.filter { game in
+            guard let color = game.color(of: profile.username) else { return false }
+            return (game.result == .blackWin && color == "w") || (game.result == .whiteWin && color == "b")
+        }.count
+    }
+}
+
+private struct StatPill: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(.caption.bold())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.15), in: Capsule())
+            .foregroundStyle(color == .secondary ? Color.primary : color)
+    }
+}
+
+private struct GameRow: View {
+    @EnvironmentObject private var model: AppModel
+    let game: GameRecord
+    let profile: PlayerProfile
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Formatting.playerLine(game, profile: profile))
+                    .font(.subheadline)
+                    .lineLimit(1)
+                Text(Formatting.dateLine(game))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+                ResultBadge(result: game.result, profileColor: game.color(of: profile.username))
+                analysisBadge
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private var analysisBadge: some View {
+        switch model.analysisState(for: game) {
+        case .none:
+            Text("Not analyzed")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        case .running(let fraction):
+            HStack(spacing: 4) {
+                ProgressView(value: fraction).controlSize(.small).frame(width: 40)
+                Text("\(Int(fraction * 100))%").font(.caption2).foregroundStyle(.secondary)
+            }
+        case .complete:
+            // Accuracy is loaded lazily by the review view; show a checkmark.
+            Image(systemName: "checkmark.seal.fill")
+                .foregroundStyle(.green)
+                .font(.caption)
+        case .failed(let message):
+            Text(message).font(.caption2).foregroundStyle(.red).lineLimit(1)
+        }
+    }
+}

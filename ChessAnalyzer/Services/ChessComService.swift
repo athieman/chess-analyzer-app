@@ -1,0 +1,208 @@
+import Foundation
+import ChessAnalyzerCore
+
+/// chess.com public API client (no auth needed for public game data).
+///
+/// Endpoints:
+/// - `GET /pub/player/{username}` — profile existence + join date
+/// - `GET /pub/player/{username}/games/archives` — list of monthly archive URLs
+/// - `GET {archiveURL}` — one month of games (PGN + player metadata per game)
+///
+/// chess.com rate-limits aggressively; every request here is spaced by
+/// `requestDelay` and HTTP 429 responses honour `Retry-After`.
+struct ChessComService {
+    enum ServiceError: LocalizedError {
+        case notFound(String)
+        case http(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .notFound(let user): return "No chess.com user named “\(user)”."
+            case .http(let code): return "chess.com returned HTTP \(code)."
+            }
+        }
+    }
+
+    static let apiBase = "https://api.chess.com/pub"
+    /// Politeness delay between archive requests.
+    static let requestDelay: UInt64 = 1_500_000_000 // 1.5 s
+
+    // MARK: Profile
+
+    func profile(username: String) async throws -> (name: String, joinedAt: Date)? {
+        let (data, response) = try await get("\(Self.apiBase)/player/\(username)")
+        switch response.statusCode {
+        case 200:
+            guard
+                let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let name = json["name"] as? String ?? json["username"] as? String,
+                // The API field is `joined` (unix seconds); `joined_at` is accepted
+                // as a fallback for API revisions that rename it.
+                let joined = (json["joined"] as? Double) ?? (json["joined_at"] as? Double)
+            else { throw ServiceError.http(200) }
+            return (name, Date(timeIntervalSince1970: joined))
+        case 404:
+            return nil
+        default:
+            throw ServiceError.http(response.statusCode)
+        }
+    }
+
+    // MARK: Archives
+
+    /// All monthly archive URLs, oldest first.
+    func archiveURLs(username: String) async throws -> [URL] {
+        let (data, response) = try await get("\(Self.apiBase)/player/\(username)/games/archives")
+        guard response.statusCode == 200 else { throw ServiceError.http(response.statusCode) }
+        guard
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let archives = json["archives"] as? [String]
+        else { throw ServiceError.http(200) }
+        return archives.compactMap(URL.init(string:))
+    }
+
+    /// Fetch one month archive into game records.
+    func fetchArchive(_ url: URL) async throws -> [GameRecord] {
+        let (data, response) = try await get(url.absoluteString)
+        guard response.statusCode == 200 else { throw ServiceError.http(response.statusCode) }
+        guard
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let games = json["games"] as? [[String: Any]]
+        else { throw ServiceError.http(200) }
+        return games.compactMap(Self.parseGame)
+    }
+
+    /// Parse one archive game object.
+    static func parseGame(_ json: [String: Any]) -> GameRecord? {
+        guard let urlString = json["url"] as? String,
+              let whiteInfo = json["white"] as? [String: Any],
+              let blackInfo = json["black"] as? [String: Any],
+              let whiteName = whiteInfo["username"] as? String,
+              let blackName = blackInfo["username"] as? String
+        else { return nil }
+
+        let pgn = json["pgn"] as? String
+        let moves = pgn.map { PGN.parse($0).moves } ?? []
+        let result = normalizeResult(
+            white: whiteInfo["result"] as? String,
+            black: blackInfo["result"] as? String
+        )
+
+        return GameRecord(
+            id: urlString,
+            platform: .chesscom,
+            url: urlString,
+            white: whiteName,
+            black: blackName,
+            whiteRating: whiteInfo["rating"] as? Int,
+            blackRating: blackInfo["rating"] as? Int,
+            result: result,
+            timeControl: json["time_control"] as? String,
+            endTime: (json["end_time"] as? Double).map(Date.init(timeIntervalSince1970:)),
+            startFen: nil,
+            pgnMoves: moves
+        )
+    }
+
+    /// chess.com records per-player outcome strings; normalise to the game
+    /// result from White's perspective.
+    static func normalizeResult(white: String?, black: String?) -> GameResult {
+        if white == "win" || white == "kingofthehill" { return .whiteWin }
+        if black == "win" || black == "kingofthehill" { return .blackWin }
+        let drawOutcomes: Set<String> = [
+            "agreed", "repetition", "stalemate", "insufficient", "50move",
+            "timevsinsufficient", "bughousepartnerdraw", "draw",
+        ]
+        if let white, drawOutcomes.contains(white) { return .draw }
+        let lossOutcomes: Set<String> = [
+            "checkmated", "resigned", "timeout", "abandoned", "cheat",
+        ]
+        if let white, lossOutcomes.contains(white) { return .blackWin }
+        if let black, lossOutcomes.contains(black) { return .whiteWin }
+        return .unknown
+    }
+
+    // MARK: High-level fetches
+
+    /// The most recent `count` games, walking archives backwards.
+    func fetchRecent(username: String, count: Int = 100) async throws -> [GameRecord] {
+        let archives = try await archiveURLs(username: username)
+        var collected: [GameRecord] = []
+        for url in archives.reversed() {
+            if collected.count >= count { break }
+            try await Task.sleep(nanoseconds: Self.requestDelay)
+            let games = try await fetchArchive(url)
+            collected.append(contentsOf: games)
+        }
+        return Array(collected.prefix(max(count, 0)))
+    }
+
+    /// Every game from `sinceMonth` (inclusive, by archive URL month) onward.
+    func fetchAll(username: String, since: Date?) async throws -> [GameRecord] {
+        let archives = try await archiveURLs(username: username)
+        var games: [GameRecord] = []
+        let calendar = Calendar(identifier: .gregorian)
+        for url in archives {
+            if let since, let archiveMonth = Self.month(of: url), archiveMonth < calendar.date(from: calendar.dateComponents([.year, .month], from: since))! {
+                continue
+            }
+            try await Task.sleep(nanoseconds: Self.requestDelay)
+            games.append(contentsOf: try await fetchArchive(url))
+        }
+        return games
+    }
+
+    /// Games likely new since the last sync: the current month plus the
+    /// previous month when we are in the first days of a new one.
+    func fetchIncremental(username: String, now: Date = Date()) async throws -> [GameRecord] {
+        let archives = try await archiveURLs(username: username)
+        guard let newest = archives.last else { return [] }
+        var urls = [newest]
+        let calendar = Calendar(identifier: .gregorian)
+        let day = calendar.component(.day, from: now)
+        if day <= 3, let previous = archives.dropLast().last {
+            urls.append(previous)
+        }
+        var games: [GameRecord] = []
+        for (index, url) in urls.enumerated() {
+            if index > 0 { try await Task.sleep(nanoseconds: Self.requestDelay) }
+            games.append(contentsOf: try await fetchArchive(url))
+        }
+        return games
+    }
+
+    /// Month component of an archive URL ending in .../games/2024/03.
+    static func month(of url: URL) -> Date? {
+        let parts = url.pathComponents
+        guard parts.count >= 2,
+              let year = Int(parts[parts.count - 2]),
+              let monthNumber = Int(parts[parts.count - 1]) else { return nil }
+        var components = DateComponents()
+        components.year = year
+        components.month = monthNumber
+        components.day = 1
+        return Calendar(identifier: .gregorian).date(from: components)
+    }
+
+    // MARK: HTTP
+
+    private struct HTTPResponse {
+        var statusCode: Int
+    }
+
+    private func get(_ urlString: String) async throws -> (Data, HTTPResponse) {
+        var request = URLRequest(url: URL(string: urlString)!)
+        request.setValue("chess-analyzer-app/1.0", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
+        if http.statusCode == 429 {
+            // Honour Retry-After, then retry once.
+            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) } ?? 10
+            try await Task.sleep(nanoseconds: UInt64(retryAfter) * 1_000_000_000)
+            let (retryData, retryResponse) = try await URLSession.shared.data(for: request)
+            guard let retryHttp = retryResponse as? HTTPURLResponse else { throw ServiceError.http(-1) }
+            return (retryData, HTTPResponse(statusCode: retryHttp.statusCode))
+        }
+        return (data, HTTPResponse(statusCode: http.statusCode))
+    }
+}
