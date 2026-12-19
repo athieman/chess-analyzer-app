@@ -84,9 +84,6 @@ boundary — the Swift app is platform glue only (HTTP services, storage, UI):
 
 That keeps one implementation of the tricky logic (PGN parsing, loss maths,
 classification, explanations), unit-tested in the engine's Rust test suite.
-A future Android app reuses the same logic via generated Kotlin bindings
-(`make kotlin-bindings` in the engine repo + cargo-ndk); only the HTTP,
-storage, and UI layers would be written per platform.
 
 ## Notes and known limitations
 
