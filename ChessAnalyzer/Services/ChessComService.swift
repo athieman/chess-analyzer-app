@@ -7,8 +7,9 @@ import Foundation
 /// - `GET /pub/player/{username}/games/archives` — list of monthly archive URLs
 /// - `GET {archiveURL}` — one month of games (PGN + player metadata per game)
 ///
-/// chess.com rate-limits aggressively; every request here is spaced by
-/// `requestDelay` and HTTP 429 responses honour `Retry-After`.
+/// Requests are serial (paced by network latency, well under chess.com's
+/// documented rate limit); HTTP 429/5xx responses are retried with
+/// backoff and honour `Retry-After` as a safety net.
 struct ChessComService {
     enum ServiceError: LocalizedError {
         case notFound(String)
@@ -23,8 +24,6 @@ struct ChessComService {
     }
 
     static let apiBase = "https://api.chess.com/pub"
-    /// Politeness delay between archive requests.
-    static let requestDelay: UInt64 = 1_500_000_000 // 1.5 s
 
     // MARK: Profile
 
@@ -133,7 +132,6 @@ struct ChessComService {
         var collected: [GameRecord] = []
         for url in archives.reversed() {
             if collected.count >= count { break }
-            try await Task.sleep(nanoseconds: Self.requestDelay)
             let games = try await fetchArchive(url)
             collected.append(contentsOf: games)
         }
@@ -149,7 +147,6 @@ struct ChessComService {
             if let since, let archiveMonth = Self.month(of: url), archiveMonth < calendar.date(from: calendar.dateComponents([.year, .month], from: since))! {
                 continue
             }
-            try await Task.sleep(nanoseconds: Self.requestDelay)
             games.append(contentsOf: try await fetchArchive(url))
         }
         return games
@@ -167,8 +164,7 @@ struct ChessComService {
             urls.append(previous)
         }
         var games: [GameRecord] = []
-        for (index, url) in urls.enumerated() {
-            if index > 0 { try await Task.sleep(nanoseconds: Self.requestDelay) }
+        for url in urls {
             games.append(contentsOf: try await fetchArchive(url))
         }
         return games

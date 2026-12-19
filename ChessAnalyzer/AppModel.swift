@@ -335,7 +335,6 @@ final class AppModel: ObservableObject {
                     }
                     syncStates[profile.id] = .downloading(
                         fraction: Double(index + 1) / Double(archives.count), games: total)
-                    try? await Task.sleep(nanoseconds: ChessComService.requestDelay)
                 }
                 if fetched.isEmpty, let lastMonthError {
                     throw lastMonthError
