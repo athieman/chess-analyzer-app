@@ -405,8 +405,8 @@ struct GameReviewView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.25), lineWidth: 1))
     }
 
-    private func classificationSuffix(_ assessment: MoveAssessment?) -> String? {
-        guard let classification = assessment?.classification else { return nil }
+    private func classificationSuffix(_ assessment: MoveAssessment?) -> String {
+        guard let classification = assessment?.classification else { return "" }
         return " (\(classification.label.lowercased()))"
     }
 
@@ -509,13 +509,13 @@ struct GameReviewView: View {
         guard triggers.contains(classification) else { return }
 
         // By default only the profile player's own moves are practiced; the
-        // setting widens it to the opponent's moves as well.
-        let moverColor = assessment.color.lowercased()
-        if let playerColor = game.color(of: profile.username),
-           (moverColor == "w" || moverColor == "b"),
-           moverColor != playerColor,
-           !AnalysisSettings.trainingIncludesOpponentMoves {
-            return
+        // setting widens it to the opponent's moves as well. Allowlist, not
+        // denylist: if the player's side can't be determined from the game
+        // record, stay silent rather than pausing on someone else's move.
+        if !AnalysisSettings.trainingIncludesOpponentMoves {
+            let moverColor = assessment.color.lowercased()
+            let playerColor = game.color(of: profile.username)
+            guard let playerColor, playerColor == moverColor else { return }
         }
 
         trainedPlies.insert(ply)
