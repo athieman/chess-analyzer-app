@@ -273,15 +273,7 @@ struct GameReviewView: View {
                 .padding(.vertical, 4)
             }
             .onChange(of: ply) { newValue in
-                if autoPlaying {
-                    // Follow the current move instantly. Stacking animated
-                    // (composite) scroll animations makes CoreAnimation log
-                    // bounds/position decomposition warnings each step.
-                    proxy.scrollTo(newValue, anchor: .center)
-                } else {
-                    // Manual navigation: a short, fixed-duration scroll.
-                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(newValue, anchor: .center) }
-                }
+                withAnimation(.default) { proxy.scrollTo(newValue, anchor: .center) }
             }
         }
     }
