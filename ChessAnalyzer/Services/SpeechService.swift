@@ -29,18 +29,23 @@ enum VoiceCatalog {
     /// Canonical display casing for a known name.
     private static let displayNames: [String: String] = [
         "samantha": "Samantha", "ava": "Ava", "serena": "Serena", "susan": "Susan",
-        "allison": "Allison", "victoria": "Victoria", "karen": "Karen", "moira": "Moira",
+        "allison": "Allison", "victoria": "Victoria", "karen": "Karen",
         "tessa": "Tessa", "zoe": "Zoe", "evie": "Evie", "ellen": "Ellen",
         "joanna": "Joanna", "kathy": "Kathy", "mila": "Mila", "sarah": "Sarah",
         "nora": "Nora", "alice": "Alice",
+        // Moira is renamed to Molly: display names stay common American
+        // first names throughout.
+        "moira": "Molly",
         // Daniel is renamed to William: Apple's own William voice is not
         // part of the standard voice set most iPhones ship with, so the
         // name would never appear in the picker otherwise. Daniel is
         // present on every device, guaranteeing a William.
         "alex": "Alex", "daniel": "William", "aaron": "Aaron", "arthur": "Arthur",
-        "albert": "Albert", "fred": "Fred", "junior": "Junior", "jack": "Jack",
-        "matt": "Matt", "michael": "Michael", "tom": "Tom", "rishi": "Rishi",
+        "albert": "Albert", "fred": "Fred", "jack": "Jack",
+        "matt": "Matt", "michael": "Michael", "tom": "Tom",
         "ralph": "Ralph", "oliver": "Oliver", "george": "George", "william": "William",
+        // Junior → Jim and Rishi → Ryan: same reasoning as Moira → Molly.
+        "junior": "Jim", "rishi": "Ryan",
         "charlie": "Charlie", "henry": "Henry",
     ]
 
