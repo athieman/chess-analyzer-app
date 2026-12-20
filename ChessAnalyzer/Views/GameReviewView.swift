@@ -383,7 +383,7 @@ struct GameReviewView: View {
     private var currentMateIn: Int? {
         if let step = currentLineStep {
             guard let mate = step.evalMate, mate != 0 else { return nil }
-            return abs(mate)
+            return Int(abs(mate))
         }
         guard training == nil, let assessment = currentAssessment else { return nil }
         let cp = Int(assessment.evalAfterCp)
