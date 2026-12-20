@@ -635,7 +635,10 @@ struct GameReviewView: View {
     /// pauses on the player's own bad moves by default, so calling those
     /// "your opponent's" moves was wrong half the time.
     private func trainingQuestionText(_ session: TrainingSession, _ assessment: MoveAssessment?) -> String {
-        let move = "\(assessment?.san ?? "a move")\(classificationSuffix(assessment))"
+        // Same capitalisation rule as the move banner: every move display
+        // starts with an uppercase letter, pawn moves included.
+        let san = assessment.map { displaySan($0.san) } ?? "a move"
+        let move = "\(san)\(classificationSuffix(assessment))"
         let playerColor = game.color(of: profile.username)?.lowercased()
         if let playerColor, assessment?.color.lowercased() == playerColor {
             return "You just played \(move). Can you find the best move instead? Tap a piece, then its destination."
