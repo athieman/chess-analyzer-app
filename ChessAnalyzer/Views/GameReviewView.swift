@@ -569,7 +569,7 @@ struct GameReviewView: View {
             case .asking:
                 Label("Pause — find a better move", systemImage: "figure.wave")
                     .font(.headline)
-                Text("Your opponent just played \(assessment?.san ?? "a move")\(classificationSuffix(assessment)). Can you find the best move for \(moverName(session.ply))? Tap a piece, then its destination.")
+                Text(trainingQuestionText(session, assessment))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
@@ -629,6 +629,18 @@ struct GameReviewView: View {
     private func classificationSuffix(_ assessment: MoveAssessment?) -> String {
         guard let classification = assessment?.classification else { return "" }
         return " (\(classification.label.lowercased()))"
+    }
+
+    /// The pause question, phrased for whose move it actually was: training
+    /// pauses on the player's own bad moves by default, so calling those
+    /// "your opponent's" moves was wrong half the time.
+    private func trainingQuestionText(_ session: TrainingSession, _ assessment: MoveAssessment?) -> String {
+        let move = "\(assessment?.san ?? "a move")\(classificationSuffix(assessment))"
+        let playerColor = game.color(of: profile.username)?.lowercased()
+        if let playerColor, assessment?.color.lowercased() == playerColor {
+            return "You just played \(move). Can you find the best move instead? Tap a piece, then its destination."
+        }
+        return "Your opponent just played \(move). Can you find the best move for \(moverName(session.ply))? Tap a piece, then its destination."
     }
 
     private func moverName(_ ply: Int) -> String {
