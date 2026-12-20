@@ -77,32 +77,21 @@ actor Store {
         return games.sorted { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
     }
 
-    /// Save games, returning only those that are new (by id) or changed.
-    @discardableResult
-    func saveGames(platform: Platform, username: String, _ games: [GameRecord]) throws -> Int {
+    /// Save games, overwriting records with the same id.
+    ///
+    /// This used to scan and decode every existing file first, to count how
+    /// many games were "new" — a number no caller read. For a large account
+    /// that was tens of thousands of file reads and decodes on every sync,
+    /// for nothing.
+    func saveGames(platform: Platform, username: String, _ games: [GameRecord]) throws {
         let directory = gamesDirectory(platform: platform, username: username)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        // Existing ids, to count additions.
-        var existing = Set<String>()
-        if let contents = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            for url in contents {
-                if let data = try? Data(contentsOf: url),
-                   let game = try? JSONDecoder().decode(GameRecord.self, from: data) {
-                    existing.insert(game.id)
-                }
-            }
-        }
-
         let encoder = JSONEncoder()
-        var added = 0
         for game in games {
-            let isNew = !existing.contains(game.id)
             let data = try encoder.encode(game)
             try data.write(to: directory.appendingPathComponent(fileName(for: game.id)), options: .atomic)
-            if isNew { added += 1 }
         }
-        return added
     }
 
     // MARK: Analysis

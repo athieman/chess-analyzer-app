@@ -459,7 +459,16 @@ final class AppModel: ObservableObject {
     /// just the freshly fetched batch.
     private func ingest(_ profile: PlayerProfile, _ fetched: [GameRecord]) async throws {
         try await store.saveGames(platform: profile.platform, username: profile.username, fetched)
-        let merged = await store.loadGames(platform: profile.platform, username: profile.username)
+        // Merge in memory. Re-reading the store used to double the ingest
+        // cost for large accounts — tens of thousands of file reads and
+        // decodes just to rebuild state the app already holds.
+        var merged = games[profile.id] ?? []
+        if !fetched.isEmpty {
+            let fetchedIDs = Set(fetched.map { $0.id })
+            merged.removeAll { fetchedIDs.contains($0.id) }
+            merged.append(contentsOf: fetched)
+            merged.sort { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
+        }
         games[profile.id] = merged
 
         var updated = profile
