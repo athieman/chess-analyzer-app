@@ -401,15 +401,21 @@ final class AppModel: ObservableObject {
                 // if nothing at all could be fetched.
                 var lastMonthError: Error?
                 var failedMonths = 0
+                // Pacing: 100ms of pause per 10 games fetched, carried across
+                // archives so the throttle tracks the game count, not the
+                // month boundary.
+                var gamesSincePause = 0
                 for (index, url) in archives.enumerated() {
                     if Task.isCancelled { break }
                     if let joined, let month = ChessComService.month(of: url), month < joined.addingTimeInterval(-86_400 * 62) {
                         continue
                     }
+                    var fetchedCount = 0
                     do {
                         let games = try await chesscom.fetchArchive(url)
                         fetched.append(contentsOf: games)
                         total += games.count
+                        fetchedCount = games.count
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -418,6 +424,14 @@ final class AppModel: ObservableObject {
                     }
                     syncStates[profile.id] = .downloading(
                         fraction: Double(index + 1) / Double(archives.count), games: total)
+                    gamesSincePause += fetchedCount
+                    let pauses = gamesSincePause / 10
+                    if pauses > 0 {
+                        gamesSincePause -= pauses * 10
+                        // Cancellable: cancelling during the pause ends the download,
+                        // like cancellation anywhere else in the walk.
+                        try await Task.sleep(nanoseconds: UInt64(pauses) * 100_000_000)
+                    }
                 }
                 if fetched.isEmpty, let lastMonthError {
                     throw lastMonthError
