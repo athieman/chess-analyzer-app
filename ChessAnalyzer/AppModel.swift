@@ -52,15 +52,24 @@ enum AnalysisState: Equatable {
 }
 
 struct AnalysisSettings {
-    static let movetimeDefaults: [String: UInt64] = ["Quick (400 ms)": 400, "Normal (1.2 s)": 1_200, "Deep (3.6 s)": 3_600]
+    static let movetimeDefaults: [String: UInt64] = ["Quick (1 s)": 1_000, "Normal (3 s)": 3_000, "Deep (5 s)": 5_000]
 
-    static let defaultSpeedName = "Normal (1.2 s)"
+    static let defaultSpeedName = "Normal (3 s)"
+
+    /// Speed names from older versions, mapped to their successors so a
+    /// stored choice survives the rename instead of resetting to Normal.
+    static let legacySpeedNames: [String: String] = [
+        "Quick (400 ms)": "Quick (1 s)",
+        "Normal (1.2 s)": "Normal (3 s)",
+        "Deep (3.6 s)": "Deep (5 s)",
+    ]
 
     /// Analysis speed per position.
     static var movetimeMs: UInt64 {
         get {
-            let raw = UserDefaults.standard.string(forKey: "analysisSpeed") ?? defaultSpeedName
-            return movetimeDefaults[raw] ?? movetimeDefaults[defaultSpeedName]!
+            // Through speedName so a migrated legacy choice resolves to its
+            // successor's budget, matching what the picker shows.
+            return movetimeDefaults[speedName] ?? movetimeDefaults[defaultSpeedName]!
         }
         set {
             let name = movetimeDefaults.first(where: { $0.value == newValue })?.key ?? defaultSpeedName
@@ -69,8 +78,10 @@ struct AnalysisSettings {
     }
 
     static var speedName: String {
-        // Names from older versions may be stored; fall back when unknown.
+        // Names from older versions are migrated forward; unknown names
+        // fall back to the default.
         let raw = UserDefaults.standard.string(forKey: "analysisSpeed") ?? defaultSpeedName
+        if let mapped = legacySpeedNames[raw] { return mapped }
         return movetimeDefaults[raw] == nil ? defaultSpeedName : raw
     }
 
