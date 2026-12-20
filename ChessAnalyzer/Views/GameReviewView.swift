@@ -880,6 +880,21 @@ struct GameReviewView: View {
         selectedSquare = nil
         legalTargets = []
         training = TrainingSession(ply: ply)
+        speakTrainingQuestion(assessment)
+    }
+
+    /// The voice version of the pause: whose move it was, then the ask to
+    /// find a better move. Silent when no voice is selected.
+    private func speakTrainingQuestion(_ assessment: MoveAssessment) {
+        let played = SpeechText.spokenForm(of: assessment.san)
+        let playerColor = game.color(of: profile.username)?.lowercased()
+        let text: String
+        if let playerColor, assessment.color.lowercased() == playerColor {
+            text = "You just played \(played). Try to find a better move."
+        } else {
+            text = "Your opponent just played \(played). Try to find a better move."
+        }
+        SpeechManager.shared.speak(text)
     }
 
     private func endTraining(advance: Bool) {
