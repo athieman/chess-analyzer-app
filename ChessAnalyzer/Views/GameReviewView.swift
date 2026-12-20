@@ -274,7 +274,7 @@ struct GameReviewView: View {
     /// Phase boundaries by move number: opening through move 10,
     /// middlegame through move 25, endgame after. Book moves are excluded
     /// and only the profile player's own moves count — the phases summarize
-    /// the player's accuracy, like the overall numbers on the summary.
+    /// the player's accuracy across the game.
     private var phaseAccuracies: [PhaseAccuracy] {
         guard let analysis = displayedAnalysis,
               let playerColor = game.color(of: profile.username)?.lowercased() else { return [] }
@@ -384,8 +384,8 @@ struct GameReviewView: View {
 
     // MARK: Sections
 
-    /// The game's players, accuracies, and classification counts live on the
-    /// summary screen; the review only surfaces analysis status while it runs.
+    /// The review surfaces analysis status while it runs; finished analyses
+    /// show their classifications inline instead.
     private var statusBar: some View {
         HStack {
             if displayedAnalysis == nil {
@@ -825,8 +825,7 @@ struct GameReviewView: View {
         if analysis == nil, case .none = analysisState {
             model.analyze(game, profile: profile)
         } else if let analysis, analysis.needsRefresh {
-            // Speed setting changed or the cache expired; the summary screen
-            // normally handles this before review is reachable.
+            // Speed setting changed or the cache expired; refresh in place.
             switch analysisState {
             case .running, .failed: break
             default: model.analyze(game, profile: profile, force: true)

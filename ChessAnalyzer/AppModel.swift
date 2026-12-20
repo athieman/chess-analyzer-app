@@ -22,8 +22,6 @@ private final class AnalysisListenerAdapter: AnalysisProgressListener, @unchecke
 enum GameRoute: Hashable {
     /// A profile's game list.
     case games(String)
-    /// One game's summary (profile id, game id).
-    case summary(String, String)
     /// One game's review board (profile id, game id).
     case review(String, String)
 }
@@ -237,7 +235,7 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "resumeReview")
             return
         }
-        gamePath = [.games(profileId), .summary(profileId, gameId), .review(profileId, gameId)]
+        gamePath = [.games(profileId), .review(profileId, gameId)]
     }
 
     /// Validate a username against its platform and add the profile. Throws

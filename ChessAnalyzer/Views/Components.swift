@@ -235,7 +235,7 @@ enum Formatting {
         }
     }
 
-    /// Full sentence for the summary screen, e.g. "seeduser resigned",
+    /// Full sentence for end-of-game text, e.g. "seeduser resigned",
     /// "attacker won on time", "Draw — stalemate".
     static func endDescription(_ game: GameRecord) -> String? {
         guard let reason = game.endReason else { return nil }
