@@ -1077,13 +1077,17 @@ struct GameReviewView: View {
             var mate: Int32?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
-               !result.bestMove.isEmpty {
-                bestUci = result.bestMove
-                bestSan = (try? search.legalMovesDetailed())?
-                    .first(where: { $0.uci == result.bestMove })?.san
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)) {
+                // Capture the evaluation even when there is no best move:
+                // checkmate and stalemate have no legal moves, but their
+                // evaluation is exactly what the eval bar must show.
                 score = result.score
                 mate = result.mate
+                if !result.bestMove.isEmpty {
+                    bestUci = result.bestMove
+                    bestSan = (try? search.legalMovesDetailed())?
+                        .first(where: { $0.uci == result.bestMove })?.san
+                }
             }
             let (u, s) = (bestUci, bestSan)
             await MainActor.run {
@@ -1122,11 +1126,13 @@ struct GameReviewView: View {
             var best: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
-               !result.bestMove.isEmpty {
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)) {
+                // As above: a mated or stalemated root still has an evaluation.
                 score = result.score
                 mate = result.mate
-                best = result.bestMove
+                if !result.bestMove.isEmpty {
+                    best = result.bestMove
+                }
             }
             await MainActor.run {
                 // Only apply while this root is still the active branch-off.
