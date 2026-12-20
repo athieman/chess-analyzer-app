@@ -83,6 +83,17 @@ extension MoveClassification {
         }
     }
 
+    /// SF Symbol icon for classifications whose text symbol would be empty
+    /// or ambiguous (book, good); nil for the rest, which keep their
+    /// punctuation symbols.
+    var icon: String? {
+        switch self {
+        case .book: return "book.fill"
+        case .good: return "checkmark"
+        default: return nil
+        }
+    }
+
     /// chess.com-inspired colour for the classification chip.
     var tint: Color {
         switch self {
@@ -105,11 +116,24 @@ struct ClassificationChip: View {
 
     var body: some View {
         if let classification {
-            Text(compact
-                 ? (classification.symbol.isEmpty ? classification.label.prefix(1).uppercased() : classification.symbol)
-                 : [classification.symbol, classification.label]
-                    .filter { !$0.isEmpty }
-                    .joined(separator: " "))
+            Group {
+                if let icon = classification.icon {
+                    // Icon classifications (book, good) lead with the symbol.
+                    HStack(spacing: 3) {
+                        Image(systemName: icon)
+                            .font(.caption2.weight(.bold))
+                        if !compact {
+                            Text(classification.label)
+                        }
+                    }
+                } else {
+                    Text(compact
+                         ? (classification.symbol.isEmpty ? classification.label.prefix(1).uppercased() : classification.symbol)
+                         : [classification.symbol, classification.label]
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " "))
+                }
+            }
             .font(.caption.bold())
             .padding(.horizontal, 6)
             .padding(.vertical, 2)

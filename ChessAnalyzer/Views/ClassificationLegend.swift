@@ -20,8 +20,10 @@ struct MoveBadgeLegend: View {
         }
     }
 
-    /// The board badge itself, miniaturised: "good" moves show a dash
-    /// because they deliberately carry no badge.
+    /// The badge for a classification, miniaturised. Board-badge glyphs
+    /// come first; classifications without a board badge (book, good) get
+    /// their icon in the same capsule style so the legend never shows a
+    /// meaningless dash.
     private func badge(_ classification: MoveClassification) -> some View {
         Group {
             if let glyph = classification.boardMarkGlyph {
@@ -30,6 +32,13 @@ struct MoveBadgeLegend: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
+                    .background(classification.tint, in: Capsule())
+            } else if let icon = classification.icon {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
                     .background(classification.tint, in: Capsule())
             } else {
                 Text("—")
