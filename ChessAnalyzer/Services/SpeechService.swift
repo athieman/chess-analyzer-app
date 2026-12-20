@@ -33,7 +33,11 @@ enum VoiceCatalog {
         "tessa": "Tessa", "zoe": "Zoe", "evie": "Evie", "ellen": "Ellen",
         "joanna": "Joanna", "kathy": "Kathy", "mila": "Mila", "sarah": "Sarah",
         "nora": "Nora", "alice": "Alice",
-        "alex": "Alex", "daniel": "Daniel", "aaron": "Aaron", "arthur": "Arthur",
+        // Daniel is renamed to William: Apple's own William voice is not
+        // part of the standard voice set most iPhones ship with, so the
+        // name would never appear in the picker otherwise. Daniel is
+        // present on every device, guaranteeing a William.
+        "alex": "Alex", "daniel": "William", "aaron": "Aaron", "arthur": "Arthur",
         "albert": "Albert", "fred": "Fred", "junior": "Junior", "jack": "Jack",
         "matt": "Matt", "michael": "Michael", "tom": "Tom", "rishi": "Rishi",
         "ralph": "Ralph", "oliver": "Oliver", "george": "George", "william": "William",
@@ -48,9 +52,23 @@ enum VoiceCatalog {
             if let current = best[key], qualityRank(voice) <= qualityRank(current) { continue }
             best[key] = voice
         }
-        return best
-            .map { SpeechVoiceOption(id: $0.value.identifier,
-                                     displayName: displayNames[$0.key] ?? $0.key.capitalized) }
+        // Collapse entries that share a display name: a renamed voice can
+        // collide with Apple's native voice of that name, and the picker
+        // must never offer two "William"s. The native match wins.
+        var byDisplay: [String: (key: String, voice: AVSpeechSynthesisVoice)] = [:]
+        for (key, voice) in best {
+            let display = displayNames[key] ?? key.capitalized
+            if let current = byDisplay[display] {
+                let native = display.lowercased()
+                if key == native && current.key != native {
+                    byDisplay[display] = (key, voice)
+                }
+                continue
+            }
+            byDisplay[display] = (key, voice)
+        }
+        return byDisplay
+            .map { SpeechVoiceOption(id: $0.value.voice.identifier, displayName: $0.key) }
             .sorted { $0.displayName < $1.displayName }
     }()
 
