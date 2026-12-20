@@ -519,14 +519,14 @@ struct GameReviewView: View {
                 Text(plyLabel(root + (linePly ?? 1)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(displaySan(step.san))
+                Text(step.san)
                     .font(.headline)
                 ClassificationChip(classification: step.classification)
             } else if let assessment = currentAssessment {
                 Text(plyLabel(Int(assessment.ply)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(displaySan(assessment.san))
+                Text(assessment.san)
                     .font(.headline)
                 ClassificationChip(classification: assessment.classification)
             } else {
@@ -542,13 +542,6 @@ struct GameReviewView: View {
     private func plyLabel(_ ply: Int) -> String {
         let moveNumber = (ply + 1) / 2
         return ply % 2 == 1 ? "\(moveNumber)." : "\(moveNumber)…"
-    }
-
-    /// SAN writes pawn moves with a lowercase file letter ("e4", "axb5");
-    /// the last-move display capitalizes it so every move starts uppercase.
-    private func displaySan(_ san: String) -> String {
-        guard let first = san.first, ("a"..."h").contains(first) else { return san }
-        return san.prefix(1).uppercased() + san.dropFirst()
     }
 
     /// Two rows: the game's main line on top, and — when the user has played
@@ -679,8 +672,8 @@ struct GameReviewView: View {
               let playerColor = game.color(of: profile.username)?.lowercased(),
               assessment.color.lowercased() == playerColor else { return nil }
         let why = assessment.explanation
-            ?? "The engine's top choice here is \(displaySan(assessment.bestSan ?? assessment.san))."
-        return (displaySan(assessment.san), why)
+            ?? "The engine's top choice here is \(assessment.bestSan ?? assessment.san)."
+        return (assessment.san, why)
     }
 
     private func congratulationPanel(_ congrats: (san: String, why: String)) -> some View {
@@ -711,8 +704,8 @@ struct GameReviewView: View {
         // Precompute the display strings: interpolated optional-chained
         // expressions inside the view builder exceed the type checker's
         // patience otherwise.
-        let bestDisplay = assessment.flatMap(\.bestSan).map(displaySan)
-        let playedDisplay = assessment.flatMap(\.san).map(displaySan)
+        let bestDisplay = assessment.flatMap(\.bestSan)
+        let playedDisplay = assessment.flatMap(\.san)
         VStack(alignment: .leading, spacing: 10) {
             switch session.phase {
             case .asking:
@@ -786,7 +779,7 @@ struct GameReviewView: View {
     private func trainingQuestionText(_ session: TrainingSession, _ assessment: MoveAssessment?) -> String {
         // Same capitalisation rule as the move banner: every move display
         // starts with an uppercase letter, pawn moves included.
-        let san = assessment.map { displaySan($0.san) } ?? "a move"
+        let san = assessment?.san ?? "a move"
         let move = "\(san)\(classificationSuffix(assessment))"
         let playerColor = game.color(of: profile.username)?.lowercased()
         if let playerColor, assessment?.color.lowercased() == playerColor {
@@ -1408,8 +1401,7 @@ struct GameReviewView: View {
         let probe = ChessEngine()
         _ = try? probe.setFen(fen: trainingBoardFen ?? currentFen)
         let userSan = (try? probe.legalMovesDetailed())?
-            .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })
-            .map { displaySan($0.san) } ?? uci
+            .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })?.san ?? uci
         training = TrainingSession(ply: session.ply, phase: .result(userMove: userSan, correct: correct))
         selectedSquare = nil
         legalTargets = []
