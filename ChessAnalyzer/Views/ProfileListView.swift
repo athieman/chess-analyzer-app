@@ -70,7 +70,9 @@ struct ProfileListView: View {
                     // natural but must be downloaded through Settings — no
                     // API can trigger it — so point the way when none exist.
                     if !VoiceCatalog.hasPremiumVoices {
-                        Text("Tip: Premium voices sound much more natural. Add them in Settings → Accessibility → Spoken Content → Voices, then pick one here.")
+                        // The Settings path to the Voices screen has moved
+                        // between iOS versions; search is the stable way in.
+                        Text("Tip: Premium voices sound much more natural. In Settings, search for “Voices”, download a Premium voice, then pick it here.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
