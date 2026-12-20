@@ -93,6 +93,11 @@ struct GameReviewView: View {
     /// Toggled by the Flip board button; default orientation shows the
     /// player's own side at the bottom.
     @State private var boardFlipped = false
+
+    /// Transient explanation of an attempted illegal move ("b1 is illegal
+    /// because the king is in check."), auto-dismissed after a few seconds.
+    @State private var illegalMoveNote: String?
+    @State private var illegalMoveToken = UUID()
     /// How the game ended, shown in a modal when the final position is first
     /// reached (nil while hidden). Shown once per visit to the game.
     @State private var endOfGameAlert: String?
@@ -265,6 +270,13 @@ struct GameReviewView: View {
                 boardSection
                 playerRow(color: bottomColor, isTop: false)
                 currentMoveBanner
+                if let illegalMoveNote {
+                    Text(illegalMoveNote)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .multilineTextAlignment(.center)
+                }
                 if let congrats = congratulations {
                     congratulationPanel(congrats)
                 }
@@ -1070,8 +1082,9 @@ struct GameReviewView: View {
         legalTargets = fromMoves.map { String($0.uci.dropFirst(2)) }
 
         guard let target = legalTargets.first(where: { $0 == to || $0.hasPrefix(to) }) else {
-            // Illegal drop: reset the piece.
+            // Illegal drop: reset the piece and say why.
             clearSelection()
+            showIllegalMoveReason(from: from, to: to, fen: currentFen)
             return
         }
 
@@ -1094,6 +1107,7 @@ struct GameReviewView: View {
         let targets = legal.filter { $0.uci.hasPrefix(from) }.map { String($0.uci.dropFirst(2)) }
         guard let target = targets.first(where: { $0 == to || $0.hasPrefix(to) }) else {
             clearSelection()
+            showIllegalMoveReason(from: from, to: to, fen: trainingBoardFen ?? currentFen)
             return
         }
         submitUserMove(from + target)
@@ -1141,6 +1155,21 @@ struct GameReviewView: View {
     private func clearSelection() {
         selectedSquare = nil
         legalTargets = []
+    }
+
+    /// Show why an attempted move is illegal, replacing any previous note;
+    /// the note fades on its own after a few seconds.
+    private func showIllegalMoveReason(from: String, to: String, fen: String) {
+        illegalMoveNote = illegalMoveReason(fen: fen, from: from, to: to)
+            ?? "\(to) is not legal in this position."
+        illegalMoveToken = UUID()
+        let token = illegalMoveToken
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if illegalMoveToken == token {
+                illegalMoveNote = nil
+            }
+        }
     }
 
     // MARK: Post-game exploration
