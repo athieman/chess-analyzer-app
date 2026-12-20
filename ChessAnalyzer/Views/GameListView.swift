@@ -18,15 +18,23 @@ struct GameListView: View {
         model.games[profile.id] ?? []
     }
 
-    /// Games matching the search query (either player's name,
-    /// case-insensitive substring) and the active result filter.
+    /// Games matching the search query (the opponent's name, case-insensitive
+    /// substring) and the active result filter. When the profile player's
+    /// side can't be determined from a record, either name matches.
     private var filteredGames: [GameRecord] {
         let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
         return games.filter { game in
-            (query.isEmpty
-                || game.white.lowercased().contains(query)
-                || game.black.lowercased().contains(query))
+            (query.isEmpty || opponentName(of: game).lowercased().contains(query))
                 && matchesResultFilter(game)
+        }
+    }
+
+    /// The player the profile faced in this game.
+    private func opponentName(of game: GameRecord) -> String {
+        switch game.color(of: profile.username) {
+        case "w": return game.black
+        case "b": return game.white
+        default: return "\(game.white) \(game.black)"
         }
     }
 
@@ -149,7 +157,7 @@ struct GameListView: View {
         .navigationTitle(profile.displayName ?? profile.username)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchQuery, placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: "Search by player name")
+                    prompt: "Search by opponent name")
         // A single month needs no tapping: expand it automatically, whether
         // it is already loaded or still arriving.
         .onAppear { expandIfSingleMonth() }
