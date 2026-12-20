@@ -241,15 +241,18 @@ struct AddProfileView: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                Section("Username") {
-                    TextField(platform == .lichess ? "e.g. doctoroyale" : "e.g. hikaru", text: $username)
-                        .textContentType(.username)
+                Section(platform == .fide ? "Event code" : "Username") {
+                    TextField(platform == .fide ? "e.g. 480620" : (platform == .lichess ? "e.g. doctoroyale" : "e.g. hikaru"), text: $username)
+                        .textContentType(platform == .fide ? .none : .username)
+                        .keyboardType(platform == .fide ? .numberPad : .default)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     if let error {
                         Text(error).font(.caption).foregroundStyle(.red)
                     }
-                    Text("Public games only — no password or token is needed. Every game is downloaded automatically when the account is added.")
+                    Text(platform == .fide
+                         ? "FIDE has no accounts or games database — enter a FIDE event code (the number in the ratings.fide.com tournament page URL). Only tournaments that publish games can be imported."
+                         : "Public games only — no password or token is needed. Every game is downloaded automatically when the account is added.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -259,7 +262,7 @@ struct AddProfileView: View {
                     } label: {
                         HStack {
                             Spacer()
-                            if busy { ProgressView() } else { Text("Add account").bold() }
+                            if busy { ProgressView() } else { Text(platform == .fide ? "Add tournament" : "Add account").bold() }
                             Spacer()
                         }
                     }

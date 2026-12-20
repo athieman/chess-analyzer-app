@@ -195,6 +195,7 @@ final class AppModel: ObservableObject {
     let store = Store()
     private let lichess = LichessService()
     private let chesscom = ChessComService()
+    private let fide = FideService()
     private var downloadTasks: [String: Task<Void, Never>] = [:]
     private var lastForegroundSync = Date.distantPast
 
@@ -273,6 +274,14 @@ final class AppModel: ObservableObject {
             }
             profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
                                     syncCursor: Self.dayString(info.joinedAt), joinedAt: info.joinedAt)
+        case .fide:
+            // A FIDE "account" is a tournament event code: validate that the
+            // event exists and publishes games before adding it.
+            guard !trimmed.isEmpty, trimmed.allSatisfy(\.isNumber) else {
+                throw NSError(domain: "ChessAnalyzer", code: 6, userInfo: [NSLocalizedDescriptionKey: "Enter the numeric FIDE event code."])
+            }
+            try await fide.verify(code: trimmed)
+            profile = PlayerProfile(platform: platform, username: trimmed)
         }
         profiles.append(profile)
 
@@ -310,6 +319,8 @@ final class AppModel: ObservableObject {
                 fetched = try await lichess.fetchGames(username: profile.username, since: since, max: 100)
             case .chesscom:
                 fetched = try await chesscom.fetchIncremental(username: profile.username)
+            case .fide:
+                fetched = try await fide.fetchTournament(code: profile.username).games
             }
             try await ingest(profile, fetched)
             syncStates[profile.id] = .idle
@@ -432,6 +443,18 @@ final class AppModel: ObservableObject {
                 }
                 if failedMonths > 0 {
                     print("DownloadAll: skipped \(failedMonths) of \(archives.count) chess.com archives")
+                }
+            case .fide:
+                // One PGN file for the whole tournament; the tournament's
+                // name (from its PGN headers) becomes the profile's label.
+                let tournament = try await fide.fetchTournament(code: profile.username)
+                fetched = tournament.games
+                total = tournament.games.count
+                if let name = tournament.name,
+                   let index = profiles.firstIndex(where: { $0.id == profile.id }),
+                   profiles[index].displayName != name {
+                    profiles[index].displayName = name
+                    try? await store.saveProfiles(profiles)
                 }
             }
             if Task.isCancelled {
