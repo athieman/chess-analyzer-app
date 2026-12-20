@@ -96,10 +96,13 @@ enum VoiceCatalog {
 }
 
 /// Renders chess text for speech: SAN tokens become spoken phrases so the
-/// voice says "Knight takes f7, checkmate" instead of spelling letters.
+/// voice says "Knight captures f7, checkmate" instead of spelling letters.
+/// Tokens are accepted in both notational cases: display code capitalizes
+/// pawn moves ("Axb5"), and the voice must still never read an "x".
 enum SpeechText {
     /// One SAN token as a spoken phrase: "Nf6" → "Knight to f6",
-    /// "Qxf7#" → "Queen takes f7, checkmate", "O-O" → "short castling".
+    /// "Qxf7#" → "Queen captures f7, checkmate", "O-O" → "short castling",
+    /// "axb5"/"Axb5" → "pawn captures b5".
     static func spokenForm(of san: String) -> String {
         if san == "O-O" { return "short castling" }
         if san == "O-O-O" { return "long castling" }
@@ -123,23 +126,27 @@ enum SpeechText {
         let body = String(s.dropLast(2)) // piece, disambiguation, capture marker
 
         if body.isEmpty {
-            // A quiet pawn move ("a4"): say the file as its letter name so
-            // the voice never reads it with the English article "a".
+            // A quiet pawn move ("a4"/"A4"): say the file as its letter name
+            // so the voice never reads it with the English article "a".
             if promotionPiece == nil, san.count == 2,
-               let file = san.first, ("a"..."h").contains(file),
+               let file = san.first,
+               ("a"..."h").contains(Character(file.lowercased())),
                let rank = san.last, rank.isNumber {
-                return "\(spokenFile(file)) \(rank)" + suffix
+                return "\(spokenFile(Character(file.lowercased()))) \(rank)" + suffix
             }
             // Bare promotion ("e8=Q") or unrecognized shape.
             guard let piece = promotionPiece else { return san + suffix }
             return "promotes to \(pieceName(piece)) on \(destination)" + suffix
         }
         if body.contains("x"), let first = body.first {
-            if ("a"..."h").contains(first) {
-                return "pawn takes \(destination)" + promotion + suffix
+            // Pawn captures, in either case. Uppercase B is the exception:
+            // capitalized, it is indistinguishable from the bishop, which
+            // the piece branch below reads as such.
+            if ("a"..."h").contains(Character(first.lowercased())), first != "B" {
+                return "pawn captures \(destination)" + promotion + suffix
             }
             if "KRQBN".contains(first) {
-                return "\(pieceName(String(first))) takes \(destination)" + promotion + suffix
+                return "\(pieceName(String(first))) captures \(destination)" + promotion + suffix
             }
             return san + suffix
         }
@@ -166,13 +173,42 @@ enum SpeechText {
     }
 
     /// Replace SAN tokens inside running prose (explanations) with spoken
-    /// forms. Quiet pawn moves get the same letter-name treatment as
-    /// standalone tokens; plain words pass through untouched.
+    /// forms, in both notational cases: pawn captures ("axb5"/"Axb5") become
+    /// "... captures ..." and quiet pawn moves get the letter-name
+    /// treatment; plain words pass through untouched.
     static func convertingSAN(in text: String) -> String {
-        // Pawn moves first ("a4" → "ay 4"); the piece pass below cannot
-        // match the substituted text.
-        let pawnPattern = "(?<![A-Za-z0-9])([a-h][1-8])([+#]?)(?![0-9A-Za-z])"
         var working = text
+
+        // Pawn captures first ("Axb5" → "ay captures b5"). Uppercase B is
+        // excluded: capitalized it is indistinguishable from the bishop,
+        // which the piece pass below reads as such.
+        let pawnCapturePattern =
+            "(?<![A-Za-z0-9])([a-hACDEFGH])x([a-h][1-8])([+#]?)(?![A-Za-z0-9])"
+        if let regex = try? NSRegularExpression(pattern: pawnCapturePattern) {
+            let ns = working as NSString
+            let matches = regex.matches(in: working, range: NSRange(location: 0, length: ns.length))
+            if !matches.isEmpty {
+                var out = ""
+                var cursor = 0
+                for match in matches {
+                    out += ns.substring(with: NSRange(location: cursor,
+                                                      length: match.range.location - cursor))
+                    let file = Character(ns.substring(with: match.range(at: 1)).lowercased())
+                    let dest = ns.substring(with: match.range(at: 2))
+                    let marks = ns.substring(with: match.range(at: 3))
+                    let speech: String
+                    if marks == "+" { speech = ", check" } else if marks == "#" { speech = ", checkmate" } else { speech = "" }
+                    out += "\(spokenFile(file)) captures \(dest)" + speech
+                    cursor = match.range.location + match.range.length
+                }
+                out += ns.substring(from: cursor)
+                working = out
+            }
+        }
+
+        // Quiet pawn moves ("a4" → "ay 4"; capitalized "B5" too); the piece
+        // pass below cannot match the substituted text.
+        let pawnPattern = "(?<![A-Za-z0-9])([a-hA-H][1-8])([+#]?)(?![0-9A-Za-z])"
         if let pawnRegex = try? NSRegularExpression(pattern: pawnPattern) {
             let ns = working as NSString
             let pawnMatches =
@@ -183,7 +219,9 @@ enum SpeechText {
                 for match in pawnMatches {
                     out += ns.substring(with: NSRange(location: cursor,
                                                       length: match.range.location - cursor))
-                    let file = ns.substring(with: match.range(at: 1)).first!
+                    // Group 1 is the whole "a4" token; the file is its first
+                    // character, the rank its second.
+                    let file = ns.substring(with: match.range(at: 1)).lowercased().first!
                     let rank = ns.substring(with: NSRange(location: match.range.location + 1, length: 1))
                     let marks = ns.substring(with: match.range(at: 2))
                     let speech: String
