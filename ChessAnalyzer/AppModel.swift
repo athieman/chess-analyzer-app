@@ -16,6 +16,18 @@ private final class AnalysisListenerAdapter: AnalysisProgressListener, @unchecke
     }
 }
 
+/// One step in the game-browsing navigation stack. The route chain is
+/// persisted at its last step so a cold launch can resume the same game
+/// review instead of dumping the user on the home screen.
+enum GameRoute: Hashable {
+    /// A profile's game list.
+    case games(String)
+    /// One game's summary (profile id, game id).
+    case summary(String, String)
+    /// One game's review board (profile id, game id).
+    case review(String, String)
+}
+
 /// Per-profile sync/download status surfaced in the UI.
 enum SyncState: Equatable {
     case idle
@@ -192,6 +204,40 @@ final class AppModel: ObservableObject {
         for profile in profiles {
             games[profile.id] = await store.loadGames(platform: profile.platform, username: profile.username)
         }
+        restoreResumeRoute()
+    }
+
+    // MARK: Resume navigation
+
+    /// The game-browsing navigation path. Its last step is persisted so the
+    /// app can return to the game review after iOS has terminated it in the
+    /// background.
+    @Published var gamePath: [GameRoute] = [] {
+        didSet { persistResumeRoute() }
+    }
+
+    private func persistResumeRoute() {
+        if case .review(let profileId, let gameId)? = gamePath.last {
+            UserDefaults.standard.set([profileId, gameId], forKey: "resumeReview")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "resumeReview")
+        }
+    }
+
+    /// Re-enter the review the user was last in, when the account and the
+    /// game still exist; otherwise forget the saved position.
+    func restoreResumeRoute() {
+        guard gamePath.isEmpty,
+              let saved = UserDefaults.standard.stringArray(forKey: "resumeReview"),
+              saved.count == 2 else { return }
+        let (profileId, gameId) = (saved[0], saved[1])
+        let profileExists = profiles.contains { $0.id == profileId }
+        let gameExists = games[profileId]?.contains { $0.id == gameId } ?? false
+        guard profileExists, gameExists else {
+            UserDefaults.standard.removeObject(forKey: "resumeReview")
+            return
+        }
+        gamePath = [.games(profileId), .summary(profileId, gameId), .review(profileId, gameId)]
     }
 
     /// Validate a username against its platform and add the profile. Throws

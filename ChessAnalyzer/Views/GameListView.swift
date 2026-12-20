@@ -144,9 +144,7 @@ struct GameListView: View {
 
                     if expandedMonth == group.header {
                         ForEach(group.games) { game in
-                            NavigationLink {
-                                GameSummaryView(game: game, profile: profile)
-                            } label: {
+                            NavigationLink(value: GameRoute.summary(profile.id, game.id)) {
                                 GameRow(game: game, profile: profile)
                             }
                         }

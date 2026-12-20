@@ -12,7 +12,11 @@ struct ProfileListView: View {
     @State private var pendingDeletion: PlayerProfile? = nil
 
     var body: some View {
-        NavigationStack {
+        // Path-based so the app can resume the last game review after a cold
+        // launch (AppModel.gamePath persists its last step).
+        NavigationStack(
+            path: Binding(get: { model.gamePath }, set: { model.gamePath = $0 })
+        ) {
             List {
                 Section("Accounts") {
                     if model.profiles.isEmpty {
@@ -20,9 +24,7 @@ struct ProfileListView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(model.profiles) { profile in
-                        NavigationLink {
-                            GameListView(profile: profile)
-                        } label: {
+                        NavigationLink(value: GameRoute.games(profile.id)) {
                             ProfileRow(profile: profile, syncState: model.syncStates[profile.id])
                         }
                         .contextMenu {
@@ -70,6 +72,24 @@ struct ProfileListView: View {
                         AboutView()
                     } label: {
                         Label("About", systemImage: "info.circle")
+                    }
+                }
+            }
+            .navigationDestination(for: GameRoute.self) { route in
+                switch route {
+                case .games(let profileId):
+                    if let profile = model.profiles.first(where: { $0.id == profileId }) {
+                        GameListView(profile: profile)
+                    }
+                case .summary(let profileId, let gameId):
+                    if let profile = model.profiles.first(where: { $0.id == profileId }),
+                       let game = model.games[profileId]?.first(where: { $0.id == gameId }) {
+                        GameSummaryView(game: game, profile: profile)
+                    }
+                case .review(let profileId, let gameId):
+                    if let profile = model.profiles.first(where: { $0.id == profileId }),
+                       let game = model.games[profileId]?.first(where: { $0.id == gameId }) {
+                        GameReviewView(game: game, profile: profile)
                     }
                 }
             }

@@ -88,9 +88,7 @@ struct GameSummaryView: View {
 
             if currentAnalysis != nil {
                 Section {
-                    NavigationLink {
-                        GameReviewView(game: game, profile: profile)
-                    } label: {
+                    NavigationLink(value: GameRoute.review(profile.id, game.id)) {
                         Text("Start Review")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
