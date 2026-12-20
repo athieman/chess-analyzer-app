@@ -225,6 +225,9 @@ struct GameReviewView: View {
         ScrollView {
             VStack(spacing: 12) {
                 statusBar
+                if !phaseAccuracies.isEmpty {
+                    phaseAccuracyRow
+                }
                 playerRow(color: topColor, isTop: true)
                 boardSection
                 playerRow(color: bottomColor, isTop: false)
@@ -243,6 +246,73 @@ struct GameReviewView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 24)
+        }
+    }
+
+    // MARK: Phase accuracy
+
+    /// One game phase's accuracy for the review header row.
+    private struct PhaseAccuracy: Identifiable {
+        let id: String
+        let name: String
+        let percent: Double
+        /// Ply to jump to when the pill is tapped (the phase's first ply).
+        let startPly: Int
+    }
+
+    /// Phase boundaries by move number: opening through move 10,
+    /// middlegame through move 25, endgame after. Book moves are excluded
+    /// and only the profile player's own moves count — the phases summarize
+    /// the player's accuracy, like the overall numbers on the summary.
+    private var phaseAccuracies: [PhaseAccuracy] {
+        guard let analysis,
+              let playerColor = game.color(of: profile.username)?.lowercased() else { return [] }
+        let phases: [(name: String, lastPly: Int, startPly: Int)] = [
+            ("Opening", 20, 0),
+            ("Middlegame", 50, 20),
+            ("Endgame", .max, 50),
+        ]
+        var result: [PhaseAccuracy] = []
+        for phase in phases {
+            var total = 0.0
+            var count = 0
+            for ply in analysis.plies {
+                guard ply.color.lowercased() == playerColor else { continue }
+                let plyNumber = Int(ply.ply)
+                guard plyNumber <= phase.lastPly, plyNumber > phase.startPly else { continue }
+                if ply.classification == .book { continue }
+                total += moveAccuracyPercent(forCpLoss: Int32(clamping: ply.cpLoss))
+                count += 1
+            }
+            if count > 0 {
+                result.append(PhaseAccuracy(
+                    id: phase.name,
+                    name: phase.name,
+                    percent: total / Double(count),
+                    startPly: phase.startPly
+                ))
+            }
+        }
+        return result
+    }
+
+    /// Compact "Opening 92% · Middlegame 88% · Endgame 76%" row; tapping a
+    /// pill jumps to that phase's first move.
+    private var phaseAccuracyRow: some View {
+        HStack(spacing: 8) {
+            ForEach(phaseAccuracies) { phase in
+                Button {
+                    jump(to: min(phase.startPly, moves.count))
+                } label: {
+                    Text("\(phase.name) \(Int(phase.percent.rounded()))%")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
         }
     }
 
