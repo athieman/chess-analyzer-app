@@ -336,7 +336,7 @@ struct GameReviewView: View {
 
     private var boardSection: some View {
         HStack(spacing: 6) {
-            EvalBar(whiteShare: currentEvalShare, evalCp: currentEvalCp, whiteAtBottom: bottomColor == "w")
+            EvalBar(whiteShare: currentEvalShare, evalCp: currentEvalCp, mateIn: currentMateIn, whiteAtBottom: bottomColor == "w")
             BoardView(
                 fen: trainingBoardFen ?? currentFen,
                 flipped: bottomColor == "b",
@@ -375,6 +375,19 @@ struct GameReviewView: View {
     /// mate-scale values saturate the bar at either end.
     private var currentEvalShare: Double {
         1.0 / (1.0 + exp(-Double(currentEvalCp) / 300.0))
+    }
+
+    /// Moves until mate for the position on screen, for the bar's "M3"
+    /// label: explored positions carry the engine's mate distance directly;
+    /// game-line assessments carry it inside the normalized ±9000+ scale.
+    private var currentMateIn: Int? {
+        if let step = currentLineStep {
+            guard let mate = step.evalMate, mate != 0 else { return nil }
+            return abs(mate)
+        }
+        guard training == nil, let assessment = currentAssessment else { return nil }
+        let cp = Int(assessment.evalAfterCp)
+        return abs(cp) >= 9000 ? abs(cp) - 9000 : nil
     }
 
     /// Square of the winner's king in the position on screen, for the gold

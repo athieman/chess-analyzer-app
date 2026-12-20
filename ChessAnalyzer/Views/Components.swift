@@ -244,6 +244,9 @@ struct EvalBar: View {
     let whiteShare: Double
     /// Evaluation in centipawns from White's perspective.
     let evalCp: Int
+    /// Moves until mate when a forced mate is on the board; the label then
+    /// reads "M3" instead of a bare "M".
+    var mateIn: Int? = nil
     /// True when White sits at the bottom of the board (fill grows upward
     /// from the bottom); when false the bar is mirrored for a flipped board.
     var whiteAtBottom = true
@@ -256,6 +259,7 @@ struct EvalBar: View {
     /// Score label at the winner's end: pawns with White's sign, or "M" for
     /// mate; nil when the position is essentially equal.
     private var scoreLabel: String? {
+        if let mateIn { return "M\(mateIn)" }
         if abs(evalCp) >= 8000 { return "M" }
         if abs(evalCp) < 30 { return nil }
         let pawns = Double(evalCp) / 100.0
