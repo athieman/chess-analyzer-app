@@ -813,7 +813,7 @@ struct GameReviewView: View {
             var bestSan: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
                !result.bestMove.isEmpty {
                 bestUci = result.bestMove
                 bestSan = (try? search.legalMovesDetailed())?
@@ -841,7 +841,7 @@ struct GameReviewView: View {
             var bestSan: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
                !result.bestMove.isEmpty {
                 bestUci = result.bestMove
                 bestSan = (try? search.legalMovesDetailed())?
