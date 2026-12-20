@@ -18,15 +18,19 @@ struct GameListView: View {
         model.games[profile.id] ?? []
     }
 
-    /// Games matching the search query (the opponent's name, case-insensitive
-    /// substring) and the active result filter. When the profile player's
-    /// side can't be determined from a record, either name matches.
-    private var filteredGames: [GameRecord] {
+    /// Games matching the search text (the opponent's name, case-insensitive
+    /// substring). When the profile player's side can't be determined from a
+    /// record, either name matches.
+    private var searchedGames: [GameRecord] {
         let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
-        return games.filter { game in
-            (query.isEmpty || opponentName(of: game).lowercased().contains(query))
-                && matchesResultFilter(game)
-        }
+        guard !query.isEmpty else { return games }
+        return games.filter { opponentName(of: $0).lowercased().contains(query) }
+    }
+
+    /// The searched games narrowed by the active result filter — what the
+    /// month groups list.
+    private var filteredGames: [GameRecord] {
+        searchedGames.filter(matchesResultFilter)
     }
 
     /// The player the profile faced in this game.
@@ -268,13 +272,15 @@ struct GameListView: View {
 
     /// Games not counted as a win, draw, or loss.
     private var profileColorOther: Int {
-        max(0, games.count - profileColorWins - profileColorDraws - profileColorLosses)
+        max(0, searchedGames.count - profileColorWins - profileColorDraws - profileColorLosses)
     }
 
-    // The profile's own W/D/L from its games.
-    private var profileColorWins: Int { games.filter(isWin).count }
-    private var profileColorDraws: Int { games.filter(isDraw).count }
-    private var profileColorLosses: Int { games.filter(isLoss).count }
+    // The profile's own W/D/L among the searched games. The count follows
+    // the search text but NOT the result filter: the pills toggle that
+    // filter themselves, and their counts must stay switchable.
+    private var profileColorWins: Int { searchedGames.filter(isWin).count }
+    private var profileColorDraws: Int { searchedGames.filter(isDraw).count }
+    private var profileColorLosses: Int { searchedGames.filter(isLoss).count }
 }
 
 private struct StatPill: View {
