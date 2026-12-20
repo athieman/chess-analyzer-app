@@ -235,6 +235,44 @@ enum Formatting {
         }
     }
 
+    /// The result as the player hears it when the game ends: "You win by
+    /// resignation.", "Stalemate.", and so on. Nil when there is no result
+    /// to announce (voided games) or the player's side is unknown.
+    static func endOfGameSpeech(result: GameResult, endReason: String?, playerColor: String?) -> String? {
+        let outcome: String?
+        switch result {
+        case .whiteWin: outcome = playerColor == "w" ? "win" : "lose"
+        case .blackWin: outcome = playerColor == "b" ? "win" : "lose"
+        case .draw, .unknown: outcome = nil
+        }
+        switch endReason {
+        case "stalemate": return "Stalemate."
+        case "agreed": return "Draw by agreement."
+        case "repetition": return "Draw by repetition."
+        case "insufficientMaterial": return "Draw — insufficient material."
+        case "fiftyMoves": return "Draw by the 50-move rule."
+        case "timeVsInsufficient": return "Draw — time vs insufficient material."
+        case "bughousePartnerDraw": return "Draw — bughouse partner draw."
+        case let reason?:
+            guard let outcome else { return nil }
+            let by: String
+            switch reason {
+            case "checkmate": by = "checkmate"
+            case "resigned": by = "resignation"
+            case "timeout": by = "timeout"
+            case "abandoned": by = "abandonment"
+            case "kingOfTheHill": by = "King of the Hill"
+            case "threeCheck": by = "three-check"
+            default: return nil
+            }
+            return outcome == "win" ? "You win by \(by)." : "You lose by \(by)."
+        case nil:
+            // Records stored before end reasons existed: still announce it.
+            guard let outcome else { return "Draw." }
+            return outcome == "win" ? "You win." : "You lose."
+        }
+    }
+
     /// Full sentence for end-of-game text, e.g. "seeduser resigned",
     /// "attacker won on time", "Draw — stalemate".
     static func endDescription(_ game: GameRecord) -> String? {

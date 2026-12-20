@@ -1282,10 +1282,18 @@ struct GameReviewView: View {
     // MARK: End of game
 
     /// Present how the game ended the first time the final position is
-    /// reached — by playback or by navigation. One dialog per visit.
+    /// reached — by playback or by navigation. One dialog per visit, and the
+    /// result is spoken once as well (silent when no voice is selected).
     private func maybeShowEndOfGameDialog() {
         guard !endDialogShown, !moves.isEmpty else { return }
         endDialogShown = true
+        if let speech = Formatting.endOfGameSpeech(
+            result: game.result,
+            endReason: game.endReason,
+            playerColor: game.color(of: profile.username)?.lowercased()
+        ) {
+            SpeechManager.shared.speak(speech)
+        }
         guard let message = endOfGameMessage() else { return }
         endOfGameAlert = message
     }
