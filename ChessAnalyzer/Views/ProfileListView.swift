@@ -71,8 +71,10 @@ struct ProfileListView: View {
                     // API can trigger it — so point the way when none exist.
                     if !VoiceCatalog.hasPremiumVoices {
                         // The Settings path to the Voices screen has moved
-                        // between iOS versions; search is the stable way in.
-                        Text("Tip: Premium voices sound much more natural. In Settings, search for “Voices”, download a Premium voice, then pick it here.")
+                        // between iOS versions; search is the stable way in,
+                        // and the result list needs disambiguating (Live
+                        // Speech and Switch Control also match "Voices").
+                        Text("Tip: Premium voices sound much more natural. In Settings, search for “Voices” and open the one under Read & Speak (Spoken Content on older iOS) to download one, then pick it here.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
