@@ -57,7 +57,16 @@ struct GameReviewView: View {
     @State private var replay: ReplayOutcome?
     @State private var replayError: String?
     @State private var ply = 0
-    @State private var analysis: GameAnalysis?
+    /// The stored analysis record, loaded on entry. The displayed analysis
+    /// prefers the model's live record, which grows move by move during a
+    /// run.
+    @State private var storedAnalysis: GameAnalysis?
+
+    /// The analysis to display: the live progressive record while a run is
+    /// publishing one, otherwise the stored record.
+    private var analysis: GameAnalysis? {
+        model.liveAnalyses[AppModel.analysisKey(game)] ?? storedAnalysis
+    }
     @State private var autoPlaying = false
     @State private var autoPlayTask: Task<Void, Never>?
     @State private var training: TrainingSession?
@@ -201,7 +210,7 @@ struct GameReviewView: View {
         .onReceive(NotificationCenter.default.publisher(for: .analysisDidComplete)) { note in
             if let key = note.object as? String, key == AppModel.analysisKey(game) {
                 Task {
-                    analysis = await model.fetchAnalysis(game, profile: profile)
+                    storedAnalysis = await model.fetchAnalysis(game, profile: profile)
                     // Analysis can finish while the user is parked on a move.
                     // Pauses fire on navigation, so re-check the current
                     // position now that its classification exists — otherwise
@@ -221,6 +230,12 @@ struct GameReviewView: View {
                 analyzeEndPosition()
                 maybeShowEndOfGameDialog()
             }
+        }
+        .onChange(of: analysis?.plies.count ?? 0) { _ in
+            // The live record grows move by move during a run: re-check the
+            // parked position so a blunder pauses the moment its evaluation
+            // lands, even if the user got there before the analysis did.
+            maybeStartTraining()
         }
         .alert(endOfGameAlert ?? "", isPresented: Binding(
             get: { endOfGameAlert != nil },
@@ -828,10 +843,10 @@ struct GameReviewView: View {
             replay = ReplayOutcome(moves: outcome.moves, fens: outcome.fens, errorMessage: outcome.errorMessage)
             replayError = outcome.errorMessage
         }
-        analysis = await model.fetchAnalysis(game, profile: profile)
-        if analysis == nil, case .none = analysisState {
+        storedAnalysis = await model.fetchAnalysis(game, profile: profile)
+        if storedAnalysis == nil, case .none = analysisState {
             model.analyze(game, profile: profile)
-        } else if let analysis, analysis.needsRefresh {
+        } else if let stored = storedAnalysis, stored.needsRefresh {
             // Speed setting changed or the cache expired; refresh in place.
             switch analysisState {
             case .running, .failed: break
@@ -955,9 +970,14 @@ struct GameReviewView: View {
     /// never started) playback proceeds rather than stalling forever.
     private func isMoveEvaluated(_ ply: Int) -> Bool {
         if assessment(at: ply) != nil { return true }
-        guard case .running(let fraction) = analysisState else { return true }
-        let totalPositions = moves.count + 1
-        return Int(fraction * Double(totalPositions)) >= ply
+        // While a run is publishing records, hold until the record actually
+        // contains the move — no progress-fraction guessing. With no run in
+        // flight (finished, failed, or never started) proceed rather than
+        // stalling forever.
+        switch analysisState {
+        case .running: return false
+        case .none, .complete, .failed: return true
+        }
     }
 
     // MARK: Training flow

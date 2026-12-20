@@ -493,6 +493,12 @@ final class AppModel: ObservableObject {
         analysisStates[Self.analysisKey(game)] ?? .none
     }
 
+    /// Live analyses in flight or recently finished: game key -> the latest
+    /// record. During a run these grow move by move, so the open review can
+    /// show each classification (and pause on blunders) the moment its move
+    /// is evaluated, instead of waiting for the whole game.
+    @Published var liveAnalyses: [String: GameAnalysis] = [:]
+
     /// Start (or re-start) analysis of a game. Runs off the main actor and
     /// publishes progress; the result is persisted. `force` re-runs even a
     /// completed analysis (used when the speed setting changed).
@@ -503,28 +509,40 @@ final class AppModel: ObservableObject {
 
         let movetime = AnalysisSettings.movetimeMs
         let username = profile.username
+        let totalMoves = game.pgnMoves.count
         Task { [weak self] in
             guard let self else { return }
             do {
-                // The whole replay + per-position search pipeline runs inside
-                // the Rust engine (analyzeGame); progress flows back through
-                // the listener adapter.
-                let analysis = try await Task.detached(priority: .userInitiated, operation: {
-                    let listener = AnalysisListenerAdapter { done, total in
-                        let fraction = total > 0 ? Double(done) / Double(total) : 0
-                        Task { @MainActor in
-                            self.analysisStates[key] = .running(fraction: fraction)
-                        }
-                    }
-                    return try analyzeGame(
-                        startFen: game.startFen,
-                        movesSan: game.pgnMoves,
-                        movetimeMs: movetime,
-                        listener: listener
-                    )
-                }).value
-                try await store.saveAnalysis(
-                    platform: game.platform, username: username, gameId: game.id, analysis: analysis)
+                // Progressive analysis: the game is analyzed move-prefix by
+                // move-prefix. Each prefix reuses the engine's position cache
+                // for everything already searched, so every step costs exactly
+                // one new position search, and the review can display each
+                // classification as soon as its move is evaluated. The loop's
+                // final prefix IS the full game. Only that final record is
+                // persisted; an interrupted run restarts cheaply because the
+                // searched positions are cached.
+                var latest: GameAnalysis? = nil
+                for k in 1...max(totalMoves, 1) {
+                    let prefix = Array(game.pgnMoves.prefix(k))
+                    let analysis = try await Task.detached(priority: .userInitiated, operation: {
+                        try analyzeGame(
+                            startFen: game.startFen,
+                            movesSan: prefix,
+                            movetimeMs: movetime,
+                            // Position-level progress is moot: the loop
+                            // publishes move-level progress itself.
+                            listener: AnalysisListenerAdapter { _, _ in }
+                        )
+                    }).value
+                    self.liveAnalyses[key] = analysis
+                    self.analysisStates[key] = .running(
+                        fraction: Double(min(k, totalMoves)) / Double(max(totalMoves, 1)))
+                    latest = analysis
+                }
+                if let latest {
+                    try await self.store.saveAnalysis(
+                        platform: game.platform, username: username, gameId: game.id, analysis: latest)
+                }
                 analysisStates[key] = .complete
                 // Refresh any open review view.
                 NotificationCenter.default.post(name: .analysisDidComplete, object: key)
