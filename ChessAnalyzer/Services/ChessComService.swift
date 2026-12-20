@@ -193,9 +193,22 @@ struct ChessComService {
             urls.append(previous)
         }
         var games: [GameRecord] = []
+        var succeeded = 0
+        var lastError: Error?
         for url in urls {
-            games.append(contentsOf: try await fetchArchive(url))
+            do {
+                games.append(contentsOf: try await fetchArchive(url))
+                succeeded += 1
+            } catch ServiceError.http(404) {
+                // chess.com lists the current month before its archive file
+                // exists; a 404 there means "not published yet", not a
+                // failure — an empty sync is the right outcome.
+                continue
+            } catch {
+                lastError = error
+            }
         }
+        if succeeded == 0, let lastError { throw lastError }
         return games
     }
 
