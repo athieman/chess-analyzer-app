@@ -1176,7 +1176,7 @@ struct GameReviewView: View {
             var mate: Int32?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: false)) {
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)) {
                 // Capture the evaluation even when there is no best move:
                 // checkmate and stalemate have no legal moves, but their
                 // evaluation is exactly what the eval bar must show.
@@ -1225,7 +1225,7 @@ struct GameReviewView: View {
             var best: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: false)) {
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)) {
                 // As above: a mated or stalemated root still has an evaluation.
                 score = result.score
                 mate = result.mate
@@ -1351,7 +1351,7 @@ struct GameReviewView: View {
             var bestSan: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: false)),
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
                !result.bestMove.isEmpty {
                 bestUci = result.bestMove
                 bestSan = (try? search.legalMovesDetailed())?
