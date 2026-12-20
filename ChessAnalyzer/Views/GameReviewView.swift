@@ -1505,6 +1505,11 @@ struct GameReviewView: View {
         var text: String
         if correct {
             text = "Great Find."
+            // The explanation says why the move is best; the engine now
+            // computes one for best moves too.
+            if let explanation = assessment.explanation {
+                text += " " + SpeechText.convertingSAN(in: explanation)
+            }
         } else {
             text = "Not quite. You played \(SpeechText.spokenForm(of: userSan))."
             // The explanation already names the best move and its reason; an
