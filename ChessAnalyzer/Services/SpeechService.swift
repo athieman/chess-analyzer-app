@@ -123,6 +123,13 @@ enum SpeechText {
         let body = String(s.dropLast(2)) // piece, disambiguation, capture marker
 
         if body.isEmpty {
+            // A quiet pawn move ("a4"): say the file as its letter name so
+            // the voice never reads it with the English article "a".
+            if promotionPiece == nil, san.count == 2,
+               let file = san.first, ("a"..."h").contains(file),
+               let rank = san.last, rank.isNumber {
+                return "\(spokenFile(file)) \(rank)" + suffix
+            }
             // Bare promotion ("e8=Q") or unrecognized shape.
             guard let piece = promotionPiece else { return san + suffix }
             return "promotes to \(pieceName(piece)) on \(destination)" + suffix
@@ -142,15 +149,59 @@ enum SpeechText {
         return san + suffix // quiet pawn move ("e4") reads fine as-is
     }
 
+    /// Pronounce a SAN file letter as its letter name, so speech synthesis
+    /// says "ay" rather than the English article "a".
+    private static func spokenFile(_ letter: Character) -> String {
+        switch letter {
+        case "a": return "ay"
+        case "b": return "bee"
+        case "c": return "see"
+        case "d": return "dee"
+        case "e": return "e"
+        case "f": return "eff"
+        case "g": return "jee"
+        case "h": return "aitch"
+        default: return String(letter)
+        }
+    }
+
     /// Replace SAN tokens inside running prose (explanations) with spoken
-    /// forms; plain words and pawn moves pass through untouched.
+    /// forms. Quiet pawn moves get the same letter-name treatment as
+    /// standalone tokens; plain words pass through untouched.
     static func convertingSAN(in text: String) -> String {
+        // Pawn moves first ("a4" → "ay 4"); the piece pass below cannot
+        // match the substituted text.
+        let pawnPattern = "(?<![A-Za-z0-9])([a-h][1-8])([+#]?)(?![0-9A-Za-z])"
+        var working = text
+        if let pawnRegex = try? NSRegularExpression(pattern: pawnPattern) {
+            let ns = working as NSString
+            let pawnMatches =
+                pawnRegex.matches(in: working, range: NSRange(location: 0, length: ns.length))
+            if !pawnMatches.isEmpty {
+                var out = ""
+                var cursor = 0
+                for match in pawnMatches {
+                    out += ns.substring(with: NSRange(location: cursor,
+                                                      length: match.range.location - cursor))
+                    let file = ns.substring(with: match.range(at: 1)).first!
+                    let rank = ns.substring(with: NSRange(location: match.range.location + 1, length: 1))
+                    let marks = ns.substring(with: match.range(at: 2))
+                    let speech: String
+                    if marks == "+" { speech = ", check" } else if marks == "#" { speech = ", checkmate" } else { speech = "" }
+                    out += "\(spokenFile(file)) \(rank)" + speech
+                    cursor = match.range.location + match.range.length
+                }
+                out += ns.substring(from: cursor)
+                working = out
+            }
+        }
+
         let pattern =
             "(?<![A-Za-z])(?:O-O-O|O-O|[KNBRQ][a-h1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z])"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
-        let nsText = text as NSString
-        let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
-        guard !matches.isEmpty else { return text }
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return working }
+        let nsText = working as NSString
+        let matches = regex.matches(in: working, range: NSRange(location: 0, length: nsText.length))
+        guard !matches.isEmpty else { return working }
 
         var result = ""
         var cursor = 0
