@@ -1478,11 +1478,12 @@ struct GameReviewView: View {
             text = "Great Find."
         } else {
             text = "Not quite. You played \(SpeechText.spokenForm(of: userSan))."
-            if let bestSan = assessment.bestSan {
-                text += " The best move was \(SpeechText.spokenForm(of: bestSan))."
-            }
+            // The explanation already names the best move and its reason; an
+            // explicit "the best move was" sentence before it read twice.
             if let explanation = assessment.explanation {
                 text += " " + SpeechText.convertingSAN(in: explanation)
+            } else if let bestSan = assessment.bestSan {
+                text += " The best move was \(SpeechText.spokenForm(of: bestSan))."
             }
         }
         SpeechManager.shared.speak(text)
