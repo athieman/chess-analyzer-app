@@ -1150,6 +1150,18 @@ struct GameReviewView: View {
         }
     }
 
+    /// An engine configured like the full-game analysis (same thread count
+    /// and hash size), so position evaluations from the explored line and
+    /// from the game analysis are computed with equal strength — comparable
+    /// evaluations, especially mate distances.
+    private func makeAnalysisEngine() -> ChessEngine {
+        let search = ChessEngine()
+        let threads = min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))
+        search.setThreads(threads: UInt32(threads))
+        search.setHash(megabytes: 16)
+        return search
+    }
+
     /// Search the position after explored move `idx` for the best move and
     /// the position's evaluation, then classify the move that led here.
     private func analyzeExploration(at idx: Int) {
@@ -1157,14 +1169,14 @@ struct GameReviewView: View {
         let fen = exploration[idx].fen
         let movetime = AnalysisSettings.movetimeMs
         Task.detached(priority: .userInitiated) {
-            let search = ChessEngine()
+            let search = makeAnalysisEngine()
             var bestUci: String?
             var bestSan: String?
             var score: Int32?
             var mate: Int32?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)) {
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: false)) {
                 // Capture the evaluation even when there is no best move:
                 // checkmate and stalemate have no legal moves, but their
                 // evaluation is exactly what the eval bar must show.
@@ -1207,13 +1219,13 @@ struct GameReviewView: View {
         let fen = fens[root]
         let movetime = AnalysisSettings.movetimeMs
         Task.detached(priority: .userInitiated) {
-            let search = ChessEngine()
+            let search = makeAnalysisEngine()
             var score: Int32?
             var mate: Int32?
             var best: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)) {
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: false)) {
                 // As above: a mated or stalemated root still has an evaluation.
                 score = result.score
                 mate = result.mate
@@ -1334,12 +1346,12 @@ struct GameReviewView: View {
         endBestLoading = true
         let movetime = AnalysisSettings.movetimeMs
         Task.detached(priority: .userInitiated) {
-            let search = ChessEngine()
+            let search = makeAnalysisEngine()
             var bestUci: String?
             var bestSan: String?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
-                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: false)),
                !result.bestMove.isEmpty {
                 bestUci = result.bestMove
                 bestSan = (try? search.legalMovesDetailed())?
