@@ -115,9 +115,20 @@ struct GameReviewView: View {
         return assessment(at: ply)
     }
 
+    /// The analysis to display. A stale one — from a different engine build,
+    /// an older speed setting, or past its expiry — is hidden while its
+    /// refresh runs, so outdated badges and explanation wording never appear
+    /// next to the progress bar. Entering review directly (e.g. via resume)
+    /// used to show the old text until re-analysis finished.
+    private var displayedAnalysis: GameAnalysis? {
+        guard let analysis else { return nil }
+        if analysis.needsRefresh, case .running = analysisState { return nil }
+        return analysis
+    }
+
     /// Assessment for a 1-based ply (the FFI records carry UInt32 plies).
     private func assessment(at ply: Int) -> MoveAssessment? {
-        analysis?.plies.first(where: { Int($0.ply) == ply })
+        displayedAnalysis?.plies.first(where: { Int($0.ply) == ply })
     }
 
     private var lastMove: (from: String, to: String)? {
@@ -235,7 +246,7 @@ struct GameReviewView: View {
                 if let congrats = congratulations {
                     congratulationPanel(congrats)
                 }
-                if analysis != nil {
+                if displayedAnalysis != nil {
                     MoveBadgeLegend()
                 }
                 moveStrip
@@ -265,7 +276,7 @@ struct GameReviewView: View {
     /// and only the profile player's own moves count — the phases summarize
     /// the player's accuracy, like the overall numbers on the summary.
     private var phaseAccuracies: [PhaseAccuracy] {
-        guard let analysis,
+        guard let analysis = displayedAnalysis,
               let playerColor = game.color(of: profile.username)?.lowercased() else { return [] }
         let phases: [(name: String, lastPly: Int, startPly: Int)] = [
             ("Opening", 20, 0),
@@ -377,7 +388,7 @@ struct GameReviewView: View {
     /// summary screen; the review only surfaces analysis status while it runs.
     private var statusBar: some View {
         HStack {
-            if analysis == nil {
+            if displayedAnalysis == nil {
                 analysisStatusView
             }
             Spacer()
