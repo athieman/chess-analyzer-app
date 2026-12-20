@@ -116,6 +116,8 @@ struct ChessComService {
         if has("resigned") { return "resigned" }
         if has("timeout") { return "timeout" }
         if has("abandoned") { return "abandoned" }
+        // Voided game: neither player finished it and it will never resume.
+        if has("aborted") { return "aborted" }
         if has("stalemate") { return "stalemate" }
         if has("insufficient") { return "insufficientMaterial" }
         if has("agreed") { return "agreement" }

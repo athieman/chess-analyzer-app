@@ -190,6 +190,7 @@ enum Formatting {
         case "resigned": return "Resignation"
         case "timeout": return "Timeout"
         case "abandoned": return "Abandoned"
+        case "aborted": return "Aborted"
         case "stalemate": return "Stalemate"
         case "agreement": return "Agreement"
         case "repetition": return "Repetition"
@@ -215,6 +216,8 @@ enum Formatting {
         case "resigned": return loser.map { "\($0) resigned" } ?? "Resignation"
         case "timeout": return winner.map { "\($0) won on time" } ?? "Timeout"
         case "abandoned": return loser.map { "\($0) abandoned the game" } ?? "Abandoned"
+        // A voided game has no winner or loser; the moves stand but no result was recorded.
+        case "aborted": return "Game aborted — no result"
         case "stalemate": return "Draw — stalemate"
         case "agreement": return "Draw by agreement"
         case "repetition": return "Draw by repetition"
