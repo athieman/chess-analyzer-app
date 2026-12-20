@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Adapts a `@Sendable` closure to the UniFFI `AnalysisProgressListener`
 /// protocol (which requires AnyObject + Sendable).
@@ -130,9 +131,34 @@ final class AppModel: ObservableObject {
     @Published var profiles: [PlayerProfile] = []
     /// profile.id -> games, newest first.
     @Published var games: [String: [GameRecord]] = [:]
-    @Published var syncStates: [String: SyncState] = [:]
+    @Published var syncStates: [String: SyncState] = [:] {
+        didSet { updateIdleTimer() }
+    }
     /// "platform/user/gameId" -> analysis state.
-    @Published var analysisStates: [String: AnalysisState] = [:]
+    @Published var analysisStates: [String: AnalysisState] = [:] {
+        didSet { updateIdleTimer() }
+    }
+
+    /// Keep the screen awake while downloads or analyses are running, so a
+    /// long "Download All" or game analysis isn't killed by auto-lock. Every
+    /// busy state funnels through syncStates/analysisStates, so watching the
+    /// two dictionaries is enough — the timer is disabled while any entry is
+    /// busy and re-enabled as soon as the last one finishes.
+    private func updateIdleTimer() {
+        let syncing = syncStates.values.contains { state in
+            if case .syncing = state { return true }
+            if case .downloading = state { return true }
+            return false
+        }
+        let analyzing = analysisStates.values.contains { state in
+            if case .running = state { return true }
+            return false
+        }
+        let busy = syncing || analyzing
+        if UIApplication.shared.isIdleTimerDisabled != busy {
+            UIApplication.shared.isIdleTimerDisabled = busy
+        }
+    }
 
     let store = Store()
     private let lichess = LichessService()
