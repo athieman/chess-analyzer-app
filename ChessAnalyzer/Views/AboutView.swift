@@ -29,6 +29,16 @@ struct AboutView: View {
                 }
             }
 
+            Section("Why Not Stockfish?") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("**License.** Stockfish is GPL-3; Hobbes is MIT, so this app can use it without copyleft obligations.")
+                    Text("**Built to be embedded.** Hobbes is written in Rust and exposes a small UniFFI interface, so it links straight into this app as a static library.")
+                    Text("**Native beats WebAssembly.** Stockfish is the stronger engine on paper, but a WebAssembly build gives up a great deal: constrained memory and threading, and no native code generation. Hobbes runs natively with NNUE evaluation across the device's performance cores — in practice, native Hobbes analyzes deeper per second than a sandboxed WASM Stockfish, so this app's analysis is the stronger of the two.")
+                }
+                .font(.subheadline)
+                .padding(.vertical, 4)
+            }
+
             Section("License") {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hobbes is distributed under the MIT license, reproduced in full below.")
@@ -38,16 +48,6 @@ struct AboutView: View {
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
                 }
-                .padding(.vertical, 4)
-            }
-
-            Section("Why Not Stockfish?") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("**License.** Stockfish is GPL-3; Hobbes is MIT, so this app can use it without copyleft obligations.")
-                    Text("**Built to be embedded.** Hobbes is written in Rust and exposes a small UniFFI interface, so it links straight into this app as a static library.")
-                    Text("**Native beats WebAssembly.** Stockfish is the stronger engine on paper, but a WebAssembly build gives up a great deal: constrained memory and threading, and no native code generation. Hobbes runs natively with NNUE evaluation across the device's performance cores — in practice, native Hobbes analyzes deeper per second than a sandboxed WASM Stockfish, so this app's analysis is the stronger of the two.")
-                }
-                .font(.subheadline)
                 .padding(.vertical, 4)
             }
         }
