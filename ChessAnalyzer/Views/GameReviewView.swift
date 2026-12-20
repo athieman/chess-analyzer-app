@@ -229,6 +229,9 @@ struct GameReviewView: View {
                 boardSection
                 playerRow(color: bottomColor, isTop: false)
                 currentMoveBanner
+                if let congrats = congratulations {
+                    congratulationPanel(congrats)
+                }
                 if analysis != nil {
                     MoveBadgeLegend()
                 }
@@ -569,6 +572,41 @@ struct GameReviewView: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
+    }
+
+    // MARK: Brilliant-move congratulations
+
+    /// The player's own brilliant move on screen: what to celebrate and why.
+    private var congratulations: (san: String, why: String)? {
+        guard training == nil,
+              linePly == nil,
+              let assessment = currentAssessment,
+              assessment.classification == .brilliant,
+              let playerColor = game.color(of: profile.username)?.lowercased(),
+              assessment.color.lowercased() == playerColor else { return nil }
+        let why = assessment.explanation
+            ?? "The engine's top choice here is \(displaySan(assessment.bestSan ?? assessment.san))."
+        return (displaySan(assessment.san), why)
+    }
+
+    private func congratulationPanel(_ congrats: (san: String, why: String)) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("🎉")
+                    .font(.title)
+                Text("Brilliant move — \(congrats.san)!!")
+                    .font(.headline)
+            }
+            Text(congrats.why)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.45), lineWidth: 1)
+        )
     }
 
     // MARK: Training panel
