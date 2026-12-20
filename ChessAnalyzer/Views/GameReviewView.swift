@@ -200,7 +200,14 @@ struct GameReviewView: View {
         .task { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .analysisDidComplete)) { note in
             if let key = note.object as? String, key == AppModel.analysisKey(game) {
-                Task { analysis = await model.fetchAnalysis(game, profile: profile) }
+                Task {
+                    analysis = await model.fetchAnalysis(game, profile: profile)
+                    // Analysis can finish while the user is parked on a move.
+                    // Pauses fire on navigation, so re-check the current
+                    // position now that its classification exists — otherwise
+                    // a blunder sitting under the board would never pause.
+                    maybeStartTraining()
+                }
             }
         }
         .onDisappear {
@@ -941,6 +948,7 @@ struct GameReviewView: View {
     /// haven't been practiced yet.
     private func maybeStartTraining() {
         guard AnalysisSettings.trainingEnabled,
+              training == nil, linePly == nil,
               ply >= 1, ply <= moves.count,
               !trainedPlies.contains(ply),
               let assessment = assessment(at: ply),
