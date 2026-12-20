@@ -565,6 +565,11 @@ struct GameReviewView: View {
     @ViewBuilder
     private func trainingPanel(_ session: TrainingSession) -> some View {
         let assessment = assessment(at: session.ply)
+        // Precompute the display strings: interpolated optional-chained
+        // expressions inside the view builder exceed the type checker's
+        // patience otherwise.
+        let bestDisplay = assessment.flatMap(\.bestSan).map(displaySan)
+        let playedDisplay = assessment.flatMap(\.san).map(displaySan)
         VStack(alignment: .leading, spacing: 10) {
             switch session.phase {
             case .asking:
@@ -581,9 +586,9 @@ struct GameReviewView: View {
                             .font(.largeTitle)
                             .scaleEffect(celebrate ? 1.15 : 1.0)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Great find — \(assessment?.bestSan.map(displaySan) ?? userMove) is best!")
+                            Text("Great find — \(bestDisplay ?? userMove) is best!")
                                 .font(.headline)
-                            Text("You spotted the improvement over \(assessment?.san.map(displaySan) ?? "?").")
+                            Text("You spotted the improvement over \(playedDisplay ?? "?").")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -593,7 +598,7 @@ struct GameReviewView: View {
                     Label("Not quite", systemImage: "xmark.octagon")
                         .font(.headline)
                         .foregroundStyle(.orange)
-                    Text("You played \(userMove); the best move was \(assessment?.bestSan.map(displaySan) ?? "?").")
+                    Text("You played \(userMove); the best move was \(bestDisplay ?? "?").")
                         .font(.subheadline)
                 }
                 if let explanation = assessment?.explanation ?? fallbackExplanation(assessment) {
