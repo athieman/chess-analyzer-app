@@ -685,6 +685,13 @@ struct GameReviewView: View {
         selectedSquare = nil
         legalTargets = []
         linePly = nil
+        // Navigating away from a training pause dismisses it: the board must
+        // follow the selected node, not stay pinned to the paused position.
+        if let session = training, target != session.ply {
+            SpeechManager.shared.stop()
+            training = nil
+            celebrate = false
+        }
         ply = max(0, min(target, moves.count))
         maybeStartTraining()
     }
@@ -696,6 +703,13 @@ struct GameReviewView: View {
         selectedSquare = nil
         legalTargets = []
         guard index >= 1, index <= exploration.count else { return }
+        // The explored line is outside any training pause: dismiss it so the
+        // board follows the selection.
+        if training != nil {
+            SpeechManager.shared.stop()
+            training = nil
+            celebrate = false
+        }
         linePly = index
     }
 
