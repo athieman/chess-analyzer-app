@@ -64,16 +64,10 @@ enum VoiceCatalog {
         var best: [String: AVSpeechSynthesisVoice] = [:]
         for voice in AVSpeechSynthesisVoice.speechVoices()
         where voice.language.hasPrefix("en") {
-            let key: String
-            if let known = knownKey(for: voice) {
-                key = known
-            } else if isPersonalVoice(voice) {
-                // User-created Personal Voices are offered under their own
-                // name; each distinct voice keeps its own entry.
-                key = "personal:" + voice.identifier
-            } else {
-                continue
-            }
+            // Catalog names only: user-created Personal Voices are excluded
+            // on purpose — an app-wide voice should not be anyone's recorded
+            // voice.
+            guard let key = knownKey(for: voice) else { continue }
             if let current = best[key], qualityRank(voice) <= qualityRank(current) { continue }
             best[key] = voice
         }
@@ -82,7 +76,7 @@ enum VoiceCatalog {
         // must never offer two "William"s. The native match wins.
         var byDisplay: [String: (key: String, voice: AVSpeechSynthesisVoice)] = [:]
         for (key, voice) in best {
-            let display = displayNames[key] ?? personalVoiceDisplay(key) ?? key.capitalized
+            let display = displayNames[key] ?? key.capitalized
             if let current = byDisplay[display] {
                 let native = display.lowercased()
                 if key == native && current.key != native {
@@ -97,16 +91,11 @@ enum VoiceCatalog {
             .sorted { $0.displayName < $1.displayName }
     }()
 
-    /// User-created Personal Voices (Settings → Accessibility → Personal
-    /// Voice) appear under their own name when iOS makes them available to
-    /// apps; the whitelist of catalog names would otherwise exclude them.
-    private static func isPersonalVoice(_ voice: AVSpeechSynthesisVoice) -> Bool {
+    /// Personal Voices are deliberately not offered (an app-wide voice
+    /// should not be anyone's recorded voice). Playback also refuses them,
+    /// so a selection stored before they were disabled goes silent.
+    static func isExcludedPersonalVoice(_ voice: AVSpeechSynthesisVoice) -> Bool {
         voice.name.lowercased().contains("personal voice")
-    }
-
-    /// Display name for a personal-voice entry, or nil for catalog keys.
-    private static func personalVoiceDisplay(_ key: String) -> String? {
-        key.hasPrefix("personal:") ? "Personal Voice" : nil
     }
 
     /// The whitelisted first-name key of a voice, if its name matches one.
@@ -314,6 +303,9 @@ final class SpeechManager {
         stop()
         let id = UserDefaults.standard.string(forKey: "speechVoiceId") ?? ""
         guard !id.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: id) else { return }
+        // Personal Voices are not offered in the picker; a selection stored
+        // before they were disabled must not keep speaking either.
+        guard !VoiceCatalog.isExcludedPersonalVoice(voice) else { return }
         // Sentence by sentence with a small pause between them; the
         // synthesizer queues the utterances in order.
         for sentence in SpeechManager.sentences(in: text) {
