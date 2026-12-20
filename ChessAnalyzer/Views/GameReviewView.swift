@@ -334,7 +334,8 @@ struct GameReviewView: View {
                 arrow: bestArrow ?? suggestionArrow,
                 interactive: true,
                 moveMark: training == nil ? boardMark : nil,
-                onSquareTap: handleBoardTap
+                onSquareTap: handleBoardTap,
+                onSquareDrag: handleBoardDrag
             )
         }
     }
@@ -847,6 +848,62 @@ struct GameReviewView: View {
         } else {
             handleReviewTap(square)
         }
+    }
+
+    // MARK: Drag and drop
+
+    private func handleBoardDrag(_ from: String, _ to: String) {
+        if let training {
+            guard case .asking = training.phase else { return }
+            handleTrainingDrag(from, to)
+        } else {
+            handleReviewDrag(from, to)
+        }
+    }
+
+    /// Dragging a piece in review: select the dragged piece and, when the
+    /// drop square is one of its legal targets, play the move — on the game
+    /// line the game's own move advances, anything else branches into the
+    /// explored line. An illegal drop just resets the piece.
+    private func handleReviewDrag(_ from: String, _ to: String) {
+        try? engine.setFen(fen: currentFen)
+        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let fromMoves = legal.filter { $0.uci.hasPrefix(from) }
+        guard !fromMoves.isEmpty else {
+            clearSelection()
+            return
+        }
+        selectedSquare = from
+        legalTargets = fromMoves.map { String($0.uci.dropFirst(2)) }
+
+        guard let target = legalTargets.first(where: { $0 == to || $0.hasPrefix(to) }) else {
+            // Illegal drop: reset the piece.
+            clearSelection()
+            return
+        }
+
+        if linePly == nil, ply < moves.count {
+            let gameMove = moves[ply].uci
+            let dropped = from + to
+            if String(gameMove.prefix(4)) == String(dropped.prefix(4)) {
+                jump(to: ply + 1) // also cancels auto-play and clears markers
+                return
+            }
+        }
+        exploreMove(from: from, target: target)
+    }
+
+    /// Dragging during a training pause: answer with the dragged move when
+    /// the drop square is legal; otherwise reset without judging.
+    private func handleTrainingDrag(_ from: String, _ to: String) {
+        try? engine.setFen(fen: trainingBoardFen ?? currentFen)
+        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let targets = legal.filter { $0.uci.hasPrefix(from) }.map { String($0.uci.dropFirst(2)) }
+        guard let target = targets.first(where: { $0 == to || $0.hasPrefix(to) }) else {
+            clearSelection()
+            return
+        }
+        submitUserMove(from + target)
     }
 
     /// Review browsing: tap a piece to see its legal moves as gray markers.

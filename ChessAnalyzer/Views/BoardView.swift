@@ -23,9 +23,18 @@ struct BoardView: View {
     /// the square the last move landed on.
     var moveMark: (glyph: String, tint: Color)? = nil
     var onSquareTap: ((String) -> Void)? = nil
+    /// Drag-and-drop: fired when a piece is released on a different square.
+    /// The parent decides whether the move is legal; an illegal drop simply
+    /// resets the piece (no callback beyond this one).
+    var onSquareDrag: ((String, String) -> Void)? = nil
 
     private let files = Array("abcdefgh")
     private let ranks = Array((1...8).map(String.init))
+
+    /// Square the current drag started on, and the finger's position in
+    /// board coordinates (nil when no drag is in flight).
+    @State private var dragFrom: String?
+    @State private var dragPoint: CGPoint?
 
     /// Rows top→bottom and columns left→right for the current orientation.
     private var displayRanks: [String] { flipped ? ranks : Array(ranks.reversed()) }
@@ -48,7 +57,6 @@ struct BoardView: View {
                             ForEach(displayFiles, id: \.self) { file in
                                 let square = "\(file)\(rank)"
                                 squareView(square, size: squareSize)
-                                    .onTapGesture { handleTap(square) }
                             }
                         }
                     }
@@ -59,9 +67,54 @@ struct BoardView: View {
                     arrowView(from: arrow.from, to: arrow.to, size: side)
                         .allowsHitTesting(false)
                 }
+
+                // The dragged piece floats under the finger; its square
+                // renders empty while the drag is in flight.
+                if interactive,
+                   let from = dragFrom,
+                   let point = dragPoint,
+                   let piece = placement[from] {
+                    ChessPieceShape(piece: piece)
+                        .frame(width: squareSize, height: squareSize)
+                        .scaleEffect(1.08)
+                        .position(point)
+                        .shadow(color: .black.opacity(0.35), radius: 4, x: 0, y: 2)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // One zero-threshold drag gesture covers both tap (release
+            // without meaningful movement) and drag-and-drop. High priority
+            // so the enclosing ScrollView does not steal vertical drags.
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard interactive else { return }
+                        if dragFrom == nil {
+                            guard let start = square(at: value.startLocation, size: side) else { return }
+                            dragFrom = start
+                        }
+                        dragPoint = value.location
+                    }
+                    .onEnded { value in
+                        guard interactive, let from = dragFrom else {
+                            dragFrom = nil
+                            dragPoint = nil
+                            return
+                        }
+                        defer { dragFrom = nil; dragPoint = nil }
+                        let moved = hypot(value.translation.width, value.translation.height)
+                        if moved < squareSize * 0.25 {
+                            // A tap, however the finger wobbled.
+                            onSquareTap?(from)
+                        } else if let to = square(at: value.location, size: side), to != from {
+                            onSquareDrag?(from, to)
+                        }
+                        // A drop off the board, or back on the origin square,
+                        // resets the piece: no callback.
+                    }
+            )
         }
         .aspectRatio(1, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -84,7 +137,10 @@ struct BoardView: View {
         let isBottomRow = displayRanks.last == String(square.last ?? " ")
 
         let piece = placement[square]
-        let isSelected = square == selectedSquare
+        // The origin square of an in-flight drag renders empty; the floating
+        // piece stands in for it.
+        let isDragSource = interactive && square == dragFrom
+        let isSelected = square == selectedSquare || isDragSource
         // Targets may carry a promotion suffix ("e8q"); match the square part.
         let isTarget = legalTargets.contains { $0 == square || $0.hasPrefix(square) }
         let isHighlighted = highlightSquares.contains(square)
@@ -107,7 +163,7 @@ struct BoardView: View {
                     }
                 }
 
-            if let piece {
+            if let piece, !isDragSource {
                 ChessPieceShape(piece: piece)
                     .padding(size * 0.10)
             }
@@ -254,9 +310,13 @@ struct BoardView: View {
 
     // MARK: Interaction
 
-    private func handleTap(_ square: String) {
-        guard interactive else { return }
-        onSquareTap?(square)
+    /// Board-coordinate point → square name, or nil outside the board.
+    private func square(at point: CGPoint, size: CGFloat) -> String? {
+        let squareSize = size / 8
+        let column = Int(point.x / squareSize)
+        let row = Int(point.y / squareSize)
+        guard (0..<8).contains(column), (0..<8).contains(row) else { return nil }
+        return "\(displayFiles[column])\(displayRanks[row])"
     }
 }
 
