@@ -1319,21 +1319,22 @@ struct GameReviewView: View {
         speakResult(userSan: userSan, correct: correct, assessment: assessment)
     }
 
-    /// Voice the Congratulatory / Not Quite response plus the move's
-    /// explanation, when a voice is selected. SAN is rendered as spoken
-    /// chess ("Nf6" becomes "Knight to f6", not letter-spelled SAN).
+    /// Voice the response to a guess, when a voice is selected: a correct
+    /// guess gets the congratulation and nothing else; a wrong guess adds
+    /// what was played, the best move, and the explanation (SAN rendered as
+    /// spoken chess, "Nf6" becomes "Knight to f6").
     private func speakResult(userSan: String, correct: Bool, assessment: MoveAssessment) {
         var text: String
         if correct {
-            let best = SpeechText.spokenForm(of: assessment.bestSan ?? userSan)
-            text = "Great find! \(best) is the best move."
+            text = "Great Find."
         } else {
             text = "Not quite. You played \(SpeechText.spokenForm(of: userSan))."
-        }
-        if let explanation = assessment.explanation {
-            text += " " + SpeechText.convertingSAN(in: explanation)
-        } else if !correct, let bestSan = assessment.bestSan {
-            text += " The best move was \(SpeechText.spokenForm(of: bestSan))."
+            if let bestSan = assessment.bestSan {
+                text += " The best move was \(SpeechText.spokenForm(of: bestSan))."
+            }
+            if let explanation = assessment.explanation {
+                text += " " + SpeechText.convertingSAN(in: explanation)
+            }
         }
         SpeechManager.shared.speak(text)
     }
