@@ -163,6 +163,12 @@ final class AppModel: ObservableObject {
     @Published var profiles: [PlayerProfile] = []
     /// profile.id -> games, newest first.
     @Published var games: [String: [GameRecord]] = [:]
+    /// Profiles whose games are loaded in `games` (and therefore safe to
+    /// merge into). A profile absent from this set is still being read from
+    /// disk at startup — or was just added with an empty store — and merging
+    /// a fresh batch into an empty in-memory list would clobber the real
+    /// games.
+    private var loadedGameProfiles: Set<String> = []
     @Published var syncStates: [String: SyncState] = [:] {
         didSet { updateIdleTimer() }
     }
@@ -212,6 +218,7 @@ final class AppModel: ObservableObject {
         profiles = await store.loadProfiles()
         for profile in profiles {
             games[profile.id] = await store.loadGames(platform: profile.platform, username: profile.username)
+            loadedGameProfiles.insert(profile.id)
         }
         restoreResumeRoute()
     }
@@ -275,6 +282,10 @@ final class AppModel: ObservableObject {
                                     syncCursor: Self.dayString(info.joinedAt), joinedAt: info.joinedAt)
         }
         profiles.append(profile)
+        // A new profile's store is empty; mark it loaded so download
+        // batches publish into the (empty) list as they arrive.
+        games[profile.id] = []
+        loadedGameProfiles.insert(profile.id)
 
         try await store.saveProfiles(profiles)
         // The whole archive downloads in the background right away; no
@@ -287,6 +298,7 @@ final class AppModel: ObservableObject {
         downloadTasks[profile.id] = nil
         profiles.removeAll { $0.id == profile.id }
         games[profile.id] = nil
+        loadedGameProfiles.remove(profile.id)
         syncStates[profile.id] = nil
         Task {
             try? await store.deleteProfileData(platform: profile.platform, username: profile.username)
@@ -346,7 +358,6 @@ final class AppModel: ObservableObject {
         syncStates[profile.id] = .downloading(fraction: 0, games: 0)
         do {
             var total = 0
-            var fetched: [GameRecord] = []
             switch profile.platform {
             case .lichess:
                 // Page backwards with `since` until a page comes up empty.
@@ -359,6 +370,7 @@ final class AppModel: ObservableObject {
                     let page: [GameRecord]
                     do {
                         page = try await lichess.fetchGames(username: profile.username, since: cursor, max: 100)
+                        try await storeAndPublish(profile, page)
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -367,7 +379,7 @@ final class AppModel: ObservableObject {
                         lastPageError = error
                         break
                     }
-                    fetched.append(contentsOf: page)
+                    try await storeAndPublish(profile, page)
                     total += page.count
                     syncStates[profile.id] = .downloading(fraction: min(1, Double(total) / 2000), games: total)
                     if page.isEmpty {
@@ -382,7 +394,7 @@ final class AppModel: ObservableObject {
                     }
                     try? await Task.sleep(nanoseconds: 300_000_000)
                 }
-                if fetched.isEmpty, let lastPageError {
+                if total == 0, let lastPageError {
                     throw lastPageError
                 }
             case .chesscom:
@@ -407,7 +419,10 @@ final class AppModel: ObservableObject {
                     var fetchedCount = 0
                     do {
                         let games = try await chesscom.fetchArchive(url)
-                        fetched.append(contentsOf: games)
+                        // Store and publish this month now: the account page
+                        // fills in as the download proceeds, and no long
+                        // write-and-publish tail runs after the last month.
+                        try await storeAndPublish(profile, games)
                         total += games.count
                         fetchedCount = games.count
                     } catch is CancellationError {
@@ -427,7 +442,7 @@ final class AppModel: ObservableObject {
                         try await Task.sleep(nanoseconds: UInt64(pauses) * 100_000_000)
                     }
                 }
-                if fetched.isEmpty, let lastMonthError {
+                if total == 0, let lastMonthError {
                     throw lastMonthError
                 }
                 if failedMonths > 0 {
@@ -438,7 +453,20 @@ final class AppModel: ObservableObject {
                 syncStates[profile.id] = .idle
                 return
             }
-            try await ingest(profile, fetched)
+            // Games were stored and published batch by batch; only the
+            // profile's sync metadata remains.
+            if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+                var updated = profiles[index]
+                updated.lastSyncAt = Date()
+                if loadedGameProfiles.contains(profile.id), let count = games[profile.id]?.count {
+                    updated.gameCount = count
+                }
+                if let newest = games[profile.id]?.first?.endTime {
+                    updated.syncCursor = Self.dayString(newest)
+                }
+                profiles[index] = updated
+            }
+            try await store.saveProfiles(profiles)
             syncStates[profile.id] = .idle
         } catch is CancellationError {
             syncStates[profile.id] = .idle
@@ -448,34 +476,42 @@ final class AppModel: ObservableObject {
         downloadTasks[profile.id] = nil
     }
 
-    /// Merge fetched games into storage and published state. Re-fetched ids
-    /// replace their stored records (so fields added in newer app versions,
-    /// like end reasons, backfill on re-download).
-    ///
-    /// Published state is rebuilt from the store after writing, never merged
-    /// into the in-memory list: a sync that races the startup load (reading
-    /// thousands of game files takes seconds) used to see an empty in-memory
-    /// list and clobber both the displayed games and the persisted count with
-    /// just the freshly fetched batch.
-    private func ingest(_ profile: PlayerProfile, _ fetched: [GameRecord]) async throws {
-        try await store.saveGames(platform: profile.platform, username: profile.username, fetched)
-        // Merge in memory. Re-reading the store used to double the ingest
-        // cost for large accounts — tens of thousands of file reads and
-        // decodes just to rebuild state the app already holds.
+    /// Write a batch of games to the store and, when the profile's games are
+    /// already in memory, publish the merged list. Large downloads publish
+    /// batch by batch so the account page fills in as games arrive, instead
+    /// of one long write-and-publish at the end. A profile whose games are
+    /// not in memory (startup load still reading it from disk) gets the write
+    /// only — merging into an empty in-memory list would clobber the real
+    /// games; the startup load picks the batch up when it finishes.
+    @discardableResult
+    private func storeAndPublish(_ profile: PlayerProfile, _ batch: [GameRecord]) async throws -> Int {
+        try await store.saveGames(platform: profile.platform, username: profile.username, batch)
+        guard loadedGameProfiles.contains(profile.id) else { return 0 }
         var merged = games[profile.id] ?? []
-        if !fetched.isEmpty {
-            let fetchedIDs = Set(fetched.map { $0.id })
-            merged.removeAll { fetchedIDs.contains($0.id) }
-            merged.append(contentsOf: fetched)
+        if !batch.isEmpty {
+            let batchIDs = Set(batch.map { $0.id })
+            merged.removeAll { batchIDs.contains($0.id) }
+            merged.append(contentsOf: batch)
             merged.sort { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
         }
         games[profile.id] = merged
+        return merged.count
+    }
+
+    /// Merge fetched games into storage and published state, then refresh the
+    /// profile's sync metadata. Re-fetched ids replace their stored records
+    /// (so fields added in newer app versions, like end reasons, backfill on
+    /// re-download).
+    private func ingest(_ profile: PlayerProfile, _ fetched: [GameRecord]) async throws {
+        let publishedCount = try await storeAndPublish(profile, fetched)
 
         var updated = profile
         updated.lastSyncAt = Date()
-        updated.gameCount = merged.count
-        if let newest = merged.first?.endTime {
-            updated.syncCursor = Self.dayString(newest)
+        if loadedGameProfiles.contains(profile.id) {
+            if publishedCount > 0 { updated.gameCount = publishedCount }
+            if let newest = games[profile.id]?.first?.endTime {
+                updated.syncCursor = Self.dayString(newest)
+            }
         }
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
             profiles[index] = updated

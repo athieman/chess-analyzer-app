@@ -183,12 +183,19 @@ enum Formatting {
         return "\(white) vs \(black)"
     }
 
-    static func dateLine(_ game: GameRecord) -> String {
-        guard let end = game.endTime else { return game.timeControl ?? "" }
+    /// DateFormatter creation is expensive; one shared instance per process.
+    /// A list row used to build its own on every render — hundreds per
+    /// re-render once a month is expanded on a large account.
+    private static let rowDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return [formatter.string(from: end), game.timeControl].compactMap { $0 }.joined(separator: " · ")
+        return formatter
+    }()
+
+    static func dateLine(_ game: GameRecord) -> String {
+        guard let end = game.endTime else { return game.timeControl ?? "" }
+        return [rowDateFormatter.string(from: end), game.timeControl].compactMap { $0 }.joined(separator: " · ")
     }
 
     static func accuracyText(_ value: Double?) -> String {
