@@ -84,6 +84,10 @@ struct GameReviewView: View {
     /// Toggled by the Flip board button; default orientation shows the
     /// player's own side at the bottom.
     @State private var boardFlipped = false
+    /// How the game ended, shown in a modal when the final position is first
+    /// reached (nil while hidden). Shown once per visit to the game.
+    @State private var endOfGameAlert: String?
+    @State private var endDialogShown = false
 
     /// UI-side engine instance for board interaction in training mode
     /// (short setFen/legalMoves calls only).
@@ -197,7 +201,14 @@ struct GameReviewView: View {
             // arrow lazily (guarded against repeat work).
             if newValue == moves.count {
                 analyzeEndPosition()
+                maybeShowEndOfGameDialog()
             }
+        }
+        .alert(endOfGameAlert ?? "", isPresented: Binding(
+            get: { endOfGameAlert != nil },
+            set: { if !$0 { endOfGameAlert = nil } }
+        )) {
+            Button("OK", role: .cancel) { endOfGameAlert = nil }
         }
     }
 
@@ -1110,6 +1121,72 @@ struct GameReviewView: View {
             beforeBest: before.best,
             played: step.uci
         )
+    }
+
+    // MARK: End of game
+
+    /// Present how the game ended the first time the final position is
+    /// reached — by playback or by navigation. One dialog per visit.
+    private func maybeShowEndOfGameDialog() {
+        guard !endDialogShown, !moves.isEmpty else { return }
+        endDialogShown = true
+        guard let message = endOfGameMessage() else { return }
+        endOfGameAlert = message
+    }
+
+    /// "<Player> wins by <reason>", "Stalemate", "Abandoned", or a draw
+    /// description; nil when the record says nothing conclusive.
+    private func endOfGameMessage() -> String? {
+        switch game.endReason {
+        case "stalemate":
+            return "Stalemate"
+        case "aborted":
+            return "Abandoned"
+        case "agreed":
+            return "Draw by agreement"
+        case "repetition":
+            return "Draw by repetition"
+        case "insufficientMaterial":
+            return "Draw — insufficient material"
+        case "fiftyMoves":
+            return "Draw by the 50-move rule"
+        case "timeVsInsufficient":
+            return "Draw — time vs insufficient material"
+        case "bughousePartnerDraw":
+            return "Draw — bughouse partner draw"
+        case let reason?:
+            guard let winner = winnerOfGame() else { return nil }
+            return "\(winner) wins by \(endReasonPhrase(reason))"
+        case nil:
+            // Records stored before end reasons existed: still say who won.
+            switch game.result {
+            case .whiteWin: return "\(game.white) wins"
+            case .blackWin: return "\(game.black) wins"
+            case .draw: return "Draw"
+            case .unknown: return nil
+            }
+        }
+    }
+
+    private func winnerOfGame() -> String? {
+        switch game.result {
+        case .whiteWin: return game.white
+        case .blackWin: return game.black
+        case .draw, .unknown: return nil
+        }
+    }
+
+    private func endReasonPhrase(_ reason: String) -> String {
+        switch reason {
+        case "checkmate": return "checkmate"
+        case "resigned": return "resignation"
+        case "timeout": return "timeout"
+        case "abandoned": return "abandonment"
+        case "cheat": return "the opponent cheating"
+        case "kingOfTheHill": return "King of the Hill"
+        case "threeCheck": return "three-check"
+        default: return reason
+        }
     }
 
     /// Lazily compute the engine suggestion for the game's final position.
