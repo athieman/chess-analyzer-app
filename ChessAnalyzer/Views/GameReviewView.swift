@@ -932,6 +932,12 @@ struct GameReviewView: View {
                         autoPlayTask?.cancel()
                         return
                     }
+                    // Playback must not outrun the engine: hold on the
+                    // current move until the analysis has evaluated the next
+                    // one. The status bar's progress makes the wait visible.
+                    if !isMoveEvaluated(ply + 1) {
+                        return
+                    }
                     // Training pauses auto-play; it resumes after "Continue".
                     if training == nil {
                         ply += 1
@@ -940,6 +946,18 @@ struct GameReviewView: View {
                 }
             }
         }
+    }
+
+    /// Whether the analysis has evaluated move `ply` (1-based). With a
+    /// running analysis the per-position progress is the signal — positions
+    /// are evaluated in order, so the move is ready once at least `ply`
+    /// positions are done. With no analysis running (finished, failed, or
+    /// never started) playback proceeds rather than stalling forever.
+    private func isMoveEvaluated(_ ply: Int) -> Bool {
+        if assessment(at: ply) != nil { return true }
+        guard case .running(let fraction) = analysisState else { return true }
+        let totalPositions = moves.count + 1
+        return Int(fraction * Double(totalPositions)) >= ply
     }
 
     // MARK: Training flow
