@@ -581,9 +581,9 @@ struct GameReviewView: View {
                             .font(.largeTitle)
                             .scaleEffect(celebrate ? 1.15 : 1.0)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Great find — \(assessment?.bestSan ?? userMove) is best!")
+                            Text("Great find — \(assessment?.bestSan.map(displaySan) ?? userMove) is best!")
                                 .font(.headline)
-                            Text("You spotted the improvement over \(assessment?.san ?? "?").")
+                            Text("You spotted the improvement over \(assessment?.san.map(displaySan) ?? "?").")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -593,7 +593,7 @@ struct GameReviewView: View {
                     Label("Not quite", systemImage: "xmark.octagon")
                         .font(.headline)
                         .foregroundStyle(.orange)
-                    Text("You played \(userMove); the best move was \(assessment?.bestSan ?? "?").")
+                    Text("You played \(userMove); the best move was \(assessment?.bestSan.map(displaySan) ?? "?").")
                         .font(.subheadline)
                 }
                 if let explanation = assessment?.explanation ?? fallbackExplanation(assessment) {
@@ -1173,10 +1173,16 @@ struct GameReviewView: View {
         let best = assessment.bestUci ?? ""
         let correct = !best.isEmpty && (uci == best || bestUciMatches(uci: uci, best: best))
 
-        // Display the user's move in SAN (the engine instance sits at the
-        // training position, set when the piece was selected).
-        let userSan = (try? engine.legalMovesDetailed())?
-            .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })?.san ?? uci
+        // Display the user's move in SAN. Resolve it on a fresh engine at
+        // the training position rather than trusting the shared `engine`
+        // instance: SwiftUI may have recreated this view value (and with it
+        // a fresh engine sitting at the start position) between the two
+        // taps, which used to leak raw UCI into the UI.
+        let probe = ChessEngine()
+        _ = try? probe.setFen(fen: trainingBoardFen ?? currentFen)
+        let userSan = (try? probe.legalMovesDetailed())?
+            .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })
+            .map { displaySan($0.san) } ?? uci
         training = TrainingSession(ply: session.ply, phase: .result(userMove: userSan, correct: correct))
         selectedSquare = nil
         legalTargets = []
