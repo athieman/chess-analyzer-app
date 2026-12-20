@@ -110,10 +110,21 @@ extension GameAnalysis {
         Date().timeIntervalSince1970 * 1000 - Double(analyzedAtMs) > Self.analysisLifetimeMs
     }
 
+    /// The linked engine library's build stamp ("hobbes-<version>+<git fingerprint>").
+    static let currentBuildStamp = "hobbes-" + engineBuildStamp()
+
+    /// True when the analysis was produced by a different engine build — e.g.
+    /// after explanation wording changed — so it should be recomputed.
+    var isStaleForBuild: Bool {
+        guard let slash = engineInfo.firstIndex(of: "/") else { return true }
+        return engineInfo[engineInfo.startIndex..<slash] != Substring(Self.currentBuildStamp)
+    }
+
     /// True when the stored analysis must not be shown: the speed setting
-    /// changed since it ran, or it has aged out.
+    /// changed since it ran, it has aged out, or a different engine build
+    /// produced it.
     var needsRefresh: Bool {
-        isStaleForCurrentSpeed || isExpired
+        isStaleForCurrentSpeed || isExpired || isStaleForBuild
     }
 }
 
