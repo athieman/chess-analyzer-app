@@ -610,8 +610,6 @@ struct GameReviewView: View {
                     Button("Skip") { endTraining(advance: true) }
                         .font(.subheadline)
                 } else {
-                    Button("Try again") { restartTraining() }
-                        .font(.subheadline)
                     Spacer()
                     Button {
                         endTraining(advance: true)
@@ -798,14 +796,6 @@ struct GameReviewView: View {
         selectedSquare = nil
         legalTargets = []
         training = TrainingSession(ply: ply)
-    }
-
-    private func restartTraining() {
-        guard let session = training else { return }
-        SpeechManager.shared.stop()
-        selectedSquare = nil
-        legalTargets = []
-        training = TrainingSession(ply: session.ply)
     }
 
     private func endTraining(advance: Bool) {
