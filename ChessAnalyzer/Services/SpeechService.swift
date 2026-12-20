@@ -49,6 +49,17 @@ enum VoiceCatalog {
         "charlie": "Charlie", "henry": "Henry",
     ]
 
+    /// Whether the device has any Premium-quality English voice installed.
+    /// Premium voices sound markedly more natural than the defaults; they
+    /// are downloads (Settings → Accessibility → Spoken Content → Voices),
+    /// which no API can trigger, so the settings screen offers guidance
+    /// when none are present.
+    static let hasPremiumVoices: Bool = {
+        AVSpeechSynthesisVoice.speechVoices().contains {
+            $0.language.hasPrefix("en") && $0.quality == .premium
+        }
+    }()
+
     static let options: [SpeechVoiceOption] = {
         var best: [String: AVSpeechSynthesisVoice] = [:]
         for voice in AVSpeechSynthesisVoice.speechVoices()
@@ -274,14 +285,33 @@ final class SpeechManager {
 
     private let synthesizer = AVSpeechSynthesizer()
 
+    /// Pause between sentences, in seconds. One long utterance runs
+    /// together; short breaths between sentences sound far more natural.
+    private let sentencePause: TimeInterval = 0.22
+
     func speak(_ text: String) {
         stop()
         let id = UserDefaults.standard.string(forKey: "speechVoiceId") ?? ""
         guard !id.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: id) else { return }
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
-        utterance.rate = 0.5
-        synthesizer.speak(utterance)
+        // Sentence by sentence with a small pause between them; the
+        // synthesizer queues the utterances in order.
+        for sentence in SpeechManager.sentences(in: text) {
+            let utterance = AVSpeechUtterance(string: sentence)
+            utterance.voice = voice
+            utterance.rate = 0.5
+            utterance.postUtteranceDelay = sentencePause
+            synthesizer.speak(utterance)
+        }
+    }
+
+    /// Split text at sentence-clause boundaries. Chess feedback is short
+    /// declarative prose, so punctuation splitting is enough; abbreviations
+    /// that could confuse a splitter do not occur in these strings.
+    static func sentences(in text: String) -> [String] {
+        text
+            .split { ".;:!?".contains($0) }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 
     func stop() {

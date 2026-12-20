@@ -65,6 +65,15 @@ struct ProfileListView: View {
                     .onChange(of: speechVoiceId) { _ in
                         UserDefaults.standard.set(speechVoiceId, forKey: "speechVoiceId")
                     }
+                    // The built-in engine's realism ceiling is the best
+                    // installed voice; Premium voices are markedly more
+                    // natural but must be downloaded through Settings — no
+                    // API can trigger it — so point the way when none exist.
+                    if !VoiceCatalog.hasPremiumVoices {
+                        Text("Tip: Premium voices sound much more natural. Add them in Settings → Accessibility → Spoken Content → Voices, then pick one here.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Section {
