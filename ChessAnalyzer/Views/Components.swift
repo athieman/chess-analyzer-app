@@ -278,10 +278,6 @@ struct EvalBar: View {
                 RoundedRectangle(cornerRadius: 5)
                     .fill(Self.light)
                     .frame(height: max(0, min(1, whiteShare)) * geo.size.height)
-                Rectangle()
-                    .fill(Color.gray.opacity(0.55))
-                    .frame(height: 1.5)
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
 
                 // White win percentage, centered; readable on either fill.
                 percentText
