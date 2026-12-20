@@ -64,7 +64,16 @@ enum VoiceCatalog {
         var best: [String: AVSpeechSynthesisVoice] = [:]
         for voice in AVSpeechSynthesisVoice.speechVoices()
         where voice.language.hasPrefix("en") {
-            guard let key = knownKey(for: voice) else { continue }
+            let key: String
+            if let known = knownKey(for: voice) {
+                key = known
+            } else if isPersonalVoice(voice) {
+                // User-created Personal Voices are offered under their own
+                // name; each distinct voice keeps its own entry.
+                key = "personal:" + voice.identifier
+            } else {
+                continue
+            }
             if let current = best[key], qualityRank(voice) <= qualityRank(current) { continue }
             best[key] = voice
         }
@@ -73,7 +82,7 @@ enum VoiceCatalog {
         // must never offer two "William"s. The native match wins.
         var byDisplay: [String: (key: String, voice: AVSpeechSynthesisVoice)] = [:]
         for (key, voice) in best {
-            let display = displayNames[key] ?? key.capitalized
+            let display = displayNames[key] ?? personalVoiceDisplay(key) ?? key.capitalized
             if let current = byDisplay[display] {
                 let native = display.lowercased()
                 if key == native && current.key != native {
@@ -87,6 +96,18 @@ enum VoiceCatalog {
             .map { SpeechVoiceOption(id: $0.value.voice.identifier, displayName: $0.key) }
             .sorted { $0.displayName < $1.displayName }
     }()
+
+    /// User-created Personal Voices (Settings → Accessibility → Personal
+    /// Voice) appear under their own name when iOS makes them available to
+    /// apps; the whitelist of catalog names would otherwise exclude them.
+    private static func isPersonalVoice(_ voice: AVSpeechSynthesisVoice) -> Bool {
+        voice.name.lowercased().contains("personal voice")
+    }
+
+    /// Display name for a personal-voice entry, or nil for catalog keys.
+    private static func personalVoiceDisplay(_ key: String) -> String? {
+        key.hasPrefix("personal:") ? "Personal Voice" : nil
+    }
 
     /// The whitelisted first-name key of a voice, if its name matches one.
     private static func knownKey(for voice: AVSpeechSynthesisVoice) -> String? {
