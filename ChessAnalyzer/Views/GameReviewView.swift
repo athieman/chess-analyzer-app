@@ -8,7 +8,9 @@ private struct ReplayOutcome {
     var errorMessage: String?
 }
 
-/// A move explored beyond the game's final position.
+/// A move played outside the game's main line — either beyond the game's
+/// final position or branched off mid-game. Steps form one linear line that
+/// diverges from the game at `GameReviewView.explorationRoot`.
 private struct ExplorationStep: Identifiable {
     let id = UUID()
     let uci: String
@@ -18,6 +20,22 @@ private struct ExplorationStep: Identifiable {
     /// Engine suggestion at this position (nil while searching).
     var bestUci: String?
     var bestSan: String?
+    /// Engine result for this step's position (nil while searching), in the
+    /// raw search-score form `classifyExploredMove` expects.
+    var evalScore: Int32?
+    var evalMate: Int32?
+    /// chess.com-style classification of the move that led here, computed
+    /// like a real game move once both neighbouring evaluations are known.
+    var classification: MoveClassification?
+}
+
+/// The engine's evaluation of the position an explored line branches off
+/// from, so the first explored move can be classified.
+private struct RootEval {
+    let root: Int
+    let score: Int32
+    let mate: Int32
+    let best: String?
 }
 
 /// One "find the better move" practice session, paused at a bad move.
@@ -47,9 +65,18 @@ struct GameReviewView: View {
     @State private var selectedSquare: String?
     @State private var legalTargets: [String] = []
     @State private var celebrate = false
-    /// Moves explored beyond the game's final position — positions that were
-    /// not actually played, analyzed on demand with best-move arrows.
+    /// Moves played outside the game's main line — positions that were not
+    /// actually played, analyzed on demand with best-move arrows and
+    /// chess.com-style classifications. Displayed as a row below the game's
+    /// move strip.
     @State private var exploration: [ExplorationStep] = []
+    /// Game ply the explored line diverges at (nil when no line exists).
+    @State private var explorationRoot: Int?
+    /// 1-based index into `exploration` while browsing the explored line;
+    /// nil means the game's main line is being browsed at `ply`.
+    @State private var linePly: Int?
+    /// Evaluation of the branch-off position, cached per root.
+    @State private var rootEval: RootEval?
     /// Engine suggestion at the game's final position (computed lazily).
     @State private var endBestUci: String?
     @State private var endBestSan: String?
@@ -67,18 +94,20 @@ struct GameReviewView: View {
     private var moves: [(uci: String, san: String)] { replay?.moves ?? [] }
     private var fens: [String] { replay?.fens ?? [] }
 
-    /// Total position count: the game plus any explored moves beyond it.
-    private var totalPlies: Int { moves.count + exploration.count }
+    /// The explored-line step on screen, when browsing the variation row.
+    private var currentLineStep: ExplorationStep? {
+        guard let linePly, linePly >= 1, linePly <= exploration.count else { return nil }
+        return exploration[linePly - 1]
+    }
 
     private var currentFen: String {
-        if ply < fens.count { return fens[ply] }
-        let idx = ply - moves.count - 1
-        guard idx >= 0, idx < exploration.count else { return fens.last ?? Fen.startpos }
-        return exploration[idx].fen
+        if let step = currentLineStep { return step.fen }
+        guard ply < fens.count else { return fens.last ?? Fen.startpos }
+        return fens[ply]
     }
 
     private var currentAssessment: MoveAssessment? {
-        guard ply >= 1, ply <= moves.count else { return nil }
+        guard linePly == nil, ply >= 1, ply <= moves.count else { return nil }
         return assessment(at: ply)
     }
 
@@ -88,15 +117,12 @@ struct GameReviewView: View {
     }
 
     private var lastMove: (from: String, to: String)? {
-        guard ply >= 1 else { return nil }
         let uci: String
-        if ply <= moves.count {
-            guard ply - 1 < moves.count else { return nil }
-            uci = moves[ply - 1].uci
+        if let step = currentLineStep {
+            uci = step.uci
         } else {
-            let idx = ply - moves.count - 1
-            guard idx >= 0, idx < exploration.count else { return nil }
-            uci = exploration[idx].uci
+            guard ply >= 1, ply <= moves.count else { return nil }
+            uci = moves[ply - 1].uci
         }
         guard uci.count >= 4 else { return nil }
         return (String(uci.prefix(2)), String(uci.suffix(2)))
@@ -110,16 +136,17 @@ struct GameReviewView: View {
         return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
     }
 
-    /// Best-move arrow for positions at or beyond the game's end: the
-    /// engine suggestion for the final position and for explored moves.
+    /// Best-move arrow at or beyond the game's end: the engine suggestion
+    /// for the final position and for explored-line positions.
     private var suggestionArrow: (from: String, to: String)? {
-        guard training == nil, ply >= moves.count else { return nil }
+        guard training == nil else { return nil }
         let best: String?
-        if ply == moves.count {
+        if currentLineStep != nil {
+            best = currentLineStep?.bestUci
+        } else if ply == moves.count {
             best = endBestUci
         } else {
-            let idx = ply - moves.count - 1
-            best = (idx >= 0 && idx < exploration.count) ? exploration[idx].bestUci : nil
+            return nil
         }
         guard let best, best.count >= 4 else { return nil }
         return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
@@ -317,6 +344,13 @@ struct GameReviewView: View {
     /// pre-move position while a training pause is up. The records carry
     /// mover-relative centipawns, so flip the sign for Black's moves.
     private var currentEvalCp: Int {
+        // Explored positions carry their own engine result; the search score
+        // is from the position's side-to-move perspective, so flip it to
+        // White's frame for the bar.
+        if let step = currentLineStep, let score = step.evalScore {
+            return step.fen.split(separator: " ").dropFirst().first == Substring("w")
+                ? Int(score) : -Int(score)
+        }
         guard let assessment = training.map({ assessment(at: $0.ply) }) ?? currentAssessment else { return 0 }
         let cp = training == nil ? assessment.evalAfterCp : assessment.evalBeforeCp
         return assessment.color == "w" ? Int(cp) : -Int(cp)
@@ -333,7 +367,7 @@ struct GameReviewView: View {
     /// viewing the game's final position — never mid-playback, during a
     /// training pause, or for draws/unknown-result games.
     private var winnerKingSquare: String? {
-        guard training == nil, ply >= moves.count, !moves.isEmpty else { return nil }
+        guard training == nil, linePly == nil, ply >= moves.count, !moves.isEmpty else { return nil }
         let winnerColor: String?
         switch game.result {
         case .whiteWin: winnerColor = "w"
@@ -349,8 +383,8 @@ struct GameReviewView: View {
     /// chess.com-style classification badge for the move on screen
     /// (playback only; the training board shows the pre-move position).
     private var boardMark: (glyph: String, tint: Color)? {
-        guard let classification = currentAssessment?.classification,
-              let glyph = classification.boardMarkGlyph else { return nil }
+        let classification = currentLineStep?.classification ?? currentAssessment?.classification
+        guard let classification, let glyph = classification.boardMarkGlyph else { return nil }
         return (glyph, classification.tint)
     }
 
@@ -371,7 +405,15 @@ struct GameReviewView: View {
 
     private var currentMoveBanner: some View {
         HStack(spacing: 8) {
-            if let assessment = currentAssessment {
+            if let step = currentLineStep, let root = explorationRoot {
+                // An explored move, reviewed like a real game move.
+                Text(plyLabel(root + (linePly ?? 1)))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(displaySan(step.san))
+                    .font(.headline)
+                ClassificationChip(classification: step.classification)
+            } else if let assessment = currentAssessment {
                 Text(plyLabel(Int(assessment.ply)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -400,58 +442,95 @@ struct GameReviewView: View {
         return san.prefix(1).uppercased() + san.dropFirst()
     }
 
+    /// Two rows: the game's main line on top, and — when the user has played
+    /// moves that were not actually played — the explored line below it.
     private var moveStrip: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    moveChip(ply: 0, label: "1", san: nil)
-                    ForEach(Array(moves.enumerated()), id: \.offset) { index, move in
-                        moveChip(
-                            ply: index + 1,
-                            label: plyLabel(index + 1),
-                            san: move.san
-                        )
+            VStack(alignment: .leading, spacing: 2) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        moveChip(ply: 0, label: "1", san: nil)
+                        ForEach(Array(moves.enumerated()), id: \.offset) { index, move in
+                            moveChip(
+                                ply: index + 1,
+                                label: plyLabel(index + 1),
+                                san: move.san
+                            )
+                        }
                     }
-                    // Explored moves beyond the game, tappable like game moves.
-                    ForEach(Array(exploration.enumerated()), id: \.element.id) { index, step in
-                        moveChip(
-                            ply: moves.count + index + 1,
-                            label: plyLabel(moves.count + index + 1),
-                            san: step.san
-                        )
+                    .padding(.vertical, 4)
+                }
+
+                if let root = explorationRoot, !exploration.isEmpty {
+                    // The explored line, one row below the game tree.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            // Branch marker: tapping returns to the game
+                            // position the explored line diverges from.
+                            Button {
+                                jump(to: root)
+                            } label: {
+                                Text("↪ \(plyLabel(root))")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.accent)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                            ForEach(Array(exploration.enumerated()), id: \.element.id) { index, step in
+                                lineChip(index: index + 1, step: step, root: root)
+                            }
+                        }
+                        .padding(.vertical, 4)
                     }
                 }
-                .padding(.vertical, 4)
             }
             .onChange(of: ply) { newValue in
                 withAnimation(.default) { proxy.scrollTo(newValue, anchor: .center) }
+            }
+            .onChange(of: linePly) { newValue in
+                withAnimation(.default) {
+                    if let newValue { proxy.scrollTo("line\(newValue)", anchor: .center) }
+                }
             }
         }
     }
 
     private func moveChip(ply: Int, label: String, san: String?) -> some View {
         let assessment = san == nil ? nil : assessment(at: ply)
-        let isCurrent = ply == self.ply
+        let isCurrent = linePly == nil && ply == self.ply
         return Button {
             jump(to: ply)
         } label: {
-            VStack(spacing: 2) {
-                Text(label).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                Text(san ?? "·").font(.caption.weight(.semibold))
-                if let classification = assessment?.classification {
-                    Circle()
-                        .fill(classification.tint)
-                        .frame(width: 6, height: 6)
-                } else {
-                    Circle().fill(Color.clear).frame(width: 6, height: 6)
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(isCurrent ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            chipLabel(label: label, san: san ?? "·", dotColor: assessment?.classification?.tint, isCurrent: isCurrent)
         }
         .buttonStyle(.plain)
         .id(ply)
+    }
+
+    /// A chip on the explored-line row; classification dots come from the
+    /// explored move's own classification.
+    private func lineChip(index: Int, step: ExplorationStep, root: Int) -> some View {
+        Button {
+            jumpToLine(index)
+        } label: {
+            chipLabel(label: plyLabel(root + index), san: step.san, dotColor: step.classification?.tint, isCurrent: linePly == index)
+        }
+        .buttonStyle(.plain)
+        .id("line\(index)")
+    }
+
+    private func chipLabel(label: String, san: String, dotColor: Color?, isCurrent: Bool) -> some View {
+        VStack(spacing: 2) {
+            Text(label).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+            Text(san).font(.caption.weight(.semibold))
+            Circle()
+                .fill(dotColor ?? Color.clear)
+                .frame(width: 6, height: 6)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(isCurrent ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
     }
 
     private var transport: some View {
@@ -464,6 +543,7 @@ struct GameReviewView: View {
                 .foregroundStyle(transportShowsPause ? Color.accentColor : Color.primary)
             transportButton("forward.fill", disabled: autoPlaying) { step(by: 1) }
             transportButton("forward.end.fill", disabled: autoPlaying) { jump(to: moves.count) }
+
         }
         .font(.title3)
         .padding(.vertical, 4)
@@ -606,11 +686,33 @@ struct GameReviewView: View {
         autoPlaying = false
         selectedSquare = nil
         legalTargets = []
-        ply = max(0, min(target, totalPlies))
+        linePly = nil
+        ply = max(0, min(target, moves.count))
         maybeStartTraining()
     }
 
+    /// Browse position `index` (1-based) of the explored line.
+    private func jumpToLine(_ index: Int) {
+        autoPlayTask?.cancel()
+        autoPlaying = false
+        selectedSquare = nil
+        legalTargets = []
+        guard index >= 1, index <= exploration.count else { return }
+        linePly = index
+    }
+
     private func step(by delta: Int) {
+        if let current = linePly {
+            // Step within the explored line; stepping back off its start
+            // returns to the game position it diverges from.
+            let next = current + delta
+            if next >= 1, next <= exploration.count {
+                linePly = next
+            } else if next < 1 {
+                jump(to: explorationRoot ?? moves.count)
+            }
+            return
+        }
         jump(to: ply + delta)
     }
 
@@ -621,6 +723,9 @@ struct GameReviewView: View {
     }
 
     private func toggleAutoPlay() {
+        // Auto-play only runs along the game's main line; leave the explored
+        // line first.
+        linePly = nil
         // After a move has been guessed, play dismisses the training pause
         // and continues playing the game from here.
         if let session = training, case .result = session.phase {
@@ -725,9 +830,10 @@ struct GameReviewView: View {
         }
     }
 
-    /// Review browsing: tap a piece to see its legal moves as gray markers;
-    /// tapping the game's next move on the board plays it (other moves only
-    /// deselect). The board is a review surface, not free play.
+    /// Review browsing: tap a piece to see its legal moves as gray markers.
+    /// On the game's main line, tapping the game's next move advances; any
+    /// other legal move is played as an explored move (added to the row
+    /// below the game tree) wherever the user is in the game.
     private func handleReviewTap(_ square: String) {
         if let selectedSquare {
             // Tapping the selected piece again deselects it.
@@ -735,19 +841,16 @@ struct GameReviewView: View {
                 clearSelection()
                 return
             }
-            // Tapping a legal target: in the game, advance only if it is
-            // the game's move; at or beyond the end, explore the move as a
-            // new position (positions that were not actually played).
+            // Tapping a legal target: on the game line, the game's own move
+            // advances; everything else branches into the explored line.
             if let target = legalTargets.first(where: { $0 == square || $0.hasPrefix(square) }) {
-                if ply < moves.count {
+                if linePly == nil, ply < moves.count {
                     let gameMove = moves[ply].uci
                     let tapped = selectedSquare + square
                     if String(gameMove.prefix(4)) == String(tapped.prefix(4)) {
                         jump(to: ply + 1) // also cancels auto-play and clears markers
                         return
                     }
-                    clearSelection()
-                    return
                 }
                 exploreMove(from: selectedSquare, target: target)
                 return
@@ -773,14 +876,10 @@ struct GameReviewView: View {
 
     // MARK: Post-game exploration
 
-    /// Play a move beyond the game's end: branch off the explored line at
-    /// the current position, append the move, and analyze the new position
-    /// for a best-move arrow.
+    /// Play a move that was not actually played: branch off at the current
+    /// position, append the move to the explored line, and analyze the new
+    /// position for a best-move arrow and classification.
     private func exploreMove(from: String, target: String) {
-        // Branching: drop explored moves past the current position.
-        let keep = ply > moves.count ? ply - moves.count : 0
-        exploration = Array(exploration.prefix(keep))
-
         let uci = from + target
         guard let legal = try? engine.legalMovesDetailed(),
               let chosen = legal.first(where: { $0.uci == uci })
@@ -788,21 +887,47 @@ struct GameReviewView: View {
             clearSelection()
             return
         }
+
+        // Re-entering the existing line: sitting at the line's root on the
+        // game row and tapping the line's first move navigates into it.
+        if linePly == nil,
+           let root = explorationRoot,
+           ply == root,
+           exploration.first?.uci == chosen.uci {
+            jumpToLine(1)
+            return
+        }
+
         do {
             try engine.setFen(fen: currentFen)
             try engine.makeMove(uci: chosen.uci)
             let newFen = engine.getFen()
+
+            // Branching: from the game row a move always starts a fresh line
+            // rooted at the current position; from within the line it
+            // truncates everything after the current step.
+            if let linePly {
+                exploration = Array(exploration.prefix(linePly))
+            } else {
+                explorationRoot = ply
+                exploration = []
+            }
+
             exploration.append(
                 ExplorationStep(uci: chosen.uci, san: chosen.san, fen: newFen))
             let index = exploration.count - 1
-            jump(to: moves.count + index + 1)
+            linePly = index + 1
+            selectedSquare = nil
+            legalTargets = []
+            ensureRootEval()
             analyzeExploration(at: index)
         } catch {
             clearSelection()
         }
     }
 
-    /// Search the position after explored move `idx` for the best move.
+    /// Search the position after explored move `idx` for the best move and
+    /// the position's evaluation, then classify the move that led here.
     private func analyzeExploration(at idx: Int) {
         guard idx >= 0, idx < exploration.count else { return }
         let fen = exploration[idx].fen
@@ -811,6 +936,8 @@ struct GameReviewView: View {
             let search = ChessEngine()
             var bestUci: String?
             var bestSan: String?
+            var score: Int32?
+            var mate: Int32?
             if (try? search.setFen(fen: fen)) != nil,
                let result = try? search.analyze(limits: SearchLimits(
                    depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
@@ -818,6 +945,8 @@ struct GameReviewView: View {
                 bestUci = result.bestMove
                 bestSan = (try? search.legalMovesDetailed())?
                     .first(where: { $0.uci == result.bestMove })?.san
+                score = result.score
+                mate = result.mate
             }
             let (u, s) = (bestUci, bestSan)
             await MainActor.run {
@@ -825,8 +954,81 @@ struct GameReviewView: View {
                 guard idx < exploration.count, exploration[idx].fen == fen else { return }
                 exploration[idx].bestUci = u
                 exploration[idx].bestSan = s
+                exploration[idx].evalScore = score
+                exploration[idx].evalMate = mate
+                updateClassification(at: idx)
             }
         }
+    }
+
+    /// Evaluate the position the explored line branches off from, so its
+    /// first move can be classified. Reuses the game analysis when it covers
+    /// the branch-off ply; otherwise searches the position once.
+    private func ensureRootEval() {
+        guard let root = explorationRoot, rootEval?.root != root, root < fens.count else { return }
+
+        // The game analysis evaluates every position already: the assessment
+        // at `root` carries the value of fens[root] from the mover's
+        // perspective; the first explored mover is the opposite side.
+        if let assessment = assessment(at: root) {
+            rootEval = RootEval(root: root, score: Int32(-assessment.evalAfterCp), mate: 0, best: assessment.bestUci)
+            updateClassification(at: 0)
+            return
+        }
+
+        let fen = fens[root]
+        let movetime = AnalysisSettings.movetimeMs
+        Task.detached(priority: .userInitiated) {
+            let search = ChessEngine()
+            var score: Int32?
+            var mate: Int32?
+            var best: String?
+            if (try? search.setFen(fen: fen)) != nil,
+               let result = try? search.analyze(limits: SearchLimits(
+                   depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0, stopOnMate: true)),
+               !result.bestMove.isEmpty {
+                score = result.score
+                mate = result.mate
+                best = result.bestMove
+            }
+            await MainActor.run {
+                // Only apply while this root is still the active branch-off.
+                guard explorationRoot == root, rootEval?.root != root,
+                      let score, let mate else { return }
+                rootEval = RootEval(root: root, score: score, mate: mate, best: best)
+                updateClassification(at: 0)
+            }
+        }
+    }
+
+    /// Classify the explored move at `index` once the evaluations of both
+    /// neighbouring positions are known, using the same classification as
+    /// real game moves.
+    private func updateClassification(at index: Int) {
+        guard index >= 0, index < exploration.count else { return }
+        let before: (score: Int32, mate: Int32, best: String?)?
+        if index == 0 {
+            before = rootEval.map { ($0.score, $0.mate, $0.best) }
+        } else {
+            let prev = exploration[index - 1]
+            if let score = prev.evalScore, let mate = prev.evalMate {
+                before = (score, mate, prev.bestUci)
+            } else {
+                before = nil
+            }
+        }
+        let step = exploration[index]
+        guard let before,
+              let afterScore = step.evalScore,
+              let afterMate = step.evalMate else { return }
+        exploration[index].classification = classifyExploredMove(
+            beforeScore: before.score,
+            beforeMate: before.mate,
+            afterScore: afterScore,
+            afterMate: afterMate,
+            beforeBest: before.best,
+            played: step.uci
+        )
     }
 
     /// Lazily compute the engine suggestion for the game's final position.
