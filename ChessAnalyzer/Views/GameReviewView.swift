@@ -622,7 +622,7 @@ struct GameReviewView: View {
         VStack(alignment: .leading, spacing: 10) {
             switch session.phase {
             case .asking:
-                Label("Pause — find a better move", systemImage: "figure.wave")
+                Label("Try to find a better move.", systemImage: "figure.wave")
                     .font(.headline)
                 Text(trainingQuestionText(session, assessment))
                     .font(.subheadline)
