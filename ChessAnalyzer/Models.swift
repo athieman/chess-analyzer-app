@@ -5,9 +5,6 @@ enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
     // Declaration order drives UI ordering (chess.com shows first/left).
     case chesscom
     case lichess
-    /// FIDE tournament import: the "username" is a FIDE event code, and the
-    /// games are the tournament's published PGN.
-    case fide
 
     var id: String { rawValue }
 
@@ -15,7 +12,6 @@ enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
         switch self {
         case .lichess: return "Lichess"
         case .chesscom: return "Chess.com"
-        case .fide: return "FIDE"
         }
     }
 }
