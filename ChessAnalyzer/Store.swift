@@ -141,6 +141,7 @@ actor Store {
 /// Parse a stored classification key; nil for keys from a newer engine build.
 private func lenientClassification(_ key: String) -> MoveClassification? {
     switch key {
+    case "book": return .book
     case "brilliant": return .brilliant
     case "best": return .best
     case "excellent": return .excellent

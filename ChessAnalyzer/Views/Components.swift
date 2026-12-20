@@ -23,6 +23,7 @@ extension MoveClassification {
     /// to index the analysis record's per-side count dictionaries.
     var key: String {
         switch self {
+        case .book: return "book"
         case .brilliant: return "brilliant"
         case .best: return "best"
         case .excellent: return "excellent"
@@ -35,12 +36,14 @@ extension MoveClassification {
 
     /// UniFFI-generated enums don't get CaseIterable; list them explicitly.
     static let all: [MoveClassification] = [
-        .brilliant, .best, .excellent, .good, .inaccuracy, .mistake, .blunder,
+        .book, .brilliant, .best, .excellent, .good, .inaccuracy, .mistake, .blunder,
     ]
 
-    /// chess.com-like symbol shown next to the move.
+    /// chess.com-like symbol shown next to the move. Book moves get no
+    /// symbol; the compact chip falls back to the label's first letter.
     var symbol: String {
         switch self {
+        case .book: return ""
         case .brilliant: return "!!"
         case .best: return "!"
         case .excellent: return "!"
@@ -56,6 +59,7 @@ extension MoveClassification {
     /// up-arrow so it reads distinctly from "best".
     var boardMarkGlyph: String? {
         switch self {
+        case .book: return nil // theory needs no badge on the board
         case .brilliant: return "!!"
         case .best: return "!"
         case .excellent: return "↑"
@@ -68,6 +72,7 @@ extension MoveClassification {
 
     var label: String {
         switch self {
+        case .book: return "Book"
         case .brilliant: return "Brilliant"
         case .best: return "Best"
         case .excellent: return "Excellent"
@@ -81,6 +86,7 @@ extension MoveClassification {
     /// chess.com-inspired colour for the classification chip.
     var tint: Color {
         switch self {
+        case .book: return Color(red: 0.55, green: 0.58, blue: 0.62)
         case .brilliant: return Color(red: 0.16, green: 0.67, blue: 0.55)
         case .best: return Color(red: 0.30, green: 0.69, blue: 0.31)
         case .excellent: return Color(red: 0.55, green: 0.78, blue: 0.29)
