@@ -850,11 +850,8 @@ struct GameReviewView: View {
     }
 
     private func load() async {
-        if replay == nil {
-            let outcome = await loadReplay()
-            replay = ReplayOutcome(moves: outcome.moves, fens: outcome.fens, errorMessage: outcome.errorMessage)
-            replayError = outcome.errorMessage
-        }
+        // Start the analysis the moment the game opens — it is the long pole,
+        // so it goes before the replay rather than after it.
         storedAnalysis = await model.fetchAnalysis(game, profile: profile)
         if storedAnalysis == nil, case .none = analysisState {
             model.analyze(game, profile: profile)
@@ -864,6 +861,11 @@ struct GameReviewView: View {
             case .running, .failed: break
             default: model.analyze(game, profile: profile, force: true)
             }
+        }
+        if replay == nil {
+            let outcome = await loadReplay()
+            replay = ReplayOutcome(moves: outcome.moves, fens: outcome.fens, errorMessage: outcome.errorMessage)
+            replayError = outcome.errorMessage
         }
     }
 
