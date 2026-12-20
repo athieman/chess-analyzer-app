@@ -4,7 +4,6 @@ struct GameListView: View {
     @EnvironmentObject private var model: AppModel
     let profile: PlayerProfile
 
-    @State private var confirmingDownloadAll = false
     /// The expanded month in the accordion; months start collapsed.
     @State private var expandedMonth: String? = nil
     /// Opponent (or player) name filter from the search bar.
@@ -78,9 +77,6 @@ struct GameListView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     statsLine
                     HStack(alignment: .firstTextBaseline) {
-                        // Sync only; the (destructive-feeling) full-archive
-                        // download lives in the toolbar menu so the two can
-                        // never be confused.
                         Button {
                             Task { await model.syncProfile(profile) }
                         } label: {
@@ -166,39 +162,8 @@ struct GameListView: View {
         .onChange(of: games.count) { _ in expandIfSingleMonth() }
         .onChange(of: searchQuery) { _ in expandIfSingleMonth() }
         .onChange(of: resultFilter) { _ in expandIfSingleMonth() }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        Task { await model.syncProfile(profile) }
-                    } label: {
-                        Label("Check for new games", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(isBusy)
-
-                    Button {
-                        confirmingDownloadAll = true
-                    } label: {
-                        Label("Download all games…", systemImage: "square.and.arrow.down")
-                    }
-                    .disabled(isBusy)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-            }
-        }
         .refreshable {
             await model.syncProfile(profile)
-        }
-        .confirmationDialog(
-            "Download every game for \(profile.username)?",
-            isPresented: $confirmingDownloadAll,
-            titleVisibility: .visible
-        ) {
-            Button("Download all") { model.downloadAll(profile) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This walks the full archive and can take a while. Progress is shown on the account row; you can cancel at any time.")
         }
     }
 

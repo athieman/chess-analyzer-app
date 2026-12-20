@@ -249,7 +249,7 @@ struct AddProfileView: View {
                     if let error {
                         Text(error).font(.caption).foregroundStyle(.red)
                     }
-                    Text("Public games only — no password or token is needed. The last 100 games are fetched when the account is added; use “Download all” on the account for everything.")
+                    Text("Public games only — no password or token is needed. Every game is downloaded automatically when the account is added.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -277,9 +277,9 @@ final class AppModel: ObservableObject {
         profiles.append(profile)
 
         try await store.saveProfiles(profiles)
-        // Kick off the initial 100-game fetch in the background.
-        syncStates[profile.id] = .syncing("Fetching recent games…")
-        Task { await initialFetch(profile) }
+        // The whole archive downloads in the background right away; no
+        // separate "Download all" step exists anymore.
+        downloadAll(profile)
     }
 
     func removeProfile(_ profile: PlayerProfile) {
@@ -297,21 +297,6 @@ final class AppModel: ObservableObject {
     // MARK: - Sync / download
 
     /// First fetch when a profile is added: the last 100 games.
-    private func initialFetch(_ profile: PlayerProfile) async {
-        do {
-            let fetched: [GameRecord]
-            switch profile.platform {
-            case .lichess:
-                fetched = try await lichess.fetchGames(username: profile.username, max: 100)
-            case .chesscom:
-                fetched = try await chesscom.fetchRecent(username: profile.username, count: 100)
-            }
-            try await ingest(profile, fetched)
-            syncStates[profile.id] = .idle
-        } catch {
-            syncStates[profile.id] = .error(errorMessage(error))
-        }
-    }
 
     /// Incremental sync: only games finished since the last sync.
     func syncProfile(_ profile: PlayerProfile) async {
