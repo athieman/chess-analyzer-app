@@ -381,7 +381,15 @@ struct GameReviewView: View {
 
     private var boardSection: some View {
         HStack(spacing: 6) {
-            EvalBar(whiteShare: currentEvalShare, evalCp: currentEvalCp, mateIn: currentMateIn, whiteAtBottom: bottomColor == "w")
+            EvalBar(
+                whiteShare: currentEvalShare,
+                evalCp: currentEvalCp,
+                mateIn: currentMateIn,
+                whiteAtBottom: bottomColor == "w",
+                // Labels read from the player's side; an unattributable
+                // record falls back to the White frame.
+                playerIsWhite: game.color(of: profile.username) != "b"
+            )
             BoardView(
                 fen: trainingBoardFen ?? currentFen,
                 flipped: bottomColor == "b",

@@ -312,9 +312,10 @@ enum Formatting {
 
 /// The vertical evaluation bar beside the board, chess.com style: the fill
 /// grows from the side with the advantage. `whiteShare` is 0...1 (0.5 =
-/// equal); mate-scale evaluations saturate at the ends. The White win
-/// percentage sits in the middle and the evaluation score (in pawns, White's
-/// perspective) at the winning side's end of the bar.
+/// equal); mate-scale evaluations saturate at the ends. The centered
+/// percentage and the end score are from the PLAYER's perspective
+/// (`playerIsWhite`): the percentage is the player's win chance, and the
+/// score is signed and placed from the player's side of the board.
 struct EvalBar: View {
     let whiteShare: Double
     /// Evaluation in centipawns from White's perspective.
@@ -325,19 +326,39 @@ struct EvalBar: View {
     /// True when White sits at the bottom of the board (fill grows upward
     /// from the bottom); when false the bar is mirrored for a flipped board.
     var whiteAtBottom = true
+    /// Whose perspective the labels use. Defaults to White for callers that
+    /// do not track a player side.
+    var playerIsWhite = true
 
     private static let light = Color(red: 0.96, green: 0.95, blue: 0.92)
     private static let dark = Color(red: 0.12, green: 0.12, blue: 0.14)
 
-    private var whitePercentText: String { "\(Int((whiteShare * 100).rounded()))%" }
+    /// The player's win chance: White's share mirrored for a Black player.
+    private var playerShare: Double {
+        playerIsWhite ? whiteShare : 1 - whiteShare
+    }
 
-    /// Score label at the winner's end: pawns with White's sign, or "M" for
-    /// mate; nil when the position is essentially equal.
+    private var playerPercentText: String { "\(Int((playerShare * 100).rounded()))%" }
+
+    /// The evaluation in the player's frame: the same pawns, signed for the
+    /// player's side of the board.
+    private var playerEvalCp: Int {
+        playerIsWhite ? evalCp : -evalCp
+    }
+
+    /// The player's end of the bar: bottom when the player's color sits at
+    /// the bottom, top otherwise.
+    private var playerAtTop: Bool {
+        playerIsWhite != whiteAtBottom
+    }
+
+    /// Score label at the player's winning end: pawns with the player's
+    /// sign, or "M" for mate; nil when the position is essentially equal.
     private var scoreLabel: String? {
         if let mateIn { return "M\(mateIn)" }
         if abs(evalCp) >= 8000 { return "M" }
-        if abs(evalCp) < 30 { return nil }
-        let pawns = Double(evalCp) / 100.0
+        if abs(playerEvalCp) < 30 { return nil }
+        let pawns = Double(playerEvalCp) / 100.0
         let sign = pawns > 0 ? "+" : "−"
         return "\(sign)\(String(format: "%.1f", abs(pawns)))"
     }
@@ -358,14 +379,18 @@ struct EvalBar: View {
                     .fill(Self.light)
                     .frame(height: max(0, min(1, whiteShare)) * geo.size.height)
 
-                // White win percentage, centered; readable on either fill.
+                // The player's win percentage, centered; readable on either
+                // fill (the dominant color always covers the middle).
                 percentText
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
 
-                // Evaluation score at the winning side's end.
+                // Evaluation score at the winning side's end: the player's
+                // end when the player is ahead, the opponent's otherwise —
+                // following the board orientation, not a hardcoded top.
                 if let label = scoreLabel {
+                    let labelAtTop = (playerEvalCp > 0) == playerAtTop
                     VStack(spacing: 0) {
-                        if evalCp > 0 {
+                        if labelAtTop {
                             scoreText(label, atTop: true)
                             Spacer()
                         } else {
@@ -382,13 +407,15 @@ struct EvalBar: View {
         .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.18), lineWidth: 1))
         .animation(.easeOut(duration: 0.25), value: whiteShare)
         .animation(.easeOut(duration: 0.25), value: evalCp)
-        .accessibilityLabel("Evaluation: \(whitePercentText) for White")
+        .accessibilityLabel("Evaluation: \(playerPercentText) for \(playerIsWhite ? "White" : "Black")")
     }
 
     private var percentText: some View {
+        // The middle of the bar is always covered by the dominant fill, so
+        // the text color follows which color holds the majority.
         let color: Color = whiteShare > 0.5 ? .black : .white
         let shadow: Color = whiteShare > 0.5 ? .white : .black
-        return Text(whitePercentText)
+        return Text(playerPercentText)
             .font(.system(size: 10, weight: .bold))
             .foregroundStyle(color)
             .shadow(color: shadow.opacity(0.5), radius: 1)
