@@ -266,7 +266,9 @@ struct BoardView: View {
                 let headWidth = square * 0.58
                 let shaftWidth = square * 0.20
                 let shaftStart = CGPoint(x: start.x + ux * square * 0.10, y: start.y + uy * square * 0.10)
-                let shaftEnd = CGPoint(x: end.x - ux * headLength * 0.8, y: end.y - uy * headLength * 0.8)
+                // The shaft stops at the head's base: running it under the
+                // triangle showed a line through the semi-transparent head.
+                let shaftEnd = CGPoint(x: end.x - ux * headLength, y: end.y - uy * headLength)
 
                 let shaft = Path { path in
                     path.move(to: shaftStart)
@@ -293,6 +295,11 @@ struct BoardView: View {
                     shaft.stroke(blue, style: StrokeStyle(lineWidth: shaftWidth, lineCap: .round))
                     head.fill(blue)
                 }
+                // Composite as one layer before the transparency: SwiftUI
+                // would otherwise blend each stroke separately, and the
+                // shaft's overlap under the head (and its white casing)
+                // double-blended into a visible line.
+                .compositingGroup()
                 .opacity(0.6)
             }
         }
