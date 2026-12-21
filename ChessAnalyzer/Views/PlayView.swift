@@ -39,18 +39,22 @@ struct PlayView: View {
         }
     }
 
-    /// Clock presets in (initial seconds, increment) form; nil = no clock.
-    private struct ClockPreset: Identifiable, Hashable {
-        let id: String
-        let label: String
-        let seconds: Double?
-        let increment: Double
-    }
-    private let clockPresets: [ClockPreset] = [
-        ClockPreset(id: "none", label: "No clock", seconds: nil, increment: 0),
-        ClockPreset(id: "3+2", label: "3 + 2", seconds: 180, increment: 2),
-        ClockPreset(id: "5+0", label: "5 + 0", seconds: 300, increment: 0),
-        ClockPreset(id: "10+0", label: "10 + 0", seconds: 600, increment: 0),
+    /// Clock choices: main time (nil = no clock) crossed with increment,
+    /// so the setup offers the full combination matrix from two pickers
+    /// instead of a long preset list.
+    private let clockMainTimes: [(label: String, seconds: Double?)] = [
+        ("No clock", nil),
+        ("1 min", 60),
+        ("2 min", 120),
+        ("5 min", 300),
+        ("10 min", 600),
+    ]
+    private let clockIncrements: [(label: String, seconds: Double)] = [
+        ("+0 s", 0),
+        ("+1 s", 1),
+        ("+2 s", 2),
+        ("+5 s", 5),
+        ("+10 s", 10),
     ]
 
     // Position tracking: one engine holds the game so far; searches run on
@@ -59,7 +63,8 @@ struct PlayView: View {
     @State private var historyFens: [String] = [Fen.startpos]
     @State private var playerColor = "w"
     @State private var strength: Strength = .club
-    @State private var clockPreset: ClockPreset = ClockPreset(id: "5+0", label: "5 + 0", seconds: 300, increment: 0)
+    @State private var clockMainSeconds: Double? = 300
+    @State private var clockIncrementSeconds: Double = 0
     @State private var timeLeft: [String: Double] = ["w": 300, "b": 300]
     @State private var thinking = false
     @State private var engineTask: Task<Void, Never>? = nil
@@ -118,7 +123,7 @@ struct PlayView: View {
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                guard outcome == nil, !showSetup, clockPreset.seconds != nil else { continue }
+                guard outcome == nil, !showSetup, clockMainSeconds != nil else { continue }
                 let side = sideToMove
                 timeLeft[side, default: 0] -= 0.5
                 if timeLeft[side]! <= 0 {
@@ -172,7 +177,7 @@ struct PlayView: View {
                 }
             }
             Spacer()
-            if clockPreset.seconds != nil {
+            if clockMainSeconds != nil {
                 clockLabel(color)
             }
         }
@@ -218,12 +223,20 @@ struct PlayView: View {
             }
             .pickerStyle(.segmented)
 
-            Picker("Clock", selection: $clockPreset) {
-                ForEach(clockPresets) { preset in
-                    Text(preset.label).tag(preset)
+            // Main time × increment: two pickers cover the whole
+            // combination matrix. The increment only applies with a clock.
+            Picker("Main time", selection: $clockMainSeconds) {
+                ForEach(Array(clockMainTimes.enumerated()), id: \.offset) { _, option in
+                    Text(option.label).tag(option.seconds)
                 }
             }
-            .pickerStyle(.menu)
+
+            Picker("Increment", selection: $clockIncrementSeconds) {
+                ForEach(Array(clockIncrements.enumerated()), id: \.offset) { _, option in
+                    Text(option.label).tag(option.seconds)
+                }
+            }
+            .disabled(clockMainSeconds == nil)
 
             Button("Start game") {
                 showSetup = false
@@ -232,7 +245,7 @@ struct PlayView: View {
             .buttonStyle(.borderedProminent)
         }
         .padding()
-        .presentationDetents([.height(300)])
+        .presentationDetents([.height(400)])
     }
 
     // MARK: Game flow
@@ -249,7 +262,7 @@ struct PlayView: View {
         selectedSquare = nil
         legalTargets = []
         pendingPromotion = []
-        let seconds = clockPreset.seconds ?? 0
+        let seconds = clockMainSeconds ?? 0
         timeLeft = ["w": seconds, "b": seconds]
         if playerColor == "b" {
             // Engine (White) moves first.
@@ -300,8 +313,8 @@ struct PlayView: View {
         historyFens.append(engine.getFen())
         moves.append(uci)
         // Increment the mover's clock.
-        if clockPreset.increment > 0 {
-            timeLeft[playerColor, default: 0] += clockPreset.increment
+        if clockIncrementSeconds > 0 {
+            timeLeft[playerColor, default: 0] += clockIncrementSeconds
         }
         selectedSquare = nil
         legalTargets = []
@@ -344,8 +357,8 @@ struct PlayView: View {
                 try? engine.makeMove(uci: uci)
                 historyFens.append(engine.getFen())
                 moves.append(uci)
-                if clockPreset.increment > 0 {
-                    timeLeft[mover, default: 0] += clockPreset.increment
+                if clockIncrementSeconds > 0 {
+                    timeLeft[mover, default: 0] += clockIncrementSeconds
                 }
                 checkOutcome()
             }
