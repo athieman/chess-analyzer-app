@@ -125,7 +125,7 @@ struct GameListView: View {
     /// The account page's bottom tabs, in display order. Tapping the
     /// active tab again returns to the game list.
     private enum AccountTab: String, CaseIterable, Identifiable {
-        case analyze = "Analyze"
+        case analyze = "Analyze All"
         case puzzles = "Puzzles"
         case repertoire = "Repertoire"
         case stats = "Stats"
