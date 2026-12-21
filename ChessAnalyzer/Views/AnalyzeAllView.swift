@@ -98,6 +98,14 @@ struct AnalyzeAllView: View {
         }
         .navigationTitle("Analyze All")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // The page pre-selects Quick when no speed has ever been chosen;
+            // an explicit pick (here or on the home screen) is kept, since the
+            // picker is bound to the shared setting.
+            if UserDefaults.standard.object(forKey: "analysisSpeed") == nil {
+                speedName = "Quick (100 ms)"
+            }
+        }
         .task(id: estimateTaskKey) { await refreshEstimate() }
     }
 
