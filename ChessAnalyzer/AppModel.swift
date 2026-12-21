@@ -667,11 +667,31 @@ final class AppModel: ObservableObject {
 
     private var analyzeAllTasks: [String: Task<Void, Never>] = [:]
 
+    /// Profile ids whose analyze-all queue was interrupted — the app was
+    /// killed or suspended mid-queue — so the next launch can offer to
+    /// resume. iOS suspends (and sometimes kills) backgrounded apps, so the
+    /// queue cannot run on a locked phone; the account page turns a stale
+    /// flag into a one-tap resume. Set while a queue runs; cleared when it
+    /// finishes or the user explicitly cancels (a decision, not an
+    /// interruption).
+    private static let pendingAnalyzeAllKey = "pendingAnalyzeAllProfileIds"
+
+    static func pendingAnalyzeAllProfiles() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: pendingAnalyzeAllKey) ?? [])
+    }
+
+    static func setAnalyzeAllPending(_ profileId: String, pending: Bool) {
+        var ids = Set(UserDefaults.standard.stringArray(forKey: pendingAnalyzeAllKey) ?? [])
+        if pending { ids.insert(profileId) } else { ids.remove(profileId) }
+        UserDefaults.standard.set(Array(ids), forKey: pendingAnalyzeAllKey)
+    }
+
     /// Queue every game of the account for analysis, newest first, skipping
     /// games whose stored analysis is already fresh (same engine build and
     /// speed setting). Runs until it finishes or is cancelled.
     func analyzeAll(_ profile: PlayerProfile) {
         guard analyzeAllTasks[profile.id] == nil else { return }
+        Self.setAnalyzeAllPending(profile.id, pending: true)
         analyzeAllTasks[profile.id] = Task { [weak self] in
             guard let self else { return }
             await self.runAnalyzeAll(profile)
@@ -682,6 +702,7 @@ final class AppModel: ObservableObject {
     func cancelAnalyzeAll(_ profile: PlayerProfile) {
         analyzeAllTasks[profile.id]?.cancel()
         analyzeAllTasks[profile.id] = nil
+        Self.setAnalyzeAllPending(profile.id, pending: false)
         if case .analyzing = syncStates[profile.id] {
             syncStates[profile.id] = .idle
         }
@@ -710,6 +731,7 @@ final class AppModel: ObservableObject {
         }
         if !Task.isCancelled {
             syncStates[profile.id] = .idle
+            Self.setAnalyzeAllPending(profile.id, pending: false)
         }
     }
 

@@ -12,6 +12,9 @@ struct GameListView: View {
     @State private var resultFilter: ResultFilter? = nil
     /// PGN/CSV export: the finished file waiting in the share sheet.
     @State private var exportFileURL: URL?
+    /// The analyze-all queue was interrupted last time the app ran (killed
+    /// or suspended mid-queue); offer to resume it.
+    @State private var showResumeBanner = false
 
     private enum ExportKind { case pgn, csv }
 
@@ -119,6 +122,30 @@ struct GameListView: View {
 
     var body: some View {
         List {
+            if showResumeBanner, !isAnalyzingAll {
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Analysis interrupted")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Resume where it left off?")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Resume") {
+                            showResumeBanner = false
+                            model.analyzeAll(profile)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("Dismiss") {
+                            AppModel.setAnalyzeAllPending(profile.id, pending: false)
+                            showResumeBanner = false
+                        }
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     // While the startup disk read runs, say so — an account
@@ -282,8 +309,12 @@ struct GameListView: View {
         .searchable(text: $searchQuery, placement: .navigationBarDrawer(displayMode: .automatic),
                     prompt: "Search by opponent name")
         // The snapshot fills in on appear and whenever its inputs change;
-        // expandIfSingleMonth rides along inside refreshSnapshot.
-        .onAppear { refreshSnapshot() }
+        // expandIfSingleMonth rides along inside refreshSnapshot. The resume
+        // banner checks the interruption flag from the previous run.
+        .onAppear {
+            refreshSnapshot()
+            showResumeBanner = AppModel.pendingAnalyzeAllProfiles().contains(profile.id)
+        }
         .onChange(of: snapshotKey) { _ in refreshSnapshot() }
         .onChange(of: searchQuery) { _ in refreshSnapshot() }
         .onChange(of: resultFilter) { _ in refreshSnapshot() }
