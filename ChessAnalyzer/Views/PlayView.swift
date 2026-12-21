@@ -62,23 +62,33 @@ struct PlayView: View {
     /// Promotion awaiting a piece choice (queen, rook, bishop, knight all
     /// share the four-square prefix).
     @State private var pendingPromotion: [EngineMove] = []
+    /// UCI moves played so far, parallel to `historyFens` (move i leads to
+    /// historyFens[i+1]) — the last entry drives the board's move highlight.
+    @State private var moves: [String] = []
 
     private var fen: String { historyFens.last ?? Fen.startpos }
     private var sideToMove: String { Fen.sideToMove(fen) }
     private var playerTurn: Bool { sideToMove == playerColor && outcome == nil && !thinking }
 
+    private var lastMove: (from: String, to: String)? {
+        guard let uci = moves.last, uci.count >= 4 else { return nil }
+        return (String(uci.prefix(2)), String(uci.dropFirst(2).prefix(2)))
+    }
+
     var body: some View {
         VStack(spacing: 10) {
-            statusBar
+            playerRow(isOpponent: true)
             BoardView(
                 fen: fen,
                 flipped: playerColor == "b",
+                lastMove: lastMove,
                 selectedSquare: selectedSquare,
                 legalTargets: legalTargets,
                 interactive: playerTurn,
                 onSquareTap: handleTap,
                 onSquareDrag: handleDrag)
                 .aspectRatio(1, contentMode: .fit)
+            playerRow(isOpponent: false)
             if !pendingPromotion.isEmpty {
                 promotionPicker
             }
@@ -124,26 +134,38 @@ struct PlayView: View {
         }
     }
 
-    private var statusBar: some View {
-        HStack {
-            if outcome != nil {
-                Label(outcomeTitle, systemImage: "flag.checkered")
+    /// One side's label beside the board: the opponent's row names Hobbes
+    /// with the difficulty ("Hobbes (Casual)"), the player's row says "You".
+    /// Each carries its own clock; the opponent's also shows the thinking
+    /// indicator and the result when the game ends.
+    private func playerRow(isOpponent: Bool) -> some View {
+        let color = isOpponent ? (playerColor == "w" ? "b" : "w") : playerColor
+        return HStack {
+            if isOpponent {
+                Text("Hobbes (\(strength.rawValue))")
                     .font(.subheadline.weight(.semibold))
-            } else if thinking {
-                ProgressView().controlSize(.small)
-                Text("Hobbes is thinking…")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if outcome != nil {
+                    Label(outcomeTitle, systemImage: "flag.checkered")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                } else if thinking {
+                    ProgressView().controlSize(.small)
+                    Text("thinking…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else {
-                Text("Your move")
+                Text("You")
                     .font(.subheadline.weight(.semibold))
+                if outcome == nil, !thinking {
+                    Text("Your move")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             if clockPreset.seconds != nil {
-                clockLabel(playerColor)
-                Text(" · ")
-                clockLabel(playerColor == "w" ? "b" : "w")
-                    .foregroundStyle(.secondary)
+                clockLabel(color)
             }
         }
     }
@@ -165,9 +187,6 @@ struct PlayView: View {
                 .disabled(outcome != nil)
             Button("New game") { showSetup = true }
             Spacer()
-            Text(strength.rawValue)
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
         .font(.subheadline)
     }
@@ -216,6 +235,7 @@ struct PlayView: View {
         engine = ChessEngine()
         try? engine.setFen(fen: Fen.startpos)
         historyFens = [Fen.startpos]
+        moves = []
         outcome = nil
         thinking = false
         selectedSquare = nil
@@ -242,6 +262,8 @@ struct PlayView: View {
         if Fen.sideToMove(historyFens[i]) == playerColor { i -= 1 }
         while i > 0 && Fen.sideToMove(historyFens[i]) != playerColor { i -= 1 }
         historyFens = Array(historyFens.prefix(i + 1))
+        // Moves stay parallel to the FEN history: i transitions remain.
+        moves = Array(moves.prefix(i))
         outcome = nil
         selectedSquare = nil
         legalTargets = []
@@ -268,6 +290,7 @@ struct PlayView: View {
     private func finishPlayerMove(_ uci: String) {
         try? engine.makeMove(uci: uci)
         historyFens.append(engine.getFen())
+        moves.append(uci)
         // Increment the mover's clock.
         if clockPreset.increment > 0 {
             timeLeft[playerColor, default: 0] += clockPreset.increment
@@ -317,6 +340,7 @@ struct PlayView: View {
                 try? engine.setFen(fen: positionFen)
                 try? engine.makeMove(uci: uci)
                 historyFens.append(engine.getFen())
+                moves.append(uci)
                 if clockPreset.increment > 0 {
                     timeLeft[mover, default: 0] += clockPreset.increment
                 }
