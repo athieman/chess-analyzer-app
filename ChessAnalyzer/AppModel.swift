@@ -57,16 +57,21 @@ enum AnalysisState: Equatable {
 }
 
 struct AnalysisSettings {
-    static let movetimeDefaults: [String: UInt64] = ["Quick (1 s)": 1_000, "Normal (3 s)": 3_000, "Deep (5 s)": 5_000]
+    static let movetimeDefaults: [String: UInt64] = ["Quick (100 ms)": 100, "Normal (1 s)": 1_000, "Deep (10 s)": 10_000]
 
-    static let defaultSpeedName = "Normal (3 s)"
+    static let defaultSpeedName = "Normal (1 s)"
 
     /// Speed names from older versions, mapped to their successors so a
     /// stored choice survives the rename instead of resetting to Normal.
+    /// Mapping is by slot (Quick->Quick, etc.), so a stored choice keeps its
+    /// slot's new budget rather than following an old millisecond value.
     static let legacySpeedNames: [String: String] = [
-        "Quick (400 ms)": "Quick (1 s)",
-        "Normal (1.2 s)": "Normal (3 s)",
-        "Deep (3.6 s)": "Deep (5 s)",
+        "Quick (400 ms)": "Quick (100 ms)",
+        "Quick (1 s)": "Quick (100 ms)",
+        "Normal (1.2 s)": "Normal (1 s)",
+        "Normal (3 s)": "Normal (1 s)",
+        "Deep (3.6 s)": "Deep (10 s)",
+        "Deep (5 s)": "Deep (10 s)",
     ]
 
     /// Analysis speed per position.
