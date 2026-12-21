@@ -371,23 +371,16 @@ struct GameReviewView: View {
                 }
             }
         }
-        // Material balance from the board at the current position, so
-        // promotions are reflected naturally.
-        if let placement = Fen.placement(currentFen) {
-            var white = 0
-            var black = 0
-            for piece in placement.values {
-                if piece.isUppercase {
-                    white += Self.pieceValues[piece.lowercased().first ?? piece] ?? 0
-                } else {
-                    black += Self.pieceValues[piece] ?? 0
-                }
-            }
-            info.materialDiff = white - black
-        }
         let rank: (Character) -> Int = { Self.pieceValues[$0.lowercased().first ?? $0] ?? 0 }
         info.byWhite.sort(by: { rank($0) > rank($1) })
         info.byBlack.sort(by: { rank($0) > rank($1) })
+        // Material balance from what each side has captured, in pawn units
+        // (chess.com's convention). Counting the live board instead would
+        // inflate the chip after a promotion, where the promoted piece adds
+        // material no capture accounts for — the chip could then exceed
+        // anything the displayed captures explain.
+        info.materialDiff = info.byWhite.reduce(0) { $0 + rank($1) }
+            - info.byBlack.reduce(0) { $0 + rank($1) }
         return info
     }
 
@@ -476,7 +469,7 @@ struct GameReviewView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        case .failed(let message):
+        case .failed:
             Button("Analysis failed — retry") { model.analyze(game, profile: profile) }
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -986,7 +979,7 @@ struct GameReviewView: View {
                 // The auto-play loop is still alive; it resumes on its own.
                 return
             }
-        } else if let training {
+        } else if training != nil {
             // Mid-question: answer or skip first.
             return
         }
@@ -1119,7 +1112,7 @@ struct GameReviewView: View {
     /// explored line. An illegal drop just resets the piece.
     private func handleReviewDrag(_ from: String, _ to: String) {
         try? engine.setFen(fen: currentFen)
-        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let legal = engine.legalMovesDetailed()
         let fromMoves = legal.filter { $0.uci.hasPrefix(from) }
         guard !fromMoves.isEmpty else {
             clearSelection()
@@ -1150,7 +1143,7 @@ struct GameReviewView: View {
     /// the drop square is legal; otherwise reset without judging.
     private func handleTrainingDrag(_ from: String, _ to: String) {
         try? engine.setFen(fen: trainingBoardFen ?? currentFen)
-        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let legal = engine.legalMovesDetailed()
         let targets = legal.filter { $0.uci.hasPrefix(from) }.map { String($0.uci.dropFirst(2)) }
         guard let target = targets.first(where: { $0 == to || $0.hasPrefix(to) }) else {
             clearSelection()
@@ -1189,7 +1182,7 @@ struct GameReviewView: View {
 
         // Select a piece that has legal moves from this square, or clear.
         try? engine.setFen(fen: currentFen)
-        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let legal = engine.legalMovesDetailed()
         let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
         guard !fromSquareMoves.isEmpty else {
             clearSelection()
@@ -1226,9 +1219,9 @@ struct GameReviewView: View {
     /// position for a best-move arrow and classification.
     private func exploreMove(from: String, target: String) {
         let uci = from + target
-        guard let legal = try? engine.legalMovesDetailed(),
-              let chosen = legal.first(where: { $0.uci == uci })
-                  ?? legal.first(where: { $0.uci.hasPrefix(String(uci.prefix(4))) }) else {
+        let legal = engine.legalMovesDetailed()
+        guard let chosen = legal.first(where: { $0.uci == uci })
+                ?? legal.first(where: { $0.uci.hasPrefix(String(uci.prefix(4))) }) else {
             clearSelection()
             return
         }
@@ -1275,7 +1268,9 @@ struct GameReviewView: View {
     /// and hash size), so position evaluations from the explored line and
     /// from the game analysis are computed with equal strength — comparable
     /// evaluations, especially mate distances.
-    private func makeAnalysisEngine() -> ChessEngine {
+    /// Nonisolated: explored-line tasks build one off the main actor, and
+    /// it touches no view state.
+    nonisolated private func makeAnalysisEngine() -> ChessEngine {
         let search = ChessEngine()
         let threads = min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))
         search.setThreads(threads: UInt32(threads))
@@ -1305,18 +1300,20 @@ struct GameReviewView: View {
                 mate = result.mate
                 if !result.bestMove.isEmpty {
                     bestUci = result.bestMove
-                    bestSan = (try? search.legalMovesDetailed())?
+                    bestSan = search.legalMovesDetailed()
                         .first(where: { $0.uci == result.bestMove })?.san
                 }
             }
-            let (u, s) = (bestUci, bestSan)
+            // Snapshot into lets before crossing into the main-actor
+            // closure: capturing the mutable locals is an error in Swift 6.
+            let (u, s, sc, mt) = (bestUci, bestSan, score, mate)
             await MainActor.run {
                 // The branch may have moved on; only apply to the same position.
                 guard idx < exploration.count, exploration[idx].fen == fen else { return }
                 exploration[idx].bestUci = u
                 exploration[idx].bestSan = s
-                exploration[idx].evalScore = score
-                exploration[idx].evalMate = mate
+                exploration[idx].evalScore = sc
+                exploration[idx].evalMate = mt
                 updateClassification(at: idx)
             }
         }
@@ -1354,11 +1351,14 @@ struct GameReviewView: View {
                     best = result.bestMove
                 }
             }
+            // Snapshot into lets before crossing into the main-actor
+            // closure (see analyzeExploration).
+            let (rootScore, rootMate, rootBest) = (score, mate, best)
             await MainActor.run {
                 // Only apply while this root is still the active branch-off.
                 guard explorationRoot == root, rootEval?.root != root,
-                      let score, let mate else { return }
-                rootEval = RootEval(root: root, score: score, mate: mate, best: best)
+                      let rootScore, let rootMate else { return }
+                rootEval = RootEval(root: root, score: rootScore, mate: rootMate, best: rootBest)
                 updateClassification(at: 0)
             }
         }
@@ -1483,7 +1483,7 @@ struct GameReviewView: View {
                    depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
                !result.bestMove.isEmpty {
                 bestUci = result.bestMove
-                bestSan = (try? search.legalMovesDetailed())?
+                bestSan = search.legalMovesDetailed()
                     .first(where: { $0.uci == result.bestMove })?.san
             }
             let (u, s) = (bestUci, bestSan)
@@ -1511,7 +1511,7 @@ struct GameReviewView: View {
 
         // First tap: select a piece that has legal moves from this square.
         try? engine.setFen(fen: fen)
-        let legal = (try? engine.legalMovesDetailed()) ?? []
+        let legal = engine.legalMovesDetailed()
         let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
         if fromSquareMoves.isEmpty {
             selectedSquare = nil
@@ -1541,7 +1541,7 @@ struct GameReviewView: View {
         // taps, which used to leak raw UCI into the UI.
         let probe = ChessEngine()
         _ = try? probe.setFen(fen: trainingBoardFen ?? currentFen)
-        let userSan = (try? probe.legalMovesDetailed())?
+        let userSan = probe.legalMovesDetailed()
             .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })?.san ?? uci
         training = TrainingSession(ply: session.ply, phase: .result(userMove: userSan, correct: correct))
         selectedSquare = nil

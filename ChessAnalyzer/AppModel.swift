@@ -111,6 +111,9 @@ extension GameAnalysis {
     /// is next opened.
     static let analysisLifetimeMs: Double = 7 * 24 * 60 * 60 * 1000
 
+    /// The same lifetime in seconds, for the disk sweep in Store.
+    static let analysisLifetimeSeconds: TimeInterval = 7 * 24 * 60 * 60
+
     /// The per-position movetime this analysis ran at, parsed from the
     /// engine's `engineInfo` stamp ("hobbes-4.0/<ms>ms").
     var analysisMovetimeMs: UInt64? {
@@ -146,6 +149,27 @@ extension GameAnalysis {
     /// produced it.
     var needsRefresh: Bool {
         isStaleForCurrentSpeed || isExpired || isStaleForBuild
+    }
+}
+
+/// Outcome of fetching one chess.com archive during Download All.
+private struct MonthFetch {
+    let count: Int
+    let error: Error?
+}
+
+/// Smooths the Download All rate: 100ms of pause per 10 games fetched,
+/// shared across the concurrent archive fetches so the overall pacing
+/// tracks the game count no matter how many months are in flight.
+private actor DownloadPacer {
+    private var gamesSincePause = 0
+
+    func pace(games: Int) async throws {
+        gamesSincePause += games
+        let pauses = gamesSincePause / 10
+        guard pauses > 0 else { return }
+        gamesSincePause -= pauses * 10
+        try await Task.sleep(nanoseconds: UInt64(pauses) * 100_000_000)
     }
 }
 
@@ -224,15 +248,37 @@ final class AppModel: ObservableObject {
 
     func load() async {
         profiles = await store.loadProfiles()
-        for profile in profiles {
-            let loaded = await store.loadGames(platform: profile.platform, username: profile.username)
-            // Mark loaded before publishing the games: the views re-render
-            // on the `games` change and must already see the profile as
-            // loaded (never flashing the empty state).
-            loadedGameProfiles.insert(profile.id)
-            games[profile.id] = loaded
+        // Read every profile's games concurrently; each loadGames call
+        // parallelises its own file decodes, and the store actor serialises
+        // writes. Several big accounts no longer queue behind each other.
+        await withTaskGroup(of: (String, [GameRecord]).self) { group in
+            for profile in profiles {
+                let store = self.store
+                group.addTask {
+                    let loaded = await store.loadGames(platform: profile.platform, username: profile.username)
+                    return (profile.id, loaded)
+                }
+            }
+            for await (profileId, loaded) in group {
+                // Mark loaded before publishing the games: the views
+                // re-render on the `games` change and must already see the
+                // profile as loaded (never flashing the empty state).
+                loadedGameProfiles.insert(profileId)
+                games[profileId] = loaded
+            }
         }
         restoreResumeRoute()
+        // Sweep logically-dead caches off disk in the background: analyses
+        // from other engine builds, and ones past the one-week expiry.
+        let store = self.store
+        Task.detached {
+            let removed = await store.pruneAnalyses(
+                engineStamp: GameAnalysis.currentBuildStamp,
+                maxAge: GameAnalysis.analysisLifetimeSeconds)
+            if removed > 0 {
+                print("Pruned \(removed) stale analysis files")
+            }
+        }
     }
 
     // MARK: Resume navigation
@@ -413,51 +459,66 @@ final class AppModel: ObservableObject {
                 // Prune only archives predating account creation; nil (older
                 // profiles) downloads the full history.
                 let joined = profile.joinedAt
+                let relevant = archives.filter { url in
+                    guard let joined, let month = ChessComService.month(of: url) else { return true }
+                    return month >= joined.addingTimeInterval(-86_400 * 62)
+                }
                 // A single bad month (the API occasionally 404s or 5xxes one)
                 // must not abort a multi-minute walk; skip it and only fail
                 // if nothing at all could be fetched.
                 var lastMonthError: Error?
                 var failedMonths = 0
-                // Pacing: 100ms of pause per 10 games fetched, carried across
-                // archives so the throttle tracks the game count, not the
-                // month boundary.
-                var gamesSincePause = 0
-                for (index, url) in archives.enumerated() {
+                var completed = 0
+                // Pacing: 100ms of pause per 10 games fetched, shared across
+                // the concurrent fetches so the overall rate tracks the
+                // game count regardless of how many months are in flight.
+                let pacer = DownloadPacer()
+                // Three archives at a time: an archive-sized account is
+                // network-latency-bound, and a small window multiplies the
+                // throughput without hammering the API. Each month still
+                // stores and publishes as soon as it arrives, so the account
+                // page fills in as the download proceeds.
+                let chunkSize = 3
+                var start = 0
+                while start < relevant.count {
                     if Task.isCancelled { break }
-                    if let joined, let month = ChessComService.month(of: url), month < joined.addingTimeInterval(-86_400 * 62) {
-                        continue
-                    }
-                    var fetchedCount = 0
-                    do {
-                        let games = try await chesscom.fetchArchive(url)
-                        // Store and publish this month now: the account page
-                        // fills in as the download proceeds, and no long
-                        // write-and-publish tail runs after the last month.
-                        try await storeAndPublish(profile, games)
-                        total += games.count
-                        fetchedCount = games.count
-                    } catch is CancellationError {
-                        throw CancellationError()
-                    } catch {
-                        lastMonthError = error
-                        failedMonths += 1
-                    }
-                    syncStates[profile.id] = .downloading(
-                        fraction: Double(index + 1) / Double(archives.count), games: total)
-                    gamesSincePause += fetchedCount
-                    let pauses = gamesSincePause / 10
-                    if pauses > 0 {
-                        gamesSincePause -= pauses * 10
-                        // Cancellable: cancelling during the pause ends the download,
-                        // like cancellation anywhere else in the walk.
-                        try await Task.sleep(nanoseconds: UInt64(pauses) * 100_000_000)
+                    let chunk = Array(relevant[start..<min(start + chunkSize, relevant.count)])
+                    start += chunkSize
+                    try await withThrowingTaskGroup(of: MonthFetch.self) { group in
+                        for url in chunk {
+                            group.addTask {
+                                do {
+                                    let games = try await self.chesscom.fetchArchive(url)
+                                    try await self.storeAndPublish(profile, games)
+                                    // Cancellable: cancelling during the pause
+                                    // ends the download, like cancellation
+                                    // anywhere else in the walk.
+                                    try await pacer.pace(games: games.count)
+                                    return MonthFetch(count: games.count, error: nil)
+                                } catch is CancellationError {
+                                    throw CancellationError()
+                                } catch {
+                                    return MonthFetch(count: 0, error: error)
+                                }
+                            }
+                        }
+                        for try await outcome in group {
+                            total += outcome.count
+                            completed += 1
+                            if let error = outcome.error {
+                                lastMonthError = error
+                                failedMonths += 1
+                            }
+                            syncStates[profile.id] = .downloading(
+                                fraction: Double(completed) / Double(max(relevant.count, 1)), games: total)
+                        }
                     }
                 }
                 if total == 0, let lastMonthError {
                     throw lastMonthError
                 }
                 if failedMonths > 0 {
-                    print("DownloadAll: skipped \(failedMonths) of \(archives.count) chess.com archives")
+                    print("DownloadAll: skipped \(failedMonths) of \(relevant.count) chess.com archives")
                 }
             }
             if Task.isCancelled {
@@ -556,7 +617,7 @@ final class AppModel: ObservableObject {
     /// completed analysis (used when the speed setting changed).
     func analyze(_ game: GameRecord, profile: PlayerProfile, force: Bool = false) {
         let key = Self.analysisKey(game)
-        guard force || analysisStates[key] == nil || analysisStates[key] == .none || isAnalysisFailed(key) else { return }
+        guard force || analysisStates[key] == nil || analysisStates[key] == AnalysisState.none || isAnalysisFailed(key) else { return }
         analysisStates[key] = .running(fraction: 0)
 
         let movetime = AnalysisSettings.movetimeMs

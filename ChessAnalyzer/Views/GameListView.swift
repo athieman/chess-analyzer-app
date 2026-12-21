@@ -13,23 +13,53 @@ struct GameListView: View {
 
     private enum ResultFilter: Hashable { case wins, draws, losses, other }
 
+    /// Memoised stats and month groups. A big account holds tens of
+    /// thousands of games; filtering, the W/D/L counts, and month bucketing
+    /// used to re-run on EVERY body evaluation — every search keystroke and
+    /// every analysis publish while a review runs. The snapshot is keyed on
+    /// the inputs and only recomputed when one actually changes.
+    private struct StatsSnapshot {
+        var key: String = ""
+        var wins = 0
+        var draws = 0
+        var losses = 0
+        var other = 0
+        var filteredCount = 0
+        var groups: [(header: String, games: [GameRecord])] = []
+    }
+    @State private var snapshot = StatsSnapshot()
+
     private var games: [GameRecord] {
         model.games[profile.id] ?? []
     }
 
-    /// Games matching the search text (the opponent's name, case-insensitive
-    /// substring). When the profile player's side can't be determined from a
-    /// record, either name matches.
-    private var searchedGames: [GameRecord] {
-        let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !query.isEmpty else { return games }
-        return games.filter { opponentName(of: $0).lowercased().contains(query) }
+    /// Cheap identity for the inputs the snapshot depends on: the game list's
+    /// shape (count and ends — syncs publish at the newest end), the query,
+    /// and the result filter.
+    private var snapshotKey: String {
+        let games = self.games
+        let filter = resultFilter.map { String(describing: $0) } ?? "-"
+        return "\(games.count)|\(games.first?.id ?? "-")|\(games.last?.id ?? "-")|\(searchQuery)|\(filter)"
     }
 
-    /// The searched games narrowed by the active result filter — what the
-    /// month groups list.
-    private var filteredGames: [GameRecord] {
-        searchedGames.filter(matchesResultFilter)
+    /// Recompute the snapshot from the current inputs. Called on appear and
+    /// whenever the snapshot key changes — never during body evaluation.
+    private func refreshSnapshot() {
+        let games = self.games
+        let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        let searched = query.isEmpty
+            ? games
+            : games.filter { opponentName(of: $0).lowercased().contains(query) }
+        var snapshot = StatsSnapshot(key: snapshotKey)
+        snapshot.wins = searched.filter(isWin).count
+        snapshot.draws = searched.filter(isDraw).count
+        snapshot.losses = searched.filter(isLoss).count
+        snapshot.other = max(0, searched.count - snapshot.wins - snapshot.draws - snapshot.losses)
+        let filtered = resultFilter == nil ? searched : searched.filter(matchesResultFilter)
+        snapshot.filteredCount = filtered.count
+        snapshot.groups = bucketByMonth(filtered)
+        self.snapshot = snapshot
+        expandIfSingleMonth()
     }
 
     /// The player the profile faced in this game.
@@ -102,7 +132,7 @@ struct GameListView: View {
                         }
                         Spacer()
                         if model.areGamesLoaded(profile) {
-                            Text("\(filteredGames.count) games")
+                            Text("\(snapshot.filteredCount) games")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -125,14 +155,14 @@ struct GameListView: View {
             // Games grouped by month, newest first; months are collapsed
             // until the user picks one (one open at a time).
             Section {
-                if filteredGames.isEmpty, !searchQuery.isEmpty || resultFilter != nil {
+                if snapshot.filteredCount == 0, !searchQuery.isEmpty || resultFilter != nil {
                     Text(searchQuery.isEmpty
                          ? "No games match this result."
                          : "No games match “\(searchQuery.trimmingCharacters(in: .whitespaces))”.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(groupedGames, id: \.header) { group in
+                ForEach(snapshot.groups, id: \.header) { group in
                     Button {
                         withAnimation(.default) {
                             expandedMonth = expandedMonth == group.header ? nil : group.header
@@ -169,12 +199,12 @@ struct GameListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchQuery, placement: .navigationBarDrawer(displayMode: .automatic),
                     prompt: "Search by opponent name")
-        // A single month needs no tapping: expand it automatically, whether
-        // it is already loaded or still arriving.
-        .onAppear { expandIfSingleMonth() }
-        .onChange(of: games.count) { _ in expandIfSingleMonth() }
-        .onChange(of: searchQuery) { _ in expandIfSingleMonth() }
-        .onChange(of: resultFilter) { _ in expandIfSingleMonth() }
+        // The snapshot fills in on appear and whenever its inputs change;
+        // expandIfSingleMonth rides along inside refreshSnapshot.
+        .onAppear { refreshSnapshot() }
+        .onChange(of: snapshotKey) { _ in refreshSnapshot() }
+        .onChange(of: searchQuery) { _ in refreshSnapshot() }
+        .onChange(of: resultFilter) { _ in refreshSnapshot() }
         .refreshable {
             await model.syncProfile(profile)
         }
@@ -183,11 +213,11 @@ struct GameListView: View {
     /// Games bucketed by calendar month (newest month first), preserving the
     /// newest-first order within each bucket. Games without an end time
     /// collect under "Undated" at the bottom.
-    private var groupedGames: [(header: String, games: [GameRecord])] {
+    private func bucketByMonth(_ games: [GameRecord]) -> [(header: String, games: [GameRecord])] {
         let calendar = Calendar.current
         var buckets: [Date: [GameRecord]] = [:]
         var undated: [GameRecord] = []
-        for game in filteredGames {
+        for game in games {
             guard let end = game.endTime else {
                 undated.append(game)
                 continue
@@ -211,8 +241,8 @@ struct GameListView: View {
     }()
 
     private func expandIfSingleMonth() {
-        if expandedMonth == nil, groupedGames.count == 1 {
-            expandedMonth = groupedGames[0].header
+        if expandedMonth == nil, snapshot.groups.count == 1 {
+            expandedMonth = snapshot.groups[0].header
         }
     }
 
@@ -231,34 +261,26 @@ struct GameListView: View {
         HStack(spacing: 10) {
             // Tapping a pill filters the list to that result (tap again to
             // clear).
-            StatPill(text: "\(profileColorWins)W", color: .green,
+            // The profile's own W/D/L among the searched games: the counts
+            // follow the search text but NOT the result filter (the pills
+            // toggle that filter themselves and must stay switchable),
+            // which refreshSnapshot mirrors in the snapshot.
+            StatPill(text: "\(snapshot.wins)W", color: .green,
                      selected: resultFilter == .wins) { toggleResultFilter(.wins) }
-            StatPill(text: "\(profileColorDraws)D", color: .secondary,
+            StatPill(text: "\(snapshot.draws)D", color: .secondary,
                      selected: resultFilter == .draws) { toggleResultFilter(.draws) }
-            StatPill(text: "\(profileColorLosses)L", color: .red,
+            StatPill(text: "\(snapshot.losses)L", color: .red,
                      selected: resultFilter == .losses) { toggleResultFilter(.losses) }
             // Games whose result the app could not classify (in-progress or
             // exotic variant ends) keep W+D+L honest: they always sum to the
             // total with this bucket.
-            if profileColorOther > 0 {
-                StatPill(text: "\(profileColorOther)?", color: .secondary,
+            if snapshot.other > 0 {
+                StatPill(text: "\(snapshot.other)?", color: .secondary,
                          selected: resultFilter == .other) { toggleResultFilter(.other) }
             }
             Spacer()
         }
     }
-
-    /// Games not counted as a win, draw, or loss.
-    private var profileColorOther: Int {
-        max(0, searchedGames.count - profileColorWins - profileColorDraws - profileColorLosses)
-    }
-
-    // The profile's own W/D/L among the searched games. The count follows
-    // the search text but NOT the result filter: the pills toggle that
-    // filter themselves, and their counts must stay switchable.
-    private var profileColorWins: Int { searchedGames.filter(isWin).count }
-    private var profileColorDraws: Int { searchedGames.filter(isDraw).count }
-    private var profileColorLosses: Int { searchedGames.filter(isLoss).count }
 }
 
 private struct StatPill: View {

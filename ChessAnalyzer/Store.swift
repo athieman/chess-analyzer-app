@@ -120,6 +120,51 @@ actor Store {
         try data.write(to: directory.appendingPathComponent(fileName(for: gameId)), options: .atomic)
     }
 
+    /// Delete analysis files that a different engine build produced
+    /// (their `engineInfo` stamp differs) or that are older than `maxAge`
+    /// seconds by file modification time. Runs at launch so caches that are
+    /// logically invalidated still occupy disk forever otherwise. Returns
+    /// the number of files removed.
+    func pruneAnalyses(engineStamp: String, maxAge: TimeInterval) -> Int {
+        let root = baseURL.appendingPathComponent("analysis", isDirectory: true)
+        guard let platformDirs = try? FileManager.default.contentsOfDirectory(
+            at: root, includingPropertiesForKeys: nil
+        ) else { return 0 }
+        var removed = 0
+        let now = Date().timeIntervalSince1970
+        for platformDir in platformDirs {
+            guard let userDirs = try? FileManager.default.contentsOfDirectory(
+                at: platformDir, includingPropertiesForKeys: nil
+            ) else { continue }
+            for userDir in userDirs {
+                guard let files = try? FileManager.default.contentsOfDirectory(
+                    at: userDir, includingPropertiesForKeys: [.contentModificationDateKey]
+                ) else { continue }
+                for url in files where url.pathExtension == "json" {
+                    var stale = false
+                    if let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
+                       let modified = values.contentModificationDate,
+                       now - modified.timeIntervalSince1970 > maxAge {
+                        stale = true
+                    }
+                    if !stale, let data = try? Data(contentsOf: url),
+                       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                       let info = object["engineInfo"] as? String {
+                        // Same rule as GameAnalysis.isStaleForBuild: the
+                        // stamp is everything before the '/' separator.
+                        let stamp = info.split(separator: "/", maxSplits: 1).first.map(String.init) ?? ""
+                        stale = stamp != engineStamp
+                    }
+                    if stale {
+                        try? FileManager.default.removeItem(at: url)
+                        removed += 1
+                    }
+                }
+            }
+        }
+        return removed
+    }
+
     func deleteProfileData(platform: Platform, username: String) throws {
         for directory in [gamesDirectory(platform: platform, username: username),
                           analysisDirectory(platform: platform, username: username)] {
