@@ -32,7 +32,7 @@ struct PlayView: View {
         /// as deep as its 5-second budget allows.
         var maxDepth: UInt32? {
             switch self {
-            case .casual: return 3
+            case .casual: return 2
             case .club: return 6
             case .strong: return nil
             }
