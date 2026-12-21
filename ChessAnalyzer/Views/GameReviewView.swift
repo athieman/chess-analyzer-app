@@ -1,53 +1,8 @@
 import SwiftUI
 
-/// A game replayed through the Rust engine: UCI moves paired with their SAN,
-/// the position FENs, and any replay error.
-private struct ReplayOutcome {
-    var moves: [(uci: String, san: String)]
-    var fens: [String]
-    var errorMessage: String?
-}
-
-/// A move played outside the game's main line — either beyond the game's
-/// final position or branched off mid-game. Steps form one linear line that
-/// diverges from the game at `GameReviewView.explorationRoot`.
-private struct ExplorationStep: Identifiable {
-    let id = UUID()
-    let uci: String
-    let san: String
-    /// Position after this move.
-    let fen: String
-    /// Engine suggestion at this position (nil while searching).
-    var bestUci: String?
-    var bestSan: String?
-    /// Engine result for this step's position (nil while searching), in the
-    /// raw search-score form `classifyExploredMove` expects.
-    var evalScore: Int32?
-    var evalMate: Int32?
-    /// chess.com-style classification of the move that led here, computed
-    /// like a real game move once both neighbouring evaluations are known.
-    var classification: MoveClassification?
-}
-
-/// The engine's evaluation of the position an explored line branches off
-/// from, so the first explored move can be classified.
-private struct RootEval {
-    let root: Int
-    let score: Int32
-    let mate: Int32
-    let best: String?
-}
-
-/// One "find the better move" practice session, paused at a bad move.
-struct TrainingSession: Equatable {
-    /// 1-based ply of the bad move being reviewed.
-    var ply: Int
-    enum Phase: Equatable {
-        case asking(userMove: String?)
-        case result(userMove: String, correct: Bool)
-    }
-    var phase: Phase = .asking(userMove: nil)
-}
+// Supporting types (ReplayOutcome, ExplorationStep, RootEval,
+// TrainingSession) live in GameReview/GameReviewModels.swift; the move
+// strip and training panel in their own files under GameReview/.
 
 struct GameReviewView: View {
     @EnvironmentObject private var model: AppModel
@@ -616,100 +571,18 @@ struct GameReviewView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func plyLabel(_ ply: Int) -> String {
-        let moveNumber = (ply + 1) / 2
-        return ply % 2 == 1 ? "\(moveNumber)." : "\(moveNumber)…"
-    }
-
     /// Two rows: the game's main line on top, and — when the user has played
     /// moves that were not actually played — the explored line below it.
     private var moveStrip: some View {
-        ScrollViewReader { proxy in
-            VStack(alignment: .leading, spacing: 2) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        moveChip(ply: 0, label: "1", san: nil)
-                        ForEach(Array(moves.enumerated()), id: \.offset) { index, move in
-                            moveChip(
-                                ply: index + 1,
-                                label: plyLabel(index + 1),
-                                san: move.san
-                            )
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                if let root = explorationRoot, !exploration.isEmpty {
-                    // The explored line, one row below the game tree.
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            // Branch marker: tapping returns to the game
-                            // position the explored line diverges from.
-                            Button {
-                                jump(to: root)
-                            } label: {
-                                Text("↪ \(plyLabel(root))")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Theme.accent)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 4)
-                            }
-                            .buttonStyle(.plain)
-                            ForEach(Array(exploration.enumerated()), id: \.element.id) { index, step in
-                                lineChip(index: index + 1, step: step, root: root)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-            }
-            .onChange(of: ply) { newValue in
-                withAnimation(.default) { proxy.scrollTo(newValue, anchor: .center) }
-            }
-            .onChange(of: linePly) { newValue in
-                withAnimation(.default) {
-                    if let newValue { proxy.scrollTo("line\(newValue)", anchor: .center) }
-                }
-            }
-        }
-    }
-
-    private func moveChip(ply: Int, label: String, san: String?) -> some View {
-        let assessment = san == nil ? nil : assessment(at: ply)
-        let isCurrent = linePly == nil && ply == self.ply
-        return Button {
-            jump(to: ply)
-        } label: {
-            chipLabel(label: label, san: san ?? "·", dotColor: assessment?.classification?.tint, isCurrent: isCurrent)
-        }
-        .buttonStyle(.plain)
-        .id(ply)
-    }
-
-    /// A chip on the explored-line row; classification dots come from the
-    /// explored move's own classification.
-    private func lineChip(index: Int, step: ExplorationStep, root: Int) -> some View {
-        Button {
-            jumpToLine(index)
-        } label: {
-            chipLabel(label: plyLabel(root + index), san: step.san, dotColor: step.classification?.tint, isCurrent: linePly == index)
-        }
-        .buttonStyle(.plain)
-        .id("line\(index)")
-    }
-
-    private func chipLabel(label: String, san: String, dotColor: Color?, isCurrent: Bool) -> some View {
-        VStack(spacing: 2) {
-            Text(label).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-            Text(san).font(.caption.weight(.semibold))
-            Circle()
-                .fill(dotColor ?? Color.clear)
-                .frame(width: 6, height: 6)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .background(isCurrent ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+        GameReviewMoveStrip(
+            moves: moves,
+            ply: $ply,
+            linePly: $linePly,
+            exploration: exploration,
+            explorationRoot: explorationRoot,
+            assessmentAt: { assessment(at: $0) },
+            jump: { jump(to: $0) },
+            jumpToLine: { jumpToLine($0) })
     }
 
     private var transport: some View {
@@ -775,74 +648,15 @@ struct GameReviewView: View {
 
     // MARK: Training panel
 
-    @ViewBuilder
     private func trainingPanel(_ session: TrainingSession) -> some View {
         let assessment = assessment(at: session.ply)
-        // Precompute the display strings: interpolated optional-chained
-        // expressions inside the view builder exceed the type checker's
-        // patience otherwise.
-        let bestDisplay = assessment.flatMap(\.bestSan)
-        let playedDisplay = assessment.flatMap(\.san)
-        VStack(alignment: .leading, spacing: 10) {
-            switch session.phase {
-            case .asking:
-                Label("Try to find a better move.", systemImage: "figure.wave")
-                    .font(.headline)
-                Text(trainingQuestionText(session, assessment))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-            case .result(let userMove, let correct):
-                if correct {
-                    HStack(spacing: 8) {
-                        Text(celebrate ? "🎉" : "🎯")
-                            .font(.largeTitle)
-                            .scaleEffect(celebrate ? 1.15 : 1.0)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Great find — \(bestDisplay ?? userMove) is best!")
-                                .font(.headline)
-                            Text("You spotted the improvement over \(playedDisplay ?? "?").")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .animation(.spring(duration: 0.45), value: celebrate)
-                } else {
-                    Label("Not quite", systemImage: "xmark.octagon")
-                        .font(.headline)
-                        .foregroundStyle(.orange)
-                    Text("You played \(userMove); the best move was \(bestDisplay ?? "?").")
-                        .font(.subheadline)
-                }
-                if let explanation = assessment?.explanation ?? fallbackExplanation(assessment) {
-                    Text(explanation)
-                        .font(.subheadline)
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-                }
-
-            }
-
-            HStack {
-                if case .asking = session.phase {
-                    Button("Skip") { endTraining(advance: true) }
-                        .font(.subheadline)
-                } else {
-                    Spacer()
-                    Button {
-                        endTraining(advance: true)
-                    } label: {
-                        Text("Continue").bold()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .font(.subheadline)
-                }
-            }
-        }
-        .padding(14)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.25), lineWidth: 1))
+        return TrainingPanelView(
+            session: session,
+            celebrate: celebrate,
+            assessment: assessment,
+            questionText: trainingQuestionText(session, assessment),
+            onSkip: { endTraining(advance: true) },
+            onContinue: { endTraining(advance: true) })
     }
 
     private func classificationSuffix(_ assessment: MoveAssessment?) -> String {
@@ -868,12 +682,6 @@ struct GameReviewView: View {
     private func moverName(_ ply: Int) -> String {
         let color = ply % 2 == 1 ? "White" : "Black"
         return color == "White" ? game.white : game.black
-    }
-
-    /// Generic explanation when the engine didn't precompute one.
-    private func fallbackExplanation(_ assessment: MoveAssessment?) -> String? {
-        guard let bestSan = assessment?.bestSan else { return nil }
-        return "The engine's top choice here is \(bestSan)."
     }
 
     // MARK: Loading
