@@ -11,6 +11,12 @@ import Foundation
 /// documented rate limit); HTTP 429/5xx responses are retried with
 /// backoff and honour `Retry-After` as a safety net.
 struct ChessComService {
+    /// Injectable for tests (mock URLProtocol session); production uses the
+    /// shared session.
+    var session: URLSession = .shared
+    /// Multiplies retry backoff sleeps so tests do not wait real seconds.
+    var retryDelayScale: Double = 1
+
     enum ServiceError: LocalizedError {
         case notFound(String)
         case http(Int)
@@ -244,8 +250,8 @@ struct ChessComService {
         // chess.com serves both under load and one bad response used to
         // abort whole downloads.
         for attempt in 0..<4 {
-            if delayNs > 0 { try await Task.sleep(nanoseconds: delayNs) }
-            let (data, response) = try await URLSession.shared.data(for: request)
+            if delayNs > 0 { try await Task.sleep(nanoseconds: UInt64(Double(delayNs) * retryDelayScale)) }
+            let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
             last = (data, HTTPResponse(statusCode: http.statusCode))
 

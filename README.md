@@ -84,18 +84,22 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessAnalyzerTests** (76 tests) — pure logic: capture walking (en
+- **ChessAnalyzerTests** (110 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification and repertoire grouping from the
   player's perspective, evaluation-bar maths, end-of-game wording, export
-  formatting, and analysis-speed resolution.
-- **ChessAnalyzerUITests** (7 journeys) — the real app, launched on the
+  formatting, and analysis-speed resolution — plus the platform services
+  against a mocked transport (profile parsing, NDJSON/archive game streams,
+  429/5xx retry policies, fetch strategies) and the store (round-trips,
+  corruption tolerance, backup export/import).
+- **ChessAnalyzerUITests** (10 journeys) — the real app, launched on the
   simulator and tapped like a user would: home screen, account page and
   its bottom tabs, Analyze All (start → progress → cancel), a game review
   whose analysis starts on its own, a full move against Stockfish, a
-  Repertoire drill-down into an opening's games, and a solved puzzle.
-  Self-seeding (`SEED_TEST_DATA`) and network-free (`SKIP_NETWORK_SYNC`);
-  run against the TEST simulator only.
+  Repertoire drill-down, a solved puzzle, a drag-and-drop move, a training
+  pause with the game-end dialog and post-game exploration, and a
+  promotion pick. Self-seeding (`SEED_TEST_DATA`) and network-free
+  (`SKIP_NETWORK_SYNC`); run against the TEST simulator only.
 
 Run with Cmd+U in Xcode, or:
 
@@ -105,8 +109,9 @@ xcodebuild test -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
   -derivedDataPath /tmp/ca-test
 ```
 
-The engine's own Rust suite (`cargo test` in the engine repo, ~200 tests)
-runs in GitHub CI on every push (`.github/workflows/ci.yml`).
+The engine's own Rust suite (`cargo test` in the engine repo, ~110 tests)
+runs in GitHub CI on every push (`.github/workflows/ci.yml`); this repo's
+workflow builds the engine and runs both test targets on every push.
 
 ## Deploying
 

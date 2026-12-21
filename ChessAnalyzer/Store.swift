@@ -102,7 +102,33 @@ actor Store {
             endTime: Date(timeIntervalSinceReferenceDate: 755_300_000),
             pgnMoves: ["e4", "d5", "exd5", "c6", "dxc6", "Nxc6", "Bc4", "e5"],
             endReason: "resigned")
-        try? saveGames(platform: .chesscom, username: "testuser", [scholarsMate, scandinavian])
+        // The player (White) hangs the queen by ignoring the attack — the
+        // engine's fixture test proves this classifies as a blunder, so the
+        // training-pause journey can rely on the pause firing.
+        let queenHang = GameRecord(
+            id: "ui-test-queen-hang", platform: .chesscom,
+            url: "https://www.chess.com/game/live/3",
+            white: "testuser", black: "opponent",
+            whiteRating: 1777, blackRating: 1888,
+            result: .blackWin, timeControl: "600+0",
+            endTime: Date(timeIntervalSinceReferenceDate: 755_400_000),
+            pgnMoves: ["e4", "e5", "Qh5", "Nf6", "Nc3"],
+            endReason: "resigned")
+        // A sparse position with a pawn one step from promotion, for the
+        // promotion-picker journey (the explored line branches off it).
+        let promotionGame = GameRecord(
+            id: "ui-test-promotion", platform: .chesscom,
+            url: "https://www.chess.com/game/live/4",
+            white: "testuser", black: "opponent",
+            whiteRating: 1999, blackRating: 1999,
+            result: .whiteWin, timeControl: "600+0",
+            endTime: Date(timeIntervalSinceReferenceDate: 755_500_000),
+            startFen: "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
+            pgnMoves: ["Kf1", "Kd7", "a8=Q"],
+            endReason: "resigned")
+        try? saveGames(
+            platform: .chesscom, username: "testuser",
+            [scholarsMate, scandinavian, queenHang, promotionGame])
 
         // One deterministic practice puzzle so the Puzzles journey is a real
         // solve, not just a screen render: back-rank mate in one (Ra8#) for

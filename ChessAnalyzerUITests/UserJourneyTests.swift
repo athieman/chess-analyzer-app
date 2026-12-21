@@ -3,7 +3,8 @@ import XCTest
 /// User-journey tests: the real app launches on the simulator and gets
 /// tapped the way a person would — home screen, account page, the bottom
 /// tabs, a game review with its analysis, a full move against Stockfish,
-/// a Repertoire drill-down, and a solved puzzle.
+/// a Repertoire drill-down, a solved puzzle, a drag-and-drop move, a
+/// training pause with the game-end dialog, and a promotion pick.
 ///
 /// The tests are self-contained: SEED_TEST_DATA makes the app reset and
 /// seed its own store (one account, two short legal games) on every
@@ -296,5 +297,134 @@ final class UserJourneyTests: XCTestCase {
 
         XCTAssertTrue(text("Great find").waitForExistence(timeout: 10),
                       "the mating move should be recognized as the best move")
+    }
+
+    /// Press-drag a piece from one square to another (the piece follows the
+    /// drag; the drop plays the move).
+    private func dragSquare(_ from: String, to: String) {
+        let source = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@", from)).firstMatch
+        let destination = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@", to)).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "square \(from) should exist")
+        XCTAssertTrue(destination.waitForExistence(timeout: 5), "square \(to) should exist")
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.4,
+                   thenDragTo: destination.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+    }
+
+    func testDragAndDropMoveAgainstStockfish() {
+        tapButtonReachingIt("Play vs Stockfish")
+        let start = app.buttons["Start game"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["Your move"].waitForExistence(timeout: 15))
+
+        // Drag the e-pawn two squares instead of tap-tap.
+        dragSquare("square-e2", to: "square-e4")
+
+        // The move played and Stockfish answered: the turn comes back.
+        let yourMove = app.staticTexts["Your move"]
+        let thinking = app.staticTexts["thinking…"]
+        if thinking.waitForExistence(timeout: 3) {
+            XCTAssertTrue(yourMove.waitForExistence(timeout: 30),
+                          "Stockfish should reply after the dragged move")
+        } else {
+            XCTAssertTrue(yourMove.exists, "Stockfish should have replied")
+        }
+    }
+
+    func testTrainingPauseEndDialogAndExploration() {
+        openAccount()
+
+        // The queen-hang game (ratings 1777/1888): the player blunders on
+        // move 5; playback must pause and ask for the improvement.
+        let row = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] '1777'")).firstMatch
+        if !row.waitForExistence(timeout: 5) {
+            let month = app.buttons.matching(
+                NSPredicate(format: "label CONTAINS[c] '2024'")).firstMatch
+            XCTAssertTrue(month.waitForExistence(timeout: 10))
+            month.tap()
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the queen-hang game should be listed")
+        row.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["square-e1"].waitForExistence(timeout: 15),
+                      "the review board should appear")
+
+        // Start playback. The blunder is the game's LAST move, so arriving
+        // there fires both the end-of-game dialog and (once the blunder's
+        // evaluation lands) the training pause. Dismiss the dialog first.
+        let play = app.buttons["transport-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        play.tap()
+
+        let ok = app.buttons.matching(NSPredicate(format: "label == 'OK'")).firstMatch
+        XCTAssertTrue(ok.waitForExistence(timeout: 45),
+                      "reaching the end should present the game-end dialog")
+        XCTAssertTrue(app.alerts.matching(
+            NSPredicate(format: "label CONTAINS[c] 'wins by resignation'")).firstMatch.exists
+            || text("wins by resignation").exists,
+            "the dialog should say how the game ended")
+        ok.tap()
+
+        // The pause on the blunder asks for the improvement.
+        let question = text("Try to find a better move")
+        XCTAssertTrue(question.waitForExistence(timeout: 30),
+                      "playback should pause on the blunder and ask for the improvement")
+        XCTAssertTrue(text("You just played Nc3").exists,
+                      "the pause should name the player's own move")
+        let skip = app.buttons["Skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
+
+        // Past the end: play a move that was never played (knight takes the
+        // queen) — it branches into the explored line.
+        tapSquare("square-f6")
+        tapSquare("square-h5")
+        // The explored line's branch marker is a BUTTON whose label
+        // contains "↪" (its inner Text is not a separate static-text node).
+        let branch = app.buttons.matching(NSPredicate(format: "label CONTAINS '↪'")).firstMatch
+        XCTAssertTrue(branch.waitForExistence(timeout: 10),
+                      "the explored move should appear as a line below the game tree")
+    }
+
+    func testPromotionPickerInExploration() {
+        openAccount()
+
+        // The promotion game (both rated 1999) starts from a position with
+        // a pawn one step from queuing.
+        let row = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] '1999'")).firstMatch
+        if !row.waitForExistence(timeout: 5) {
+            let month = app.buttons.matching(
+                NSPredicate(format: "label CONTAINS[c] '2024'")).firstMatch
+            XCTAssertTrue(month.waitForExistence(timeout: 10))
+            month.tap()
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the promotion game should be listed")
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["square-e1"].waitForExistence(timeout: 15))
+
+        // Branch off the game with king moves (the game's own moves are
+        // Kf1/Kd7; play different ones so both branch), then push the pawn.
+        tapSquare("square-e1")
+        tapSquare("square-d1")
+        tapSquare("square-e8")
+        tapSquare("square-d8")
+        tapSquare("square-a7")
+        tapSquare("square-a8")
+
+        // Four promotion candidates share the move: the picker must appear.
+        XCTAssertTrue(text("Promote to:").waitForExistence(timeout: 10),
+                      "promoting should ask which piece")
+        let queen = app.buttons["promote-q"]
+        XCTAssertTrue(queen.waitForExistence(timeout: 5))
+        queen.tap()
+
+        let branch = app.buttons.matching(NSPredicate(format: "label CONTAINS '↪'")).firstMatch
+        XCTAssertTrue(branch.waitForExistence(timeout: 10),
+                      "the promoted move should join the explored line")
     }
 }

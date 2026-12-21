@@ -4,16 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    # The UI journeys are slow (a booted simulator through seven app
-    # launches); run them nightly and on demand, not on every push.
-    - cron: '37 6 * * *'
   workflow_dispatch:
 
 jobs:
   build-and-unit-tests:
     name: Build + unit tests
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       ENGINE_REPO: ${{ github.workspace }}/chess-analyzer-engine
       SF_SRC: ${{ github.workspace }}/stockfish-19
@@ -98,9 +94,8 @@ jobs:
             -only-testing:ChessAnalyzerTests
 
   ui-journeys:
-    name: UI journeys (nightly)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-14
+    name: UI journeys
+    runs-on: macos-15
     env:
       ENGINE_REPO: ${{ github.workspace }}/chess-analyzer-engine
       SF_SRC: ${{ github.workspace }}/stockfish-19

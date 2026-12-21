@@ -574,27 +574,29 @@ struct GameReviewView: View {
 
     private var transport: some View {
         HStack(spacing: 28) {
-            transportButton("backward.end.fill", disabled: autoPlaying) { jump(to: 0) }
-            transportButton("backward.fill", disabled: autoPlaying) { step(by: -1) }
+            transportButton("backward.end.fill", id: "transport-first", disabled: autoPlaying) { jump(to: 0) }
+            transportButton("backward.fill", id: "transport-prev", disabled: autoPlaying) { step(by: -1) }
             // While a training pause is up, playback is halted: show play, and
             // pressing it dismisses the pause and resumes the game.
-            transportButton(transportShowsPause ? "pause.fill" : "play.fill") { toggleAutoPlay() }
+            transportButton(transportShowsPause ? "pause.fill" : "play.fill", id: "transport-play") { toggleAutoPlay() }
                 .foregroundStyle(transportShowsPause ? Color.accentColor : Color.primary)
-            transportButton("forward.fill", disabled: autoPlaying) { step(by: 1) }
-            transportButton("forward.end.fill", disabled: autoPlaying) { jump(to: moves.count) }
+            transportButton("forward.fill", id: "transport-next", disabled: autoPlaying) { step(by: 1) }
+            transportButton("forward.end.fill", id: "transport-last", disabled: autoPlaying) { jump(to: moves.count) }
 
         }
         .font(.title3)
         .padding(.vertical, 4)
     }
 
-    private func transportButton(_ symbol: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
+    private func transportButton(_ symbol: String, id: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Stable handles for the UI journeys (icon-only buttons).
+        .accessibilityIdentifier(id)
         .disabled(disabled)
     }
 
@@ -884,7 +886,10 @@ struct GameReviewView: View {
         legalTargets = []
         celebrate = false
         if advance {
-            ply += 1
+            // Clamped: a pause on the game's LAST move must not walk past
+            // the end, or the end-of-game dialog check (ply == moves.count)
+            // never fires and the review sits past the final position.
+            ply = min(ply + 1, moves.count)
         }
     }
 
@@ -1092,12 +1097,27 @@ struct GameReviewView: View {
     /// with the mover's piece art. SAN's trailing piece letter is always
     /// uppercase, so the side — and thus the art's color — comes from the
     /// position's side to move.
+    /// The promotion piece of a SAN move: the letter after '=', which stays
+    /// correct when the SAN carries a check/mate mark ("a8=Q+" -> Q). The
+    /// trailing character of the SAN does NOT — it would be "+" there.
+    private static func promotionPiece(of san: String) -> Character {
+        if let eq = san.firstIndex(of: "=") {
+            let after = san.index(after: eq)
+            if after < san.endIndex {
+                let c = san[after].uppercased().first
+                if let c, "QRBN".contains(c) { return c }
+            }
+        }
+        return Character("Q")
+    }
+
     @ViewBuilder
     private func promotionPicker(_ pending: PendingPromotion) -> some View {
         let order = ["q", "r", "b", "n"]
         let blackToMove = Fen.sideToMove(currentFen) == "b"
         let sorted = pending.options.sorted {
-            (order.firstIndex(of: String($0.san.suffix(1))) ?? 9) < (order.firstIndex(of: String($1.san.suffix(1))) ?? 9)
+            (order.firstIndex(of: String(GameReviewView.promotionPiece(of: $0.san)).lowercased()) ?? 9)
+                < (order.firstIndex(of: String(GameReviewView.promotionPiece(of: $1.san)).lowercased()) ?? 9)
         }
         HStack(spacing: 14) {
             Text("Promote to:")
@@ -1110,7 +1130,7 @@ struct GameReviewView: View {
                         Circle()
                             .fill(Color.white.opacity(0.16))
                         ChessPieceShape(piece: {
-                            let letter = Character(String(move.san.suffix(1)))
+                            let letter = GameReviewView.promotionPiece(of: move.san)
                             return blackToMove ? Character(String(letter).lowercased()) : letter
                         }())
                             .padding(3)
@@ -1118,6 +1138,9 @@ struct GameReviewView: View {
                     .frame(width: 34, height: 34)
                 }
                 .buttonStyle(.plain)
+                // Stable handle for the UI journeys (icon-only buttons).
+                .accessibilityIdentifier(
+                    "promote-\(String(GameReviewView.promotionPiece(of: move.san)).lowercased())")
             }
             Button {
                 pendingPromotion = nil

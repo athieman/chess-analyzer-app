@@ -14,12 +14,20 @@ struct LichessService {
     ]
 
     /// Normalize a Lichess `status` to the shared end-of-game reason keys.
+    ///
+    /// The live API's status vocabulary (verified against real streams):
+    /// `resign`, `mate`, `outoftime`, `draw`, `stalemate`, `noStart`,
+    /// `variantEnd`, plus the rarer agreed/repetition/… ends. The older
+    /// spellings ("checkmated"/"resigned"/"timeout") never actually appear
+    /// in Lichess streams — games ended by mate, resignation, or the flag
+    /// used to come through with no end reason at all.
     static func endReasonFromStatus(_ status: String?) -> String? {
         guard let status else { return nil }
         switch status {
-        case "checkmated": return "checkmate"
-        case "resigned": return "resigned"
-        case "timeout": return "timeout"
+        case "mate", "checkmated": return "checkmate"
+        case "resign", "resigned": return "resigned"
+        case "outoftime", "timeout": return "timeout"
+        case "noStart": return "aborted"
         case "lose", "abandoned": return "abandoned"
         case "stalemate": return "stalemate"
         case "agreed": return "agreement"
@@ -48,6 +56,12 @@ struct LichessService {
     }
 
     static let apiBase = "https://lichess.org"
+
+    /// Injectable for tests (mock URLProtocol session); production uses the
+    /// shared session.
+    var session: URLSession = .shared
+    /// Multiplies retry backoff sleeps so tests do not wait real seconds.
+    var retryDelayScale: Double = 1
 
     private static let isoWithFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -90,7 +104,7 @@ struct LichessService {
     func profile(username: String) async throws -> (name: String, createdAt: Date)? {
         var request = URLRequest(url: URL(string: "\(Self.apiBase)/api/user/\(username.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? username)")!)
         request.setValue("chess-analyzer-app/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
         switch http.statusCode {
         case 200:
@@ -133,13 +147,13 @@ struct LichessService {
         // instead of the NDJSON stream we parse.
         request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
         if http.statusCode == 429 {
             // One polite retry after the requested delay.
             let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) } ?? 5
-            try await Task.sleep(nanoseconds: UInt64(retryAfter) * 1_000_000_000)
-            let (retryData, retryResponse) = try await URLSession.shared.data(for: request)
+            try await Task.sleep(nanoseconds: UInt64(Double(retryAfter) * retryDelayScale) * 1_000_000_000)
+            let (retryData, retryResponse) = try await session.data(for: request)
             guard let retryHttp = retryResponse as? HTTPURLResponse else { throw ServiceError.http(-1) }
             guard retryHttp.statusCode == 200 else { throw ServiceError.http(retryHttp.statusCode) }
             return Self.parseGamesNDJSON(retryData)
