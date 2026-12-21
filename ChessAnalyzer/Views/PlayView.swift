@@ -59,6 +59,9 @@ struct PlayView: View {
     @State private var showSetup = true
     @State private var selectedSquare: String? = nil
     @State private var legalTargets: [String] = []
+    /// Promotion awaiting a piece choice (queen, rook, bishop, knight all
+    /// share the four-square prefix).
+    @State private var pendingPromotion: [EngineMove] = []
 
     private var fen: String { historyFens.last ?? Fen.startpos }
     private var sideToMove: String { Fen.sideToMove(fen) }
@@ -76,6 +79,9 @@ struct PlayView: View {
                 onSquareTap: handleTap,
                 onSquareDrag: handleDrag)
                 .aspectRatio(1, contentMode: .fit)
+            if !pendingPromotion.isEmpty {
+                promotionPicker
+            }
             controls
         }
         .padding()
@@ -214,6 +220,7 @@ struct PlayView: View {
         thinking = false
         selectedSquare = nil
         legalTargets = []
+        pendingPromotion = []
         let seconds = clockPreset.seconds ?? 0
         timeLeft = ["w": seconds, "b": seconds]
         if playerColor == "b" {
@@ -238,6 +245,7 @@ struct PlayView: View {
         outcome = nil
         selectedSquare = nil
         legalTargets = []
+        pendingPromotion = []
         syncEngine()
         // Defensive: if the landing position is not the player's turn (e.g.
         // undoing before Black's first reply), let the engine play on.
@@ -342,9 +350,61 @@ struct PlayView: View {
         legalTargets = []
         syncEngine()
         let prefix = from + to
-        guard let chosen = engine.legalMovesDetailed().first(where: { $0.uci.hasPrefix(prefix) }) else { return }
-        // Promotions: default to queen unless the target square list shows
-        // another piece (a tap on the piece letter is out of scope here).
+        let candidates = engine.legalMovesDetailed()
+            .filter { $0.uci == prefix || $0.uci.hasPrefix(String(prefix.prefix(4))) }
+        if candidates.count > 1 {
+            // Promotion: ask which piece instead of defaulting.
+            pendingPromotion = candidates
+            return
+        }
+        guard let chosen = candidates.first else { return }
         finishPlayerMove(chosen.uci)
+    }
+
+    // MARK: Promotion picker
+
+    /// One button per legal promotion, drawn with the player's piece art
+    /// (SAN's trailing letter is always uppercase, so the color comes from
+    /// the player's side).
+    private var promotionPicker: some View {
+        let order = ["q", "r", "b", "n"]
+        let sorted = pendingPromotion.sorted {
+            (order.firstIndex(of: String($0.san.suffix(1))) ?? 9)
+                < (order.firstIndex(of: String($1.san.suffix(1))) ?? 9)
+        }
+        return HStack(spacing: 14) {
+            Text("Promote to:")
+                .font(.subheadline.weight(.medium))
+            ForEach(sorted, id: \.uci) { move in
+                Button {
+                    let uci = move.uci
+                    pendingPromotion = []
+                    finishPlayerMove(uci)
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                        ChessPieceShape(piece: promotionGlyph(move))
+                            .padding(3)
+                    }
+                    .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                pendingPromotion = []
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func promotionGlyph(_ move: EngineMove) -> Character {
+        let letter = Character(String(move.san.suffix(1)))
+        return playerColor == "b" ? Character(String(letter).lowercased()) : letter
     }
 }

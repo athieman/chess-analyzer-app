@@ -1272,11 +1272,13 @@ struct GameReviewView: View {
     }
 
     /// The promotion piece picker: one button per legal promotion, drawn
-    /// with the mover's piece art (the SAN's trailing piece letter gives
-    /// both the piece and the side).
+    /// with the mover's piece art. SAN's trailing piece letter is always
+    /// uppercase, so the side — and thus the art's color — comes from the
+    /// position's side to move.
     @ViewBuilder
     private func promotionPicker(_ pending: PendingPromotion) -> some View {
         let order = ["q", "r", "b", "n"]
+        let blackToMove = Fen.sideToMove(currentFen) == "b"
         let sorted = pending.options.sorted {
             (order.firstIndex(of: String($0.san.suffix(1))) ?? 9) < (order.firstIndex(of: String($1.san.suffix(1))) ?? 9)
         }
@@ -1290,7 +1292,10 @@ struct GameReviewView: View {
                     ZStack {
                         Circle()
                             .fill(Color.white.opacity(0.16))
-                        ChessPieceShape(piece: Character(String(move.san.suffix(1))))
+                        ChessPieceShape(piece: {
+                            let letter = Character(String(move.san.suffix(1)))
+                            return blackToMove ? Character(String(letter).lowercased()) : letter
+                        }())
                             .padding(3)
                     }
                     .frame(width: 34, height: 34)
