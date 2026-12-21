@@ -167,8 +167,16 @@ final class AppModel: ObservableObject {
     /// merge into). A profile absent from this set is still being read from
     /// disk at startup — or was just added with an empty store — and merging
     /// a fresh batch into an empty in-memory list would clobber the real
-    /// games.
-    private var loadedGameProfiles: Set<String> = []
+    /// games. Views use `areGamesLoaded(_:)` to show a loading state instead
+    /// of zeros while the startup read runs.
+    private(set) var loadedGameProfiles: Set<String> = []
+
+    /// Whether a profile's games are in memory (finished the startup disk
+    /// read, or added fresh). False only during the launch window while its
+    /// files are still being decoded.
+    func areGamesLoaded(_ profile: PlayerProfile) -> Bool {
+        loadedGameProfiles.contains(profile.id)
+    }
     @Published var syncStates: [String: SyncState] = [:] {
         didSet { updateIdleTimer() }
     }
@@ -217,8 +225,12 @@ final class AppModel: ObservableObject {
     func load() async {
         profiles = await store.loadProfiles()
         for profile in profiles {
-            games[profile.id] = await store.loadGames(platform: profile.platform, username: profile.username)
+            let loaded = await store.loadGames(platform: profile.platform, username: profile.username)
+            // Mark loaded before publishing the games: the views re-render
+            // on the `games` change and must already see the profile as
+            // loaded (never flashing the empty state).
             loadedGameProfiles.insert(profile.id)
+            games[profile.id] = loaded
         }
         restoreResumeRoute()
     }
@@ -370,7 +382,6 @@ final class AppModel: ObservableObject {
                     let page: [GameRecord]
                     do {
                         page = try await lichess.fetchGames(username: profile.username, since: cursor, max: 100)
-                        try await storeAndPublish(profile, page)
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {

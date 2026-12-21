@@ -75,14 +75,25 @@ struct GameListView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    statsLine
+                    // While the startup disk read runs, say so — an account
+                    // with thousands of games must not look like an empty one.
+                    if model.areGamesLoaded(profile) {
+                        statsLine
+                    } else {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Loading games…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     HStack(alignment: .firstTextBaseline) {
                         Button {
                             Task { await model.syncProfile(profile) }
                         } label: {
                             Label("Check for new games", systemImage: "arrow.triangle.2.circlepath")
                         }
-                        .disabled(isBusy)
+                        .disabled(isBusy || !model.areGamesLoaded(profile))
 
                         if isDownloadRunning {
                             Button("Cancel download", role: .destructive) {
@@ -90,9 +101,11 @@ struct GameListView: View {
                             }
                         }
                         Spacer()
-                        Text("\(filteredGames.count) games")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        if model.areGamesLoaded(profile) {
+                            Text("\(filteredGames.count) games")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .font(.subheadline)
 

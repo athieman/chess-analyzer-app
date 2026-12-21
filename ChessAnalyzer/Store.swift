@@ -60,21 +60,31 @@ actor Store {
         Self.slug(id) + ".json"
     }
 
-    func loadGames(platform: Platform, username: String) -> [GameRecord] {
+    /// All stored games, newest first. Files are read and decoded in
+    /// parallel: an archive-sized account is tens of thousands of small
+    /// JSON files, and decoding them one at a time took ten-plus seconds
+    /// on launch, during which the account page looked empty.
+    func loadGames(platform: Platform, username: String) async -> [GameRecord] {
         let directory = gamesDirectory(platform: platform, username: username)
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
         ) else {
             return []
         }
-        var games: [GameRecord] = []
-        for url in contents where url.pathExtension == "json" {
-            if let data = try? Data(contentsOf: url),
-               let game = try? JSONDecoder().decode(GameRecord.self, from: data) {
-                games.append(game)
+        let urls = contents.filter { $0.pathExtension == "json" }
+        return await withTaskGroup(of: GameRecord?.self) { group in
+            for url in urls {
+                group.addTask {
+                    guard let data = try? Data(contentsOf: url) else { return nil }
+                    return try? JSONDecoder().decode(GameRecord.self, from: data)
+                }
             }
+            var games: [GameRecord] = []
+            for await game in group {
+                if let game { games.append(game) }
+            }
+            return games.sorted { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
         }
-        return games.sorted { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
     }
 
     /// Save games, overwriting records with the same id.
