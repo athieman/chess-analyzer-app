@@ -5,6 +5,12 @@ struct ChessAnalyzerApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    /// UI tests launch with SKIP_NETWORK_SYNC=1 so the app never touches
+    /// the chess.com/Lichess APIs: the seeded test account is not a real
+    /// one, and a live sync would pull whatever the platform returns for it.
+    static let skipNetworkSync =
+        ProcessInfo.processInfo.environment["SKIP_NETWORK_SYNC"] == "1"
+
     var body: some Scene {
         WindowGroup {
             // The app is dark-themed: every iOS control (lists, pickers,
@@ -16,7 +22,7 @@ struct ChessAnalyzerApp: App {
                 .tint(Theme.accent)
                 .task { await model.load() }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active {
+                    if phase == .active, !Self.skipNetworkSync {
                         Task { await model.syncOnForeground() }
                     }
                 }

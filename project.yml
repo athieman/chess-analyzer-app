@@ -52,6 +52,21 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
 
+  # User-journey UI tests: the app launches for real and gets tapped like
+  # a user would. The tests seed their own data via the SEED_TEST_DATA
+  # launch hook and never touch the network (SKIP_NETWORK_SYNC). Run with
+  # -only-testing:ChessAnalyzerUITests.
+  ChessAnalyzerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ChessAnalyzerUITests
+    dependencies:
+      - target: ChessAnalyzer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
   # Unit tests for the app's pure logic (capture walking, SAN speech
   # conversion). Hosted in the app so tests can @testable import it; the
   # hobbesFFI header path is needed to resolve the app module's imports.
@@ -84,5 +99,6 @@ schemes:
       config: Debug
       targets:
         - ChessAnalyzerTests
+        - ChessAnalyzerUITests
     archive:
       config: Release

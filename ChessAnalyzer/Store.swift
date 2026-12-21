@@ -60,6 +60,59 @@ actor Store {
         Self.slug(id) + ".json"
     }
 
+    /// UI-test hook: when SEED_TEST_DATA=1, reset the store and write a
+    /// tiny synthetic library (one account, two short legal games) so the
+    /// UI tests start from a known state on EVERY launch. In-app seeding
+    /// (rather than an external script writing the container from the host)
+    /// is the only reliable option: which app container the test runner's
+    /// app uses can shift between xcodebuild runs. Production never sets
+    /// the variable.
+    func seedUITestDataIfNeeded() async {
+        guard ProcessInfo.processInfo.environment["SEED_TEST_DATA"] == "1" else { return }
+        try? FileManager.default.removeItem(at: baseURL)
+        try? FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
+
+        let profile = PlayerProfile(
+            platform: .chesscom,
+            username: "testuser",
+            displayName: "Test User",
+            addedAt: Date(timeIntervalSinceReferenceDate: 725_000_000),
+            gameCount: 2,
+            joinedAt: Date(timeIntervalSinceReferenceDate: 700_000_000))
+        try? saveProfiles([profile])
+
+        // Scholar's mate; the profile player is White and wins.
+        let scholarsMate = GameRecord(
+            id: "ui-test-scholars-mate", platform: .chesscom,
+            url: "https://www.chess.com/game/live/1",
+            white: "testuser", black: "opponent",
+            whiteRating: 1500, blackRating: 1600,
+            result: .whiteWin, timeControl: "600+0",
+            endTime: Date(timeIntervalSinceReferenceDate: 755_000_000),
+            pgnMoves: ["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7"],
+            endReason: "checkmate")
+        // Capture-rich Scandinavian line; the profile player is Black and
+        // wins. "e4 d5" from Black's side files under "1...d5".
+        let scandinavian = GameRecord(
+            id: "ui-test-scandinavian", platform: .chesscom,
+            url: "https://www.chess.com/game/live/2",
+            white: "opponent", black: "testuser",
+            whiteRating: 1500, blackRating: 1600,
+            result: .blackWin, timeControl: "600+0",
+            endTime: Date(timeIntervalSinceReferenceDate: 755_300_000),
+            pgnMoves: ["e4", "d5", "exd5", "c6", "dxc6", "Nxc6", "Bc4", "e5"],
+            endReason: "resigned")
+        try? saveGames(platform: .chesscom, username: "testuser", [scholarsMate, scandinavian])
+
+        // Also clear persisted navigation/sync state: a previous test that
+        // opened a game review leaves a resume route in UserDefaults, and
+        // the next launch would open ON the review instead of the home
+        // screen — the resume feature working exactly as designed, which is
+        // precisely why tests must not inherit it.
+        UserDefaults.standard.removeObject(forKey: "resumeReview")
+        UserDefaults.standard.removeObject(forKey: "pendingAnalyzeAllProfileIds")
+    }
+
     /// All stored games, newest first. Files are read and decoded in
     /// parallel: an archive-sized account is tens of thousands of small
     /// JSON files, and decoding them one at a time took ten-plus seconds

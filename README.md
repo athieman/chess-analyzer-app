@@ -76,9 +76,20 @@ polite pacing of a 100 ms pause per 10 games.
 
 ## Testing
 
-The `ChessAnalyzerTests` target covers the app's pure logic — capture
-walking (en passant both sides, promotion captures, castling, sorting) and
-the SAN → speech conversions — with 21 tests. Run with Cmd+U in Xcode or:
+Two test targets:
+
+- **ChessAnalyzerTests** (56 tests) — pure logic: capture walking (en
+  passant both sides, promotion captures, castling, sorting), SAN → speech
+  conversions, opening classification from the player's perspective,
+  export formatting, and analysis-speed resolution.
+- **ChessAnalyzerUITests** (5 journeys) — the real app, launched on the
+  simulator and tapped like a user would: home screen, account page and
+  its bottom tabs, Analyze All (start → progress → cancel), a game review
+  whose analysis starts on its own, and a full move against Hobbes.
+  Self-seeding (`SEED_TEST_DATA`) and network-free (`SKIP_NETWORK_SYNC`);
+  run against the TEST simulator only.
+
+Run with Cmd+U in Xcode, or:
 
 ```sh
 xcodebuild test -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \

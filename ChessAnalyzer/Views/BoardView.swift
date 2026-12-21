@@ -242,6 +242,9 @@ struct BoardView: View {
             }
         }
         .frame(width: size, height: size)
+        // Stable handle for UI tests (and assistive tech): every square is
+        // addressable as "square-e2" … "square-h1".
+        .accessibilityIdentifier("square-\(square)")
     }
 
     // MARK: Arrow

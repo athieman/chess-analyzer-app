@@ -289,6 +289,9 @@ final class AppModel: ObservableObject {
     // MARK: - Profiles
 
     func load() async {
+        // UI tests reset and seed the store on every launch (no-op in
+        // production — the env var is never set outside the test hook).
+        await store.seedUITestDataIfNeeded()
         profiles = await store.loadProfiles()
         // Read every profile's games concurrently; each loadGames call
         // parallelises its own file decodes, and the store actor serialises
