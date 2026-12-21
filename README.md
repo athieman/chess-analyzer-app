@@ -138,6 +138,22 @@ boundary — the Swift app is platform glue only (HTTP services, storage, UI):
 That keeps one implementation of the tricky logic (PGN parsing, loss maths,
 classification, explanations), unit-tested in the engine's Rust test suite.
 
+## What's new
+
+- **Play vs Hobbes** — play a full game against the engine (Casual,
+  Club, or Strong), with optional clocks and undo. Endings are judged by
+  the engine itself (checkmate, stalemate, flag).
+- **Puzzles from your games** — every mistake and blunder in your analyzed
+  games becomes a practice puzzle; solve history resurfaces puzzles after
+  a week. Found under the account page's menu.
+- **Stats** — rating over time, overall and per-color records, and your
+  most common openings. Account page menu.
+- **Repertoire** — your openings grouped by the first two moves with W/D/L
+  per family; tap one to see its games.
+- **Export** — the account page exports all games as PGN or CSV.
+- **iPad** — the review screen puts the board beside its controls on
+  wide screens.
+
 ## Notes and known limitations
 
 - **Rate limits**: Download All fetches three chess.com archives at a time
