@@ -1,105 +1,93 @@
-# Chess Analyzer — iOS chess analysis app
+# Chess Analyzer
 
-**Chess Analyzer** is an iOS app that downloads games from **chess.com** and
-**Lichess** accounts and analyzes them locally with the Hobbes chess engine:
-chess.com-style move classification (Brilliant → Blunder), per-side accuracy,
-and an interactive "find the better move" training mode that pauses on
-mistakes and blunders.
+An iOS chess analysis app. Accounts from chess.com and Lichess are added by
+username; their full game history downloads automatically, games are analyzed
+move-by-move by the Hobbes engine, and the review screen classifies every move
+chess.com-style (book → brilliant → … → blunder) with explanations, an
+evaluation bar, training pauses ("try to find a better move"), spoken
+feedback, and post-game exploration of positions that were never played.
 
-Everything runs on-device: games are fetched from the platforms' public
-(no-auth) APIs, and analysis uses the Hobbes engine static library linked into
-the app. Nothing leaves the device except the game-fetch requests.
+## Requirements
 
-## Setup
+- Xcode (project targets iOS 16+, built and tested with recent Xcode)
+- A Rust toolchain only if you rebuild the engine (see Updating the engine)
 
-The engine lives in the Hobbes repository (default
-`~/Developer/Rust/hobbes-chess-engine`; override with `ENGINE_REPO`). From
-this directory:
+## Layout
+
+```
+ChessAnalyzer/
+  AppModel.swift        App state: profiles, games, sync, analysis orchestration
+  Store.swift           JSON-file persistence (profiles, games, analyses, backups)
+  Models.swift          GameRecord, PlayerProfile, Fen helpers, GameAnalysis
+  Logic/                Pure, testable logic (capture walking)
+  Services/             chess.com + Lichess APIs, speech synthesis
+  Views/                SwiftUI screens (home, account, review, about)
+ChessAnalyzerTests/     XCTest target (capture logic, SAN speech conversion)
+Frameworks/             Hobbes engine xcframework + UniFFI bindings (generated,
+                        gitignored — see Updating the engine)
+```
+
+## Build, run, test
 
 ```sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios  # one-time
-brew install xcodegen                                                        # one-time
-./setup.sh
+# Build for the test simulator
+xcodebuild -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
+  -destination 'platform=iOS Simulator,id=391D4CDB-D218-4195-9BB1-9F69254CB6A3' \
+  -derivedDataPath /tmp/ca-build build
+
+# Run the unit tests
+xcodebuild test -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
+  -destination 'platform=iOS Simulator,id=391D4CDB-D218-4195-9BB1-9F69254CB6A3' \
+  -derivedDataPath /tmp/ca-test
 ```
 
-`setup.sh` builds the engine XCFramework (device arm64 + a fat arm64/x86_64
-simulator slice) from the engine repo, regenerates the UniFFI Swift bindings,
-stages them under `Frameworks/`, and runs `xcodegen` to produce
-`ChessAnalyzer.xcodeproj`. Open the project in Xcode and run it on any
-iOS 16+ simulator or device.
+Or just open `ChessAnalyzer.xcodeproj` in Xcode and hit Cmd+R / Cmd+U.
 
-Re-run `./setup.sh` after changing the engine, the FFI surface, or
-`project.yml`.
+## Updating the engine
 
-## Using the app
+The app links the Hobbes engine as a static library
+(`Frameworks/HobbesChessEngine.xcframework`). After changing the engine
+repo (`~/Developer/Rust/hobbes-chess-engine`), one command rebuilds it and
+syncs everything into the app:
 
-1. **Add accounts** — enter a chess.com or Lichess username (no password).
-   The last 100 games are fetched automatically.
-2. **Download all games** — per-account button; walks the full archive with
-   progress and cancel. The game history has a search bar for finding
-   games by player (opponent) name.
-3. **Sync** — pull-to-refresh, the per-account "Sync now" button, or
-   automatic throttled sync when the app returns to the foreground.
-4. **Analyze** — open a game; analysis starts automatically (or tap
-   "Analyze"). The summary bar shows both sides' accuracy; tap it for the
-   full breakdown (classification counts, worst moments).
-5. **Training mode** — during playback the game pauses on mistakes and
-   blunders (inaccuracies too, if enabled) and asks you to find the
-   improvement on the board. By default only your own moves pause the game;
-   enable "Include opponent's moves" to also find the best moves for your
-   opponent's mistakes. Find the engine's best move for a congratulation;
-   otherwise the best move is shown on the board with an arrow and explained
-   in plain chess language ("wins material", "develops a piece toward the
-   center", "delivers checkmate", …). The previous move's from/to squares are
-   highlighted during playback and pauses.
-
-Analysis speed per position is configurable (Quick 400 ms / Normal 1.2 s / Deep 3.6 s);
-an 80-move game therefore takes a few minutes at Normal. Results are cached
-per game and shown instantly on reopen, but they expire after one week or
-whenever the speed setting changes — the app re-runs them automatically.
-
-## Architecture
-
-```
-ChessAnalyzer/             SwiftUI app target
-  AppModel.swift           profiles, sync orchestration, analysis state
-  Models.swift             platform models (profiles, games) + FEN reader
-  Store.swift              JSON persistence (profiles, games, analyses)
-  Services/                LichessService, ChessComService (public APIs)
-  Views/                   profile list, game list, review, board, accuracy
-  Views/ChessPieceShape.swift  vector chess pieces (no font glyphs)
-  Assets.xcassets          app icon (pawn-takes-queen artwork)
-project.yml                xcodegen spec
-setup.sh                   engine artifacts + project generation
+```sh
+cd ~/Developer/Rust/hobbes-chess-engine
+make ios-app
 ```
 
-All chess-domain logic lives in the Rust engine and crosses the UniFFI
-boundary — the Swift app is platform glue only (HTTP services, storage, UI):
+Then rebuild the app. Stored analyses from the previous engine build are
+invalidated automatically (the engine embeds a build fingerprint), so no
+manual cache clearing is needed. Games are never touched by engine updates —
+only evaluations expire (one week).
 
-- `parsePgn(text:)` — PGN parsing (comments/variations/NAGs/promotions)
-- `replayGame(startFen:movesSan:)` — SAN → UCI replay with position FENs
-- `analyzeGame(startFen:movesSan:movetimeMs:listener:)` — the full pipeline:
-  per-ply losses, chess.com-style classifications, per-side accuracy, and
-  rule-based explanations, with progress callbacks
+## Deploying
 
-That keeps one implementation of the tricky logic (PGN parsing, loss maths,
-classification, explanations), unit-tested in the engine's Rust test suite.
+- **Sims**: build as above, then `xcrun simctl install <udid>
+  /tmp/ca-build/Build/Products/Debug-iphonesimulator/ChessAnalyzer.app`.
+  - `391D4CDB-…` — test sim, safe to wipe.
+  - `46EC2843-…` — **the data sim with the real game library. NEVER wipe it;
+    update-only installs.**
+- **Phone** (free team, so the profile expires weekly):
 
-## Notes and known limitations
+  ```sh
+  xcodebuild -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
+    -destination 'id=00008140-000E64363C8B001C' -derivedDataPath /tmp/ca-device build
+  xcrun devicectl device install app --device 00008140-000E64363C8B001C \
+    /tmp/ca-device/Build/Products/Debug-iphoneos/ChessAnalyzer.app
+  ```
 
-- **Rate limits**: chess.com requests are spaced 1.5 s apart and honour
-  `Retry-After`; Lichess paging is gentle and retries once on 429.
-- **Classification/accuracy** are chess.com-*style* approximations: the
-  exact bands and accuracy formula chess.com uses are not public. Bands and
-  the accuracy curve live in the engine's `src/analysis/classification.rs`
-  and are documented there. "Brilliant" is approximated (a quiet engine-best
-  move that sacrifices material while the position stays sound).
-- **No opening-book detection**, so there is no "Book" classification —
-  offline book data would be needed.
-- **Standard rules only**: Chess960/variant games from chess.com archives
-  will fail replay and show a friendly error instead of misanalyzing.
-- **Mates** are normalised to a ±9000-scale so loss maths stays uniform;
-  the FFI layer guarantees mate scores never leak raw engine sentinels.
-- The x86_64 simulator slice is built with baseline `+avx2` (the engine's
-  evaluation requires SIMD; every Intel Mac that runs current iOS
-  simulators has AVX2, and Apple Silicon uses the arm64 slice).
+## Notes
+
+- Analysis speed per position: Quick 1s / Normal 3s / Deep 5s. Download All
+  paces itself at 100ms per 10 games to stay polite to the chess.com API.
+- Speech uses common American first names; Personal Voices are excluded on
+  purpose. The voice says "captures", never "x", and file letters as letter
+  names ("ay 4").
+- Backup: Home → Export Backup writes the whole library to one JSON file
+  (share via Files/AirDrop); Import Backup merges it back.
+
+## Engine credit
+
+Analysis is powered by [Hobbes](https://github.com/kelseyde/hobbes-chess-engine)
+by Dan Kelsey, used under the MIT license (full text:
+`ChessAnalyzer/HobbesEngine-LICENSE.txt`, also shown in the app's About page).
