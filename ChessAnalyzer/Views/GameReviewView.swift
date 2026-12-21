@@ -314,6 +314,105 @@ struct GameReviewView: View {
         color == "w" ? game.whiteRating : game.blackRating
     }
 
+    // MARK: Captured pieces & material
+
+    /// Captured pieces for both sides plus the material balance, derived
+    /// from the replayed moves up to `ply` and the current position.
+    private struct CaptureInfo {
+        /// Pieces White captured, as FEN characters (lowercase = black pieces).
+        var byWhite: [Character] = []
+        /// Pieces Black captured, as FEN characters (uppercase = white pieces).
+        var byBlack: [Character] = []
+        /// White material minus black material, in pawn units.
+        var materialDiff: Int = 0
+    }
+
+    private static let pieceValues: [Character: Int] = ["p": 1, "n": 3, "b": 3, "r": 5, "q": 9]
+
+    private var captureInfo: CaptureInfo {
+        var info = CaptureInfo()
+        let limit = min(ply, moves.count)
+        for i in 0..<limit {
+            guard i < fens.count, let placement = Fen.placement(fens[i]) else { continue }
+            let uci = moves[i].uci
+            guard uci.count >= 4 else { continue }
+            let from = String(uci.prefix(2))
+            let to = String(uci.dropFirst(2).prefix(2))
+            if let captured = placement[to] {
+                // A move onto an occupied square is always a capture.
+                if placement[from]?.isUppercase == true {
+                    info.byWhite.append(captured)
+                } else {
+                    info.byBlack.append(captured)
+                }
+            } else if let mover = placement[from], mover == "p" || mover == "P" {
+                // En passant: a pawn's diagonal move onto an empty square.
+                // The captured pawn is the other pawn on the destination's
+                // file (the mover and captured pawn always share a file
+                // column in en passant). A king also moves diagonally, so
+                // the pawn check above is required. White ('P') captures
+                // forward (+1 rank), black ('p') backward (-1 rank).
+                let fromFile = from.first!
+                let toFile = to.first!
+                let fromRank = Int(String(from.last ?? " ")) ?? 0
+                let toRank = Int(String(to.last ?? " ")) ?? 0
+                let fileDelta = abs(Int(toFile.asciiValue ?? 0) - Int(fromFile.asciiValue ?? 0))
+                let diagonal = fromFile != toFile
+                    && fileDelta == 1
+                    && abs(toRank - fromRank) == 1
+                    && (mover == "P" ? toRank - fromRank == 1 : toRank - fromRank == -1)
+                if diagonal {
+                    // White captured a black pawn; black captured a white one.
+                    if mover == "P" {
+                        info.byWhite.append("p")
+                    } else {
+                        info.byBlack.append("P")
+                    }
+                }
+            }
+        }
+        // Material balance from the board at the current position, so
+        // promotions are reflected naturally.
+        if let placement = Fen.placement(currentFen) {
+            var white = 0
+            var black = 0
+            for piece in placement.values {
+                if piece.isUppercase {
+                    white += Self.pieceValues[piece.lowercased().first ?? piece] ?? 0
+                } else {
+                    black += Self.pieceValues[piece] ?? 0
+                }
+            }
+            info.materialDiff = white - black
+        }
+        let rank: (Character) -> Int = { Self.pieceValues[$0.lowercased().first ?? $0] ?? 0 }
+        info.byWhite.sort(by: { rank($0) > rank($1) })
+        info.byBlack.sort(by: { rank($0) > rank($1) })
+        return info
+    }
+
+    /// Pieces a side captured plus the "+N" material chip when ahead.
+    @ViewBuilder
+    private func captureBadges(color: String) -> some View {
+        let info = captureInfo
+        let pieces = color == "w" ? info.byWhite : info.byBlack
+        let ahead = color == "w" ? info.materialDiff > 0 : info.materialDiff < 0
+        if !pieces.isEmpty || ahead {
+            HStack(spacing: 2) {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                    ChessPieceShape(piece: piece)
+                        .frame(width: 13, height: 13)
+                }
+                if ahead {
+                    Text("+\(abs(info.materialDiff))")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.leading, 2)
+                }
+            }
+        }
+    }
+
     /// One player's label on the side of the board they played on.
     private func playerRow(color: String, isTop: Bool) -> some View {
         HStack {
@@ -333,6 +432,7 @@ struct GameReviewView: View {
                     .background(Theme.accent.opacity(0.2), in: Capsule())
                     .foregroundStyle(Theme.accent)
             }
+            captureBadges(color: color)
             Spacer()
             if !isTop {
                 Button {
