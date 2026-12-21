@@ -65,24 +65,19 @@ struct RepertoireView: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(families, id: \.key) { family in
-                NavigationLink(value: RepertoireRoute.family(family.key)) {
+                // Closure-form link with the family captured directly: the
+                // value-based form registered its destination on this pushed
+                // view and the drill-down push silently went nowhere.
+                NavigationLink {
+                    FamilyGamesView(family: family, profile: profile)
+                } label: {
                     FamilyRow(family: family)
                 }
             }
         }
         .navigationTitle("Repertoire")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: RepertoireRoute.self) { route in
-            switch route {
-            case .family(let key):
-                if let family = families.first(where: { $0.key == key }) {
-                    FamilyGamesView(family: family, profile: profile)
-                }
-            }
-        }
     }
-
-    private enum RepertoireRoute: Hashable { case family(String) }
 }
 
 private struct FamilyRow: View {
