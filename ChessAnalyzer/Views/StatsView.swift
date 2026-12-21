@@ -66,25 +66,23 @@ struct StatsView: View {
         let losses: Int
     }
 
-    /// The most common openings. Games group under their recognized NAME
-    /// when there is one (all Sicilian lines merge into one row), and under
-    /// their first-two-moves text when the opening is unrecognized. Naming
-    /// rows from the first two moves alone labeled every 1.e4 e5 game
-    /// "Open Game" no matter how deep the line went.
+    /// The most common openings, from the player's perspective: White
+    /// games name their opening the classical way; Black games are
+    /// classified by the player's own first move (the opponent's opening
+    /// is not the player's), with the color in the grouping key so facing
+    /// and playing an opening stay separate rows.
     private var openingStats: [OpeningStat] {
         var counts: [String: (title: String, wins: Int, losses: Int, total: Int)] = [:]
         for game in games {
             let moves = Array(game.pgnMoves.prefix(8))
             guard !moves.isEmpty else { continue }
-            let name = OpeningNames.name(forMoves: moves)
-            let key = name ?? "moves:" + OpeningNames.familyKey(forMoves: moves)
-            let title = name ?? OpeningNames.displayText(
-                forMoves: Array(game.pgnMoves.prefix(4)))
-            var entry = counts[key] ?? (title: title, wins: 0, losses: 0, total: 0)
+            let color = GameResults.color(game, username: profile.username) ?? "w"
+            let opening = OpeningNames.playerOpening(moves: moves, color: color)
+            var entry = counts[opening.key] ?? (title: opening.title, wins: 0, losses: 0, total: 0)
             entry.total += 1
             if GameResults.isWin(game, username: profile.username) { entry.wins += 1 }
             if GameResults.isLoss(game, username: profile.username) { entry.losses += 1 }
-            counts[key] = entry
+            counts[opening.key] = entry
         }
         return counts.map { _, entry in
             OpeningStat(

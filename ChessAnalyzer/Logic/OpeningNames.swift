@@ -88,6 +88,52 @@ enum OpeningNames {
         moves.prefix(plies).map(normalize).joined(separator: " ")
     }
 
+    // MARK: Player-perspective classification
+
+    /// Openings that belong to Black's first move: the name describes what
+    /// BLACK played, independent of White's first move, so a ...Nf6 player
+    /// sees one row instead of one per White opening.
+    private static let blackFirstMoveNames: [String: String] = [
+        "c5": "Sicilian Defense",
+        "e6": "French Defense",
+        "c6": "Caro-Kann Defense",
+        "f5": "Dutch Defense",
+        "g6": "Modern Defense",
+        "d6": "Pirc Defense",
+    ]
+
+    /// The player's own opening classification for a game: (grouping key,
+    /// display title).
+    ///
+    /// White games keep the classical convention — named by White's moves.
+    /// Black games are classified by the PLAYER'S OWN first move, because
+    /// the opponent's first move is not the player's opening: the English
+    /// Opening and the Réti are not things a Black player plays. Named
+    /// replies to anything (Sicilian, French, …) keep their names; everything
+    /// else files under honest move notation ("1...Nf6"). The key carries
+    /// the color, so facing an opening and playing it never merge into one
+    /// W/D/L row.
+    static func playerOpening(moves: [String], color: String) -> (key: String, title: String) {
+        guard color == "b" else {
+            let name = name(forMoves: moves)
+            return (
+                name ?? "moves:" + familyKey(forMoves: moves),
+                name ?? displayText(forMoves: Array(moves.prefix(4)))
+            )
+        }
+        // Black's own first move (ply 2 of the game). Grouping stops
+        // there on purpose: keying on deeper moves would split one
+        // repertoire (…Nf6) back apart by what White played.
+        guard let firstMove = moves.enumerated().first(where: { $0.offset % 2 == 1 })?.element else {
+            return ("b:moves:", "1...")
+        }
+        let normalizedFirst = normalize(firstMove)
+        if let name = blackFirstMoveNames[normalizedFirst] {
+            return ("b:name:" + name, name + " as Black")
+        }
+        return ("b:moves:" + normalizedFirst, "1...\(firstMove)")
+    }
+
     /// Move text for display: "1.e4 c5 2.Nf3" — move numbers included.
     static func displayText(forMoves moves: [String], plies: Int = 4) -> String {
         var parts: [String] = []

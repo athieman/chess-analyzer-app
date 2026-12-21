@@ -10,49 +10,38 @@ struct RepertoireView: View {
 
     struct Family {
         var key: String
-        var name: String?
-        var moves: [String]
+        var title: String
         var games: [GameRecord] = []
         var wins = 0
         var draws = 0
         var losses = 0
 
         var total: Int { wins + draws + losses }
-
-        var title: String {
-            if let name { return name }
-            return OpeningNames.displayText(forMoves: moves)
-        }
-
-        /// Display text when unnamed: the opening moves.
-        var subtitle: String? { name == nil ? OpeningNames.displayText(forMoves: moves) : nil }
     }
 
-    /// Games group under their recognized NAME when there is one (all
-    /// Sicilian lines merge into one row); unrecognized openings group by
-    /// their first two moves. Grouping by move prefix alone repeated the
-    /// same name on several rows, one per variation.
+    /// Games group under their opening as THE PLAYER sees it:
+    /// `OpeningNames.playerOpening` names White games by White's moves and
+    /// classifies Black games by the player's own first move (the
+    /// opponent's opening is not the player's), with the color in the key
+    /// so facing an opening and playing it stay separate rows.
     private var families: [Family] {
         var byKey: [String: Family] = [:]
         var order: [String] = []
         for game in model.games[profile.id] ?? [] {
             let moves = Array(game.pgnMoves.prefix(8))
             guard !moves.isEmpty else { continue }
-            let name = OpeningNames.name(forMoves: moves)
-            let key = name ?? "moves:" + OpeningNames.familyKey(forMoves: moves)
-            if byKey[key] == nil {
-                byKey[key] = Family(
-                    key: key,
-                    name: name,
-                    moves: Array(game.pgnMoves.prefix(4)))
-                order.append(key)
+            let color = GameResults.color(game, username: profile.username) ?? "w"
+            let opening = OpeningNames.playerOpening(moves: moves, color: color)
+            if byKey[opening.key] == nil {
+                byKey[opening.key] = Family(key: opening.key, title: opening.title)
+                order.append(opening.key)
             }
-            var family = byKey[key]!
+            var family = byKey[opening.key]!
             family.games.append(game)
             if GameResults.isWin(game, username: profile.username) { family.wins += 1 }
             else if GameResults.isDraw(game, username: profile.username) { family.draws += 1 }
             else if GameResults.isLoss(game, username: profile.username) { family.losses += 1 }
-            byKey[key] = family
+            byKey[opening.key] = family
         }
         return order.compactMap { byKey[$0] }
             .sorted { $0.games.count > $1.games.count }
@@ -90,11 +79,6 @@ private struct FamilyRow: View {
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Text("\(family.games.count) games")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if let subtitle = family.subtitle {
-                Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
