@@ -151,18 +151,6 @@ struct ProfileListView: View {
                        let game = model.games[profileId]?.first(where: { $0.id == gameId }) {
                         GameReviewView(game: game, profile: profile)
                     }
-                case .stats(let profileId):
-                    if let profile = model.profiles.first(where: { $0.id == profileId }) {
-                        StatsView(profile: profile)
-                    }
-                case .repertoire(let profileId):
-                    if let profile = model.profiles.first(where: { $0.id == profileId }) {
-                        RepertoireView(profile: profile)
-                    }
-                case .puzzles(let profileId):
-                    if let profile = model.profiles.first(where: { $0.id == profileId }) {
-                        PuzzlesView(profile: profile)
-                    }
                 case .play:
                     PlayView()
                 }

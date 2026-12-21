@@ -120,7 +120,70 @@ struct GameListView: View {
         }
     }
 
+    // MARK: Account tabs
+
+    /// The account page's bottom tabs, in display order. Tapping the
+    /// active tab again returns to the game list.
+    private enum AccountTab: String, CaseIterable, Identifiable {
+        case analyze = "Analyze"
+        case puzzles = "Puzzles"
+        case repertoire = "Repertoire"
+        case stats = "Stats"
+
+        var id: String { rawValue }
+
+        var icon: String {
+            switch self {
+            case .analyze: return "sparkles"
+            case .puzzles: return "puzzlepiece"
+            case .repertoire: return "list.bullet.rectangle"
+            case .stats: return "chart.bar"
+            }
+        }
+    }
+    @State private var activeTab: AccountTab?
+
     var body: some View {
+        Group {
+            if let activeTab {
+                switch activeTab {
+                case .analyze: AnalyzeAllView(profile: profile)
+                case .puzzles: PuzzlesView(profile: profile)
+                case .repertoire: RepertoireView(profile: profile)
+                case .stats: StatsView(profile: profile)
+                }
+            } else {
+                gamesList
+            }
+        }
+        .safeAreaInset(edge: .bottom) { accountTabBar }
+    }
+
+    private var accountTabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(AccountTab.allCases) { tab in
+                Button {
+                    withAnimation(.default) {
+                        activeTab = activeTab == tab ? nil : tab
+                    }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tab.icon)
+                            .font(.body)
+                        Text(tab.rawValue)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(activeTab == tab ? Theme.accent : .secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(activeTab == tab ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(.vertical, 8)
+        .background(.regularMaterial)
+    }
+
+    private var gamesList: some View {
         List {
             if showResumeBanner, !isAnalyzingAll {
                 Section {
@@ -255,24 +318,9 @@ struct GameListView: View {
         .navigationTitle(profile.displayName ?? profile.username)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // The account's other screens live in the bottom tabs now;
+            // only the exports remain in the menu.
             Menu {
-                NavigationLink(value: GameRoute.stats(profile.id)) {
-                    Label("Stats", systemImage: "chart.bar")
-                }
-                NavigationLink(value: GameRoute.repertoire(profile.id)) {
-                    Label("Repertoire", systemImage: "list.bullet.rectangle")
-                }
-                NavigationLink(value: GameRoute.puzzles(profile.id)) {
-                    Label("Puzzles from your games", systemImage: "puzzlepiece")
-                }
-                Divider()
-                Button {
-                    model.analyzeAll(profile)
-                } label: {
-                    Label("Analyze All Games", systemImage: "sparkles")
-                }
-                .disabled(!model.areGamesLoaded(profile) || isBusy || games.isEmpty)
-                Divider()
                 Button {
                     export(kind: .pgn)
                 } label: {

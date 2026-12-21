@@ -24,10 +24,6 @@ enum GameRoute: Hashable {
     case games(String)
     /// One game's review board (profile id, game id).
     case review(String, String)
-    /// The account's stats dashboard, repertoire, or puzzles.
-    case stats(String)
-    case repertoire(String)
-    case puzzles(String)
     /// Play a game against the engine (no account needed).
     case play
 }
@@ -104,6 +100,12 @@ struct AnalysisSettings {
 
     private static func overrideDict() -> [String: String] {
         UserDefaults.standard.dictionary(forKey: overridesKey) as? [String: String] ?? [:]
+    }
+
+    /// The whole override table in one read — for bulk work (the analyze
+    /// estimate) that would otherwise hit UserDefaults per game.
+    static func overridesSnapshot() -> [String: String] {
+        overrideDict()
     }
 
     /// The game's own speed choice, if it has one (legacy names migrate).
@@ -754,6 +756,29 @@ final class AppModel: ObservableObject {
         if case .analyzing = syncStates[profile.id] {
             syncStates[profile.id] = .idle
         }
+    }
+
+    /// What the analyze-everything queue has to do right now: games with
+    /// no stored analysis (stale ones re-run but are not counted — reading
+    /// each analysis to check staleness is the expensive thing this avoids)
+    /// and the engine-seconds those games represent at their desired
+    /// speeds (per-game override wins, else the global setting). The queue
+    /// itself walks the list newest-first.
+    func analyzeAllEstimate(_ profile: PlayerProfile) async -> (queued: Int, engineMs: Int, total: Int) {
+        let games = self.games[profile.id] ?? []
+        let analyzed = Set(await store.analyzedGameIds(
+            platform: profile.platform, username: profile.username))
+        let overrides = AnalysisSettings.overridesSnapshot()
+        let globalMs = Int(AnalysisSettings.movetimeMs)
+        var queued = 0
+        var engineMs = 0
+        for game in games {
+            guard !analyzed.contains(Store.slug(game.id)) else { continue }
+            queued += 1
+            let name = overrides[Self.analysisKey(game)] ?? AnalysisSettings.speedName
+            engineMs += game.pgnMoves.count * Int(AnalysisSettings.movetimeDefaults[name] ?? UInt64(globalMs))
+        }
+        return (queued, engineMs, games.count)
     }
 
     private func runAnalyzeAll(_ profile: PlayerProfile) async {
