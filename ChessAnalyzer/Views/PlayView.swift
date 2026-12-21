@@ -24,6 +24,19 @@ struct PlayView: View {
             case .strong: return 5000
             }
         }
+
+        /// Maximum search depth in plies (nil = unlimited). Capping depth
+        /// — not just time — is what makes the weak tiers genuinely weak:
+        /// 3 plies sees captures but misses two-move combinations, 6 plies
+        /// sees simple tactics but blunders positional plans. Strong searches
+        /// as deep as its 5-second budget allows.
+        var maxDepth: UInt32? {
+            switch self {
+            case .casual: return 3
+            case .club: return 6
+            case .strong: return nil
+            }
+        }
     }
 
     /// Clock presets in (initial seconds, increment) form; nil = no clock.
@@ -306,6 +319,7 @@ struct PlayView: View {
         let positionFen = fen
         let mover = sideToMove
         let movetime = strength.movetimeMs
+        let maxDepth = strength.maxDepth
         engineTask = Task {
             let uci: String? = await Task.detached(priority: .userInitiated) {
                 let search = ChessEngine()
@@ -313,7 +327,7 @@ struct PlayView: View {
                 search.setThreads(threads: UInt32(min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))))
                 search.setHash(megabytes: 16)
                 guard let result = try? search.analyze(limits: SearchLimits(
-                    depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
+                    depth: maxDepth ?? 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
                     !result.bestMove.isEmpty else { return nil }
                 return result.bestMove
             }.value
