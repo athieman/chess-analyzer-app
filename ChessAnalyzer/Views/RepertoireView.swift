@@ -8,46 +8,10 @@ struct RepertoireView: View {
     @EnvironmentObject private var model: AppModel
     let profile: PlayerProfile
 
-    struct Family {
-        var key: String
-        var title: String
-        var games: [GameRecord] = []
-        var wins = 0
-        var draws = 0
-        var losses = 0
-
-        var total: Int { wins + draws + losses }
-        /// Games with an undetermined result (e.g. chess.com's "*" for an
-        /// unfinished game): counted in the family, not in W/D/L.
-        var unknown: Int { games.count - total }
-    }
-
-    /// Games group under their opening as THE PLAYER sees it:
-    /// `OpeningNames.playerOpening` names White games by White's moves and
-    /// classifies Black games by the player's own first move (the
-    /// opponent's opening is not the player's), with the color in the key
-    /// so facing an opening and playing it stay separate rows.
-    private var families: [Family] {
-        var byKey: [String: Family] = [:]
-        var order: [String] = []
-        for game in model.games[profile.id] ?? [] {
-            let moves = Array(game.pgnMoves.prefix(8))
-            guard !moves.isEmpty else { continue }
-            let color = GameResults.color(game, username: profile.username) ?? "w"
-            let opening = OpeningNames.playerOpening(moves: moves, color: color)
-            if byKey[opening.key] == nil {
-                byKey[opening.key] = Family(key: opening.key, title: opening.title)
-                order.append(opening.key)
-            }
-            var family = byKey[opening.key]!
-            family.games.append(game)
-            if GameResults.isWin(game, username: profile.username) { family.wins += 1 }
-            else if GameResults.isDraw(game, username: profile.username) { family.draws += 1 }
-            else if GameResults.isLoss(game, username: profile.username) { family.losses += 1 }
-            byKey[opening.key] = family
-        }
-        return order.compactMap { byKey[$0] }
-            .sorted { $0.games.count > $1.games.count }
+    /// Grouping lives in `OpeningFamilies` (Logic/) so it is unit-tested;
+    /// the view only renders it.
+    private var families: [OpeningFamily] {
+        OpeningFamilies.build(games: model.games[profile.id] ?? [], username: profile.username)
     }
 
     var body: some View {
@@ -73,7 +37,7 @@ struct RepertoireView: View {
 }
 
 private struct FamilyRow: View {
-    let family: RepertoireView.Family
+    let family: OpeningFamily
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -106,7 +70,7 @@ private struct FamilyRow: View {
 
 /// The games in one opening family, newest first.
 private struct FamilyGamesView: View {
-    let family: RepertoireView.Family
+    let family: OpeningFamily
     let profile: PlayerProfile
 
     var body: some View {

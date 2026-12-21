@@ -467,40 +467,27 @@ struct GameReviewView: View {
         }
     }
 
-    /// Evaluation of the position on the board, from White's perspective:
-    /// the played move's resulting position during playback, or the
-    /// pre-move position while a training pause is up. The records carry
-    /// mover-relative centipawns, so flip the sign for Black's moves.
+    /// Evaluation-bar inputs; the arithmetic lives in `ReviewEval`
+    /// (GameReview/ReviewEval.swift) so it is unit-tested.
     private var currentEvalCp: Int {
-        // Explored positions carry their own engine result; the search score
-        // is from the position's side-to-move perspective, so flip it to
-        // White's frame for the bar.
-        if let step = currentLineStep, let score = step.evalScore {
-            return step.fen.split(separator: " ").dropFirst().first == Substring("w")
-                ? Int(score) : -Int(score)
-        }
-        guard let assessment = training.map({ assessment(at: $0.ply) }) ?? currentAssessment else { return 0 }
-        let cp = training == nil ? assessment.evalAfterCp : assessment.evalBeforeCp
-        return assessment.color == "w" ? Int(cp) : -Int(cp)
+        ReviewEval.evalCp(
+            lineEvalScore: currentLineStep?.evalScore,
+            lineFen: currentLineStep?.fen,
+            paused: training != nil,
+            trainingAssessment: training.flatMap { assessment(at: $0.ply) },
+            assessment: currentAssessment)
     }
 
-    /// Maps the evaluation to the bar's white share with a logistic curve;
-    /// mate-scale values saturate the bar at either end.
     private var currentEvalShare: Double {
-        1.0 / (1.0 + exp(-Double(currentEvalCp) / 300.0))
+        ReviewEval.whiteShare(centipawns: currentEvalCp)
     }
 
-    /// Moves until mate for the position on screen, for the bar's "M3"
-    /// label: explored positions carry the engine's mate distance directly;
-    /// game-line assessments carry it inside the normalized ±9000+ scale.
     private var currentMateIn: Int? {
-        if let step = currentLineStep {
-            guard let mate = step.evalMate, mate != 0 else { return nil }
-            return Int(abs(mate))
-        }
-        guard training == nil, let assessment = currentAssessment else { return nil }
-        let cp = Int(assessment.evalAfterCp)
-        return abs(cp) >= 9000 ? abs(cp) - 9000 : nil
+        ReviewEval.mateIn(
+            lineMode: currentLineStep != nil,
+            lineEvalMate: currentLineStep?.evalMate,
+            paused: training != nil,
+            assessment: currentAssessment)
     }
 
     /// Square of the winner's king in the position on screen, for the gold
@@ -1290,63 +1277,8 @@ struct GameReviewView: View {
         ) {
             SpeechManager.shared.speak(speech)
         }
-        guard let message = endOfGameMessage() else { return }
+        guard let message = GameEnd.message(game) else { return }
         endOfGameAlert = message
-    }
-
-    /// "<Player> wins by <reason>", "Stalemate", "Abandoned", or a draw
-    /// description; nil when the record says nothing conclusive.
-    private func endOfGameMessage() -> String? {
-        switch game.endReason {
-        case "stalemate":
-            return "Stalemate"
-        case "aborted":
-            return "Abandoned"
-        case "agreed":
-            return "Draw by agreement"
-        case "repetition":
-            return "Draw by repetition"
-        case "insufficientMaterial":
-            return "Draw — insufficient material"
-        case "fiftyMoves":
-            return "Draw by the 50-move rule"
-        case "timeVsInsufficient":
-            return "Draw — time vs insufficient material"
-        case "bughousePartnerDraw":
-            return "Draw — bughouse partner draw"
-        case let reason?:
-            guard let winner = winnerOfGame() else { return nil }
-            return "\(winner) wins by \(endReasonPhrase(reason))"
-        case nil:
-            // Records stored before end reasons existed: still say who won.
-            switch game.result {
-            case .whiteWin: return "\(game.white) wins"
-            case .blackWin: return "\(game.black) wins"
-            case .draw: return "Draw"
-            case .unknown: return nil
-            }
-        }
-    }
-
-    private func winnerOfGame() -> String? {
-        switch game.result {
-        case .whiteWin: return game.white
-        case .blackWin: return game.black
-        case .draw, .unknown: return nil
-        }
-    }
-
-    private func endReasonPhrase(_ reason: String) -> String {
-        switch reason {
-        case "checkmate": return "checkmate"
-        case "resigned": return "resignation"
-        case "timeout": return "timeout"
-        case "abandoned": return "abandonment"
-        case "cheat": return "the opponent cheating"
-        case "kingOfTheHill": return "King of the Hill"
-        case "threeCheck": return "three-check"
-        default: return reason
-        }
     }
 
     /// Lazily compute the engine suggestion for the game's final position.
