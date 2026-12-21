@@ -104,6 +104,19 @@ actor Store {
             endReason: "resigned")
         try? saveGames(platform: .chesscom, username: "testuser", [scholarsMate, scandinavian])
 
+        // One deterministic practice puzzle so the Puzzles journey is a real
+        // solve, not just a screen render: back-rank mate in one (Ra8#) for
+        // the seeded player as White. Rebuilding from analyzed games would
+        // replace it, but only the explicit button does that.
+        let puzzle = PuzzleRecord(
+            id: "\(profile.id)/ui-test-back-rank#1",
+            profileId: profile.id, gameId: "ui-test-back-rank",
+            fen: "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+            color: "w", bestUci: "a1a8", bestSan: "Ra8#",
+            playedSan: "Rhc1", classification: "blunder",
+            opponent: "opponent", addedAt: Date(timeIntervalSinceReferenceDate: 755_000_000))
+        try? savePuzzles([puzzle])
+
         // Also clear persisted navigation/sync state: a previous test that
         // opened a game review leaves a resume route in UserDefaults, and
         // the next launch would open ON the review instead of the home

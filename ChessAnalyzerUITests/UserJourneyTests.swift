@@ -2,7 +2,8 @@ import XCTest
 
 /// User-journey tests: the real app launches on the simulator and gets
 /// tapped the way a person would — home screen, account page, the bottom
-/// tabs, a game review with its analysis, and a full move against Stockfish.
+/// tabs, a game review with its analysis, a full move against Stockfish,
+/// a Repertoire drill-down, and a solved puzzle.
 ///
 /// The tests are self-contained: SEED_TEST_DATA makes the app reset and
 /// seed its own store (one account, two short legal games) on every
@@ -62,6 +63,25 @@ final class UserJourneyTests: XCTestCase {
     /// so text queries match case-insensitively on containment.
     private func text(_ fragment: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] '\(fragment)'")).firstMatch
+    }
+
+    /// Tap a board square. A plain `descendants["square-x"]` subscript can
+    /// match several elements (the sheet-pushed puzzle view leaves the board
+    /// in the hierarchy more than once), so prefer a hittable match.
+    private func tapSquare(_ id: String) {
+        let squares = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@", id))
+        XCTAssertTrue(squares.firstMatch.waitForExistence(timeout: 5), "square \(id) should exist")
+        var index = 0
+        while index < squares.count {
+            let square = squares.element(boundBy: index)
+            if square.isHittable {
+                square.tap()
+                return
+            }
+            index += 1
+        }
+        squares.firstMatch.tap()
     }
 
     /// Whether a button exists, scrolling the list until it realizes
@@ -229,5 +249,52 @@ final class UserJourneyTests: XCTestCase {
         } else {
             XCTAssertTrue(yourMove.exists, "Stockfish should have replied")
         }
+    }
+
+    func testRepertoireDrillsIntoFamily() {
+        openAccount()
+        tapTab("Repertoire")
+
+        // The seeded games file under their openings; the family rows must
+        // render with counts (the drill-down push used to silently go
+        // nowhere, so the tap is the real assertion here).
+        let bishopRow = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'Bishop'")).firstMatch
+        XCTAssertTrue(bishopRow.waitForExistence(timeout: 10),
+                      "the scholar's-mate game should form a family row")
+        bishopRow.tap()
+
+        // The drill-down opens on the family's game list: the pushed view
+        // lists the seeded game (the push silently going nowhere is exactly
+        // the regression this guards).
+        if !text("testuser").waitForExistence(timeout: 10) {
+            dumpTree("repertoire-drilldown")
+            XCTFail("tapping the family should open its game list")
+        }
+    }
+
+    func testPuzzlePracticeJourney() {
+        openAccount()
+        tapTab("Puzzles")
+
+        // The seeded library ships one deterministic puzzle (back-rank
+        // mate in one); the Practice button starts a session with it.
+        let practice = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH[c] 'Practice'")).firstMatch
+        XCTAssertTrue(practice.waitForExistence(timeout: 10),
+                      "the seeded puzzle should enable Practice")
+        practice.tap()
+
+        let prompt = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] 'find the best move'")).firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10),
+                      "the practice session should open on the puzzle")
+
+        // Solve it: rook a1 to a8, checkmate.
+        tapSquare("square-a1")
+        tapSquare("square-a8")
+
+        XCTAssertTrue(text("Great find").waitForExistence(timeout: 10),
+                      "the mating move should be recognized as the best move")
     }
 }
