@@ -10,6 +10,13 @@ struct ProfileListView: View {
     /// Account awaiting delete confirmation; deletion also wipes its
     /// downloaded games and analyses, so it is always confirmed.
     @State private var pendingDeletion: PlayerProfile? = nil
+    /// Backup state: the zip being shared (sheet), import progress, and the
+    /// last import's outcome message.
+    @State private var backupZipURL: URL?
+    @State private var backupBusy = false
+    @State private var showImporter = false
+    @State private var backupMessage: String?
+    @State private var backupError: String?
 
     var body: some View {
         // Path-based so the app can resume the last game review after a cold
@@ -80,6 +87,42 @@ struct ProfileListView: View {
                     }
                 }
 
+                Section("Backup") {
+                    Button {
+                        backupBusy = true
+                        Task {
+                            do {
+                                let url = try await model.makeBackupFile()
+                                backupZipURL = url
+                            } catch {
+                                backupError = "Could not create the backup: \(error.localizedDescription)"
+                            }
+                            backupBusy = false
+                        }
+                    } label: {
+                        Label(backupBusy ? "Creating backup…" : "Export Backup", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(backupBusy)
+
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Label("Import Backup…", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(backupBusy)
+
+                    if let backupMessage {
+                        Text(backupMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let backupError {
+                        Text(backupError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+
                 Section {
                     NavigationLink {
                         AboutView()
@@ -113,6 +156,51 @@ struct ProfileListView: View {
             }
             .sheet(isPresented: $showingAdd) {
                 AddProfileView()
+            }
+            // The finished backup, ready to hand to Files/AirDrop/mail.
+            .sheet(isPresented: Binding(
+                get: { backupZipURL != nil },
+                set: { if !$0 { backupZipURL = nil } }
+            )) {
+                VStack(spacing: 16) {
+                    Text("Backup ready")
+                        .font(.headline)
+                    if let url = backupZipURL {
+                        ShareLink(item: url) {
+                            Label("Share Backup", systemImage: "square.and.arrow.up")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Button("Done") { backupZipURL = nil }
+                }
+                .padding()
+                .presentationDetents([.height(220)])
+            }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.json]
+            ) { result in
+                guard case .success(let url) = result else { return }
+                // Security-scoped access for the picked file.
+                guard url.startAccessingSecurityScopedResource() else {
+                    backupError = "Could not open that file."
+                    return
+                }
+                backupBusy = true
+                Task {
+                    // The scope must stay open for the whole import, which
+                    // runs after this closure returns.
+                    defer { url.stopAccessingSecurityScopedResource() }
+                    do {
+                        let imported = try await model.importBackup(from: url)
+                        backupMessage = "Imported \(imported) games."
+                        backupError = nil
+                    } catch {
+                        backupError = "Import failed: \(error.localizedDescription)"
+                    }
+                    backupBusy = false
+                }
             }
             .onAppear {
                 // Names stored by older versions are no longer options; reset.

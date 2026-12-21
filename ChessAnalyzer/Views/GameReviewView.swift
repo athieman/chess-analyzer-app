@@ -266,6 +266,9 @@ struct GameReviewView: View {
                 playerRow(color: topColor, isTop: true)
                 boardSection
                 playerRow(color: bottomColor, isTop: false)
+                if let promo = pendingPromotion {
+                    promotionPicker(promo)
+                }
                 currentMoveBanner
                 if let illegalMoveNote {
                     Text(illegalMoveNote)
@@ -316,78 +319,17 @@ struct GameReviewView: View {
 
     // MARK: Captured pieces & material
 
-    /// Captured pieces for both sides plus the material balance, derived
-    /// from the replayed moves up to `ply` and the current position.
-    private struct CaptureInfo {
-        /// Pieces White captured, as FEN characters (lowercase = black pieces).
-        var byWhite: [Character] = []
-        /// Pieces Black captured, as FEN characters (uppercase = white pieces).
-        var byBlack: [Character] = []
-        /// White material minus black material, in pawn units.
-        var materialDiff: Int = 0
-    }
-
-    private static let pieceValues: [Character: Int] = ["p": 1, "n": 3, "b": 3, "r": 5, "q": 9]
-
-    private var captureInfo: CaptureInfo {
-        var info = CaptureInfo()
-        let limit = min(ply, moves.count)
-        for i in 0..<limit {
-            guard i < fens.count, let placement = Fen.placement(fens[i]) else { continue }
-            let uci = moves[i].uci
-            guard uci.count >= 4 else { continue }
-            let from = String(uci.prefix(2))
-            let to = String(uci.dropFirst(2).prefix(2))
-            if let captured = placement[to] {
-                // A move onto an occupied square is always a capture.
-                if placement[from]?.isUppercase == true {
-                    info.byWhite.append(captured)
-                } else {
-                    info.byBlack.append(captured)
-                }
-            } else if let mover = placement[from], mover == "p" || mover == "P" {
-                // En passant: a pawn's diagonal move onto an empty square.
-                // The captured pawn is the other pawn on the destination's
-                // file (the mover and captured pawn always share a file
-                // column in en passant). A king also moves diagonally, so
-                // the pawn check above is required. White ('P') captures
-                // forward (+1 rank), black ('p') backward (-1 rank).
-                let fromFile = from.first!
-                let toFile = to.first!
-                let fromRank = Int(String(from.last ?? " ")) ?? 0
-                let toRank = Int(String(to.last ?? " ")) ?? 0
-                let fileDelta = abs(Int(toFile.asciiValue ?? 0) - Int(fromFile.asciiValue ?? 0))
-                let diagonal = fromFile != toFile
-                    && fileDelta == 1
-                    && abs(toRank - fromRank) == 1
-                    && (mover == "P" ? toRank - fromRank == 1 : toRank - fromRank == -1)
-                if diagonal {
-                    // White captured a black pawn; black captured a white one.
-                    if mover == "P" {
-                        info.byWhite.append("p")
-                    } else {
-                        info.byBlack.append("P")
-                    }
-                }
-            }
-        }
-        let rank: (Character) -> Int = { Self.pieceValues[$0.lowercased().first ?? $0] ?? 0 }
-        info.byWhite.sort(by: { rank($0) > rank($1) })
-        info.byBlack.sort(by: { rank($0) > rank($1) })
-        // Material balance from what each side has captured, in pawn units
-        // (chess.com's convention). Counting the live board instead would
-        // inflate the chip after a promotion, where the promoted piece adds
-        // material no capture accounts for — the chip could then exceed
-        // anything the displayed captures explain.
-        info.materialDiff = info.byWhite.reduce(0) { $0 + rank($1) }
-            - info.byBlack.reduce(0) { $0 + rank($1) }
-        return info
-    }
+    /// Captures at every ply of the game, computed once when the replay
+    /// loads (CaptureSummarizer.prefixSummaries). The review re-renders on
+    /// every analysis publish; re-walking the move list and re-parsing
+    /// every FEN on each render is wasted work, so the player rows just
+    /// index this table by `ply`.
+    @State private var capturePrefixes: [CaptureInfo] = []
 
     /// Pieces a side captured plus the "+N" material chip when ahead.
     @ViewBuilder
     private func captureBadges(color: String) -> some View {
-        let info = captureInfo
+        let info = capturePrefixes.indices.contains(ply) ? capturePrefixes[ply] : CaptureInfo()
         let pieces = color == "w" ? info.byWhite : info.byBlack
         let ahead = color == "w" ? info.materialDiff > 0 : info.materialDiff < 0
         if !pieces.isEmpty || ahead {
@@ -904,6 +846,7 @@ struct GameReviewView: View {
             let outcome = await loadReplay()
             replay = ReplayOutcome(moves: outcome.moves, fens: outcome.fens, errorMessage: outcome.errorMessage)
             replayError = outcome.errorMessage
+            capturePrefixes = CaptureSummarizer.prefixSummaries(moves: outcome.moves, fens: outcome.fens)
         }
     }
 
@@ -914,6 +857,7 @@ struct GameReviewView: View {
         autoPlaying = false
         selectedSquare = nil
         legalTargets = []
+        pendingPromotion = nil
         linePly = nil
         // Navigating away from a training pause dismisses it: the board must
         // follow the selected node, not stay pinned to the paused position.
@@ -932,6 +876,7 @@ struct GameReviewView: View {
         autoPlaying = false
         selectedSquare = nil
         legalTargets = []
+        pendingPromotion = nil
         guard index >= 1, index <= exploration.count else { return }
         // The explored line is outside any training pause: dismiss it so the
         // board follows the selection.
@@ -1214,17 +1159,37 @@ struct GameReviewView: View {
 
     // MARK: Post-game exploration
 
+    /// A promotion the user started but has not chosen a piece for yet.
+    private struct PendingPromotion: Equatable {
+        let options: [EngineMove]
+    }
+    @State private var pendingPromotion: PendingPromotion?
+
     /// Play a move that was not actually played: branch off at the current
     /// position, append the move to the explored line, and analyze the new
-    /// position for a best-move arrow and classification.
+    /// position for a best-move arrow and classification. A promotion asks
+    /// which piece instead of silently defaulting.
     private func exploreMove(from: String, target: String) {
         let uci = from + target
         let legal = engine.legalMovesDetailed()
-        guard let chosen = legal.first(where: { $0.uci == uci })
-                ?? legal.first(where: { $0.uci.hasPrefix(String(uci.prefix(4))) }) else {
+        let candidates = legal.filter { $0.uci == uci || $0.uci.hasPrefix(String(uci.prefix(4))) }
+        if candidates.count > 1 {
+            // Promotion: queen, rook, bishop, and knight all share the
+            // four-square prefix; let the user pick.
+            pendingPromotion = PendingPromotion(options: candidates)
+            return
+        }
+        guard let chosen = candidates.first else {
             clearSelection()
             return
         }
+        beginExploredMove(chosen)
+    }
+
+    /// Branch off with a fully specified explored move (promotion already
+    /// resolved) and analyze the resulting position.
+    private func beginExploredMove(_ chosen: EngineMove) {
+        pendingPromotion = nil
 
         // Re-entering the existing line: sitting at the line's root on the
         // game row and tapping the line's first move navigates into it.
@@ -1262,6 +1227,45 @@ struct GameReviewView: View {
         } catch {
             clearSelection()
         }
+    }
+
+    /// The promotion piece picker: one button per legal promotion, drawn
+    /// with the mover's piece art (the SAN's trailing piece letter gives
+    /// both the piece and the side).
+    @ViewBuilder
+    private func promotionPicker(_ pending: PendingPromotion) -> some View {
+        let order = ["q", "r", "b", "n"]
+        let sorted = pending.options.sorted {
+            (order.firstIndex(of: String($0.san.suffix(1))) ?? 9) < (order.firstIndex(of: String($1.san.suffix(1))) ?? 9)
+        }
+        HStack(spacing: 14) {
+            Text("Promote to:")
+                .font(.subheadline.weight(.medium))
+            ForEach(sorted, id: \.uci) { move in
+                Button {
+                    beginExploredMove(move)
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                        ChessPieceShape(piece: Character(String(move.san.suffix(1))))
+                            .padding(3)
+                    }
+                    .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                pendingPromotion = nil
+                clearSelection()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 6)
     }
 
     /// An engine configured like the full-game analysis (same thread count

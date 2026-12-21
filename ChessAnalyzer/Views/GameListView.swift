@@ -34,12 +34,14 @@ struct GameListView: View {
     }
 
     /// Cheap identity for the inputs the snapshot depends on: the game list's
-    /// shape (count and ends — syncs publish at the newest end), the query,
+    /// shape (count plus first/middle/last ids — sampling the middle catches
+    /// a sync that replaces a record without changing the count), the query,
     /// and the result filter.
     private var snapshotKey: String {
         let games = self.games
         let filter = resultFilter.map { String(describing: $0) } ?? "-"
-        return "\(games.count)|\(games.first?.id ?? "-")|\(games.last?.id ?? "-")|\(searchQuery)|\(filter)"
+        let middle = games.isEmpty ? "-" : games[games.count / 2].id
+        return "\(games.count)|\(games.first?.id ?? "-")|\(middle)|\(games.last?.id ?? "-")|\(searchQuery)|\(filter)"
     }
 
     /// Recompute the snapshot from the current inputs. Called on appear and

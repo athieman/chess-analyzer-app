@@ -120,12 +120,14 @@ actor Store {
         try data.write(to: directory.appendingPathComponent(fileName(for: gameId)), options: .atomic)
     }
 
-    /// Delete analysis files that a different engine build produced
-    /// (their `engineInfo` stamp differs) or that are older than `maxAge`
-    /// seconds by file modification time. Runs at launch so caches that are
-    /// logically invalidated still occupy disk forever otherwise. Returns
-    /// the number of files removed.
-    func pruneAnalyses(engineStamp: String, maxAge: TimeInterval) -> Int {
+    /// Delete analysis files older than `maxAge` seconds (by modification
+    /// time). Runs at launch so expired caches stop occupying disk forever.
+    /// Stale ENGINE builds are deliberately left alone here: their records
+    /// are invalidated logically on load (engine stamp mismatch triggers a
+    /// refresh), and JSON-parsing every file at every launch to find them
+    /// is work better spent elsewhere — the mtime sweep reclaims them a
+    /// week later at most. Returns the number of files removed.
+    func pruneAnalyses(maxAge: TimeInterval) -> Int {
         let root = baseURL.appendingPathComponent("analysis", isDirectory: true)
         guard let platformDirs = try? FileManager.default.contentsOfDirectory(
             at: root, includingPropertiesForKeys: nil
@@ -147,14 +149,6 @@ actor Store {
                        now - modified.timeIntervalSince1970 > maxAge {
                         stale = true
                     }
-                    if !stale, let data = try? Data(contentsOf: url),
-                       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                       let info = object["engineInfo"] as? String {
-                        // Same rule as GameAnalysis.isStaleForBuild: the
-                        // stamp is everything before the '/' separator.
-                        let stamp = info.split(separator: "/", maxSplits: 1).first.map(String.init) ?? ""
-                        stale = stamp != engineStamp
-                    }
                     if stale {
                         try? FileManager.default.removeItem(at: url)
                         removed += 1
@@ -163,6 +157,110 @@ actor Store {
             }
         }
         return removed
+    }
+
+    // MARK: - Backup
+
+    /// A whole-library backup: one JSON file holding profiles, games, and
+    /// analyses. A single file is far easier to hand to Files/AirDrop than
+    /// a folder, and iOS has no public zip API.
+    struct LibraryBackup: Codable {
+        var version = 1
+        var exportedAt: Date
+        var profiles: [PlayerProfile]
+        /// "platform/username" -> games.
+        var games: [String: [GameRecord]]
+        /// "platform/username" -> (game id -> analysis).
+        var analysis: [String: [String: GameAnalysis]]
+    }
+
+    /// Split a "platform/username" backup key.
+    private func splitBackupKey(_ key: String) -> (Platform, String)? {
+        guard let slash = key.firstIndex(of: "/"),
+              let platform = Platform(rawValue: String(key[key.startIndex..<slash])) else {
+            return nil
+        }
+        return (platform, String(key[key.index(after: slash)...]))
+    }
+
+    /// Decode every stored game and analysis into one backup document.
+    func exportBackup(to destination: URL) throws {
+        var games: [String: [GameRecord]] = [:]
+        var analysis: [String: [String: GameAnalysis]] = [:]
+        let gamesRoot = baseURL.appendingPathComponent("games", isDirectory: true)
+        if let platformDirs = try? FileManager.default.contentsOfDirectory(at: gamesRoot, includingPropertiesForKeys: nil) {
+            for platformDir in platformDirs {
+                let userDirs = (try? FileManager.default.contentsOfDirectory(at: platformDir, includingPropertiesForKeys: nil)) ?? []
+                for userDir in userDirs {
+                    guard let platform = Platform(rawValue: platformDir.lastPathComponent) else { continue }
+                    let files = (try? FileManager.default.contentsOfDirectory(at: userDir, includingPropertiesForKeys: nil)) ?? []
+                    var records: [GameRecord] = []
+                    for file in files where file.pathExtension == "json" {
+                        if let data = try? Data(contentsOf: file),
+                           let record = try? JSONDecoder().decode(GameRecord.self, from: data) {
+                            records.append(record)
+                        }
+                    }
+                    if !records.isEmpty {
+                        games["\(platform.rawValue)/\(userDir.lastPathComponent)"] = records
+                    }
+                }
+            }
+        }
+        let analysisRoot = baseURL.appendingPathComponent("analysis", isDirectory: true)
+        if let platformDirs = try? FileManager.default.contentsOfDirectory(at: analysisRoot, includingPropertiesForKeys: nil) {
+            for platformDir in platformDirs {
+                let userDirs = (try? FileManager.default.contentsOfDirectory(at: platformDir, includingPropertiesForKeys: nil)) ?? []
+                for userDir in userDirs {
+                    guard let platform = Platform(rawValue: platformDir.lastPathComponent) else { continue }
+                    let files = (try? FileManager.default.contentsOfDirectory(at: userDir, includingPropertiesForKeys: nil)) ?? []
+                    var records: [String: GameAnalysis] = [:]
+                    for file in files where file.pathExtension == "json" {
+                        if let data = try? Data(contentsOf: file),
+                           let record = try? JSONDecoder().decode(GameAnalysis.self, from: data) {
+                            records[file.deletingPathExtension().lastPathComponent] = record
+                        }
+                    }
+                    if !records.isEmpty {
+                        analysis["\(platform.rawValue)/\(userDir.lastPathComponent)"] = records
+                    }
+                }
+            }
+        }
+        let backup = LibraryBackup(
+            exportedAt: Date(), profiles: loadProfiles(), games: games, analysis: analysis)
+        let data = try JSONEncoder().encode(backup)
+        try data.write(to: destination, options: .atomic)
+    }
+
+    /// Merge a backup document into the store. Profiles merge by id (local
+    /// records keep their sync metadata); games and analyses are rewritten
+    /// through the normal save paths. Returns the number of games imported.
+    func importBackup(from url: URL) throws -> Int {
+        let data = try Data(contentsOf: url)
+        let backup = try JSONDecoder().decode(LibraryBackup.self, from: data)
+
+        var existing = loadProfiles()
+        let known = Set(existing.map { $0.id })
+        let fresh = backup.profiles.filter { !known.contains($0.id) }
+        if !fresh.isEmpty {
+            existing.append(contentsOf: fresh)
+            try saveProfiles(existing)
+        }
+
+        var importedGames = 0
+        for (key, records) in backup.games {
+            guard let (platform, username) = splitBackupKey(key) else { continue }
+            try saveGames(platform: platform, username: username, records)
+            importedGames += records.count
+        }
+        for (key, records) in backup.analysis {
+            guard let (platform, username) = splitBackupKey(key) else { continue }
+            for (gameId, record) in records {
+                try? saveAnalysis(platform: platform, username: username, gameId: gameId, analysis: record)
+            }
+        }
+        return importedGames
     }
 
     func deleteProfileData(platform: Platform, username: String) throws {

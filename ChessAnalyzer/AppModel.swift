@@ -273,7 +273,6 @@ final class AppModel: ObservableObject {
         let store = self.store
         Task.detached {
             let removed = await store.pruneAnalyses(
-                engineStamp: GameAnalysis.currentBuildStamp,
                 maxAge: GameAnalysis.analysisLifetimeSeconds)
             if removed > 0 {
                 print("Pruned \(removed) stale analysis files")
@@ -668,6 +667,26 @@ final class AppModel: ObservableObject {
     /// Async load of a stored analysis (used by the review view).
     func fetchAnalysis(_ game: GameRecord, profile: PlayerProfile) async -> GameAnalysis? {
         await store.loadAnalysis(platform: game.platform, username: profile.username, gameId: game.id)
+    }
+
+    // MARK: - Backup
+
+    /// Write the whole library to one JSON file in a temporary location,
+    /// ready for sharing.
+    func makeBackupFile() async throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ChessAnalyzer-Backup.json")
+        try? FileManager.default.removeItem(at: url)
+        try await store.exportBackup(to: url)
+        return url
+    }
+
+    /// Import a backup file and reload everything. Returns the number of
+    /// games merged in.
+    func importBackup(from archive: URL) async throws -> Int {
+        let imported = try await store.importBackup(from: archive)
+        await load()
+        return imported
     }
 
     private func isAnalysisFailed(_ key: String) -> Bool {
