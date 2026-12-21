@@ -122,7 +122,17 @@ private struct FamilyGamesView: View {
     var body: some View {
         List {
             ForEach(family.games) { game in
-                NavigationLink(value: GameRoute.review(profile.id, game.id)) {
+                // Closure-form link into the review directly. Value-based
+                // pushes from inside this closure-pushed view corrupted the
+                // navigation stack: the route enqueued (and even instantiated
+                // the review, starting its analysis) but never displayed —
+                // the screen stayed put, then flashed and bounced back.
+                // The root-registered value routes work fine from views that
+                // were themselves pushed by value; they misbehave one level
+                // below a closure push.
+                NavigationLink {
+                    GameReviewView(game: game, profile: profile)
+                } label: {
                     GameRow(game: game, profile: profile)
                 }
             }
