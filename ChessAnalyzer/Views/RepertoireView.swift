@@ -17,6 +17,9 @@ struct RepertoireView: View {
         var losses = 0
 
         var total: Int { wins + draws + losses }
+        /// Games with an undetermined result (e.g. chess.com's "*" for an
+        /// unfinished game): counted in the family, not in W/D/L.
+        var unknown: Int { games.count - total }
     }
 
     /// Games group under their opening as THE PLAYER sees it:
@@ -86,6 +89,9 @@ private struct FamilyRow: View {
                 Text("\(family.wins)W").foregroundStyle(.green)
                 Text("\(family.draws)D").foregroundStyle(.secondary)
                 Text("\(family.losses)L").foregroundStyle(.red)
+                if family.unknown > 0 {
+                    Text("\(family.unknown) ?").foregroundStyle(.secondary)
+                }
                 if family.total > 0 {
                     Text("\(Int((Double(family.wins) / Double(family.total) * 100).rounded()))%")
                         .font(.caption.weight(.semibold))
