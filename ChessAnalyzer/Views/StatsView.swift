@@ -66,21 +66,29 @@ struct StatsView: View {
         let losses: Int
     }
 
-    /// The most common openings, by the first two moves.
+    /// The most common openings. Games group under their recognized NAME
+    /// when there is one (all Sicilian lines merge into one row), and under
+    /// their first-two-moves text when the opening is unrecognized. Naming
+    /// rows from the first two moves alone labeled every 1.e4 e5 game
+    /// "Open Game" no matter how deep the line went.
     private var openingStats: [OpeningStat] {
-        var counts: [String: (moves: [String], wins: Int, losses: Int, total: Int)] = [:]
+        var counts: [String: (title: String, wins: Int, losses: Int, total: Int)] = [:]
         for game in games {
-            let key = OpeningNames.familyKey(forMoves: game.pgnMoves)
-            guard !key.isEmpty else { continue }
-            var entry = counts[key] ?? (moves: Array(game.pgnMoves.prefix(2)), wins: 0, losses: 0, total: 0)
+            let moves = Array(game.pgnMoves.prefix(8))
+            guard !moves.isEmpty else { continue }
+            let name = OpeningNames.name(forMoves: moves)
+            let key = name ?? "moves:" + OpeningNames.familyKey(forMoves: moves)
+            let title = name ?? OpeningNames.displayText(
+                forMoves: Array(game.pgnMoves.prefix(4)))
+            var entry = counts[key] ?? (title: title, wins: 0, losses: 0, total: 0)
             entry.total += 1
             if GameResults.isWin(game, username: profile.username) { entry.wins += 1 }
             if GameResults.isLoss(game, username: profile.username) { entry.losses += 1 }
             counts[key] = entry
         }
-        return counts.map { key, entry in
+        return counts.map { _, entry in
             OpeningStat(
-                name: OpeningNames.name(forMoves: entry.moves) ?? OpeningNames.displayText(forMoves: entry.moves),
+                name: entry.title,
                 games: entry.total, wins: entry.wins, losses: entry.losses)
         }
         .sorted { $0.games > $1.games }

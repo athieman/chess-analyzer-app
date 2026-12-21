@@ -28,16 +28,22 @@ struct RepertoireView: View {
         var subtitle: String? { name == nil ? OpeningNames.displayText(forMoves: moves) : nil }
     }
 
+    /// Games group under their recognized NAME when there is one (all
+    /// Sicilian lines merge into one row); unrecognized openings group by
+    /// their first two moves. Grouping by move prefix alone repeated the
+    /// same name on several rows, one per variation.
     private var families: [Family] {
         var byKey: [String: Family] = [:]
         var order: [String] = []
         for game in model.games[profile.id] ?? [] {
-            let key = OpeningNames.familyKey(forMoves: game.pgnMoves)
-            guard !key.isEmpty else { continue }
+            let moves = Array(game.pgnMoves.prefix(8))
+            guard !moves.isEmpty else { continue }
+            let name = OpeningNames.name(forMoves: moves)
+            let key = name ?? "moves:" + OpeningNames.familyKey(forMoves: moves)
             if byKey[key] == nil {
                 byKey[key] = Family(
                     key: key,
-                    name: OpeningNames.name(forMoves: game.pgnMoves),
+                    name: name,
                     moves: Array(game.pgnMoves.prefix(4)))
                 order.append(key)
             }
