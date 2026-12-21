@@ -400,8 +400,15 @@ struct GameReviewView: View {
         if !pieces.isEmpty || ahead {
             HStack(spacing: 2) {
                 ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                    ChessPieceShape(piece: piece)
-                        .frame(width: 13, height: 13)
+                    // A faint disc behind each glyph: black captured pieces
+                    // otherwise sink into the app's dark background.
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                        ChessPieceShape(piece: piece)
+                            .padding(2)
+                    }
+                    .frame(width: 17, height: 17)
                 }
                 if ahead {
                     Text("+\(abs(info.materialDiff))")
