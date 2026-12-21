@@ -116,13 +116,6 @@ struct AnalysisSettings {
 }
 
 extension GameAnalysis {
-    /// Cached analyses older than this (one week) are re-run when the game
-    /// is next opened.
-    static let analysisLifetimeMs: Double = 7 * 24 * 60 * 60 * 1000
-
-    /// The same lifetime in seconds, for the disk sweep in Store.
-    static let analysisLifetimeSeconds: TimeInterval = 7 * 24 * 60 * 60
-
     /// The per-position movetime this analysis ran at, parsed from the
     /// engine's `engineInfo` stamp ("hobbes-4.0/<ms>ms").
     var analysisMovetimeMs: UInt64? {
@@ -137,12 +130,6 @@ extension GameAnalysis {
         analysisMovetimeMs != AnalysisSettings.movetimeMs
     }
 
-    /// True when the analysis is older than one week. A missing or bogus
-    /// timestamp counts as expired.
-    var isExpired: Bool {
-        Date().timeIntervalSince1970 * 1000 - Double(analyzedAtMs) > Self.analysisLifetimeMs
-    }
-
     /// The linked engine library's build stamp ("hobbes-<version>+<git fingerprint>").
     static let currentBuildStamp = "hobbes-" + engineBuildStamp()
 
@@ -154,10 +141,12 @@ extension GameAnalysis {
     }
 
     /// True when the stored analysis must not be shown: the speed setting
-    /// changed since it ran, it has aged out, or a different engine build
-    /// produced it.
+    /// changed since it ran, or a different engine build produced it. Age
+    /// never invalidates an analysis (the one-week expiry was removed on
+    /// request): results stay valid until something about how they were
+    /// produced changes.
     var needsRefresh: Bool {
-        isStaleForCurrentSpeed || isExpired || isStaleForBuild
+        isStaleForCurrentSpeed || isStaleForBuild
     }
 }
 
@@ -278,16 +267,6 @@ final class AppModel: ObservableObject {
             }
         }
         restoreResumeRoute()
-        // Sweep logically-dead caches off disk in the background: analyses
-        // from other engine builds, and ones past the one-week expiry.
-        let store = self.store
-        Task.detached {
-            let removed = await store.pruneAnalyses(
-                maxAge: GameAnalysis.analysisLifetimeSeconds)
-            if removed > 0 {
-                print("Pruned \(removed) stale analysis files")
-            }
-        }
     }
 
     // MARK: Resume navigation
@@ -690,7 +669,7 @@ final class AppModel: ObservableObject {
 
     /// Queue every game of the account for analysis, newest first, skipping
     /// games whose stored analysis is already fresh (same engine build and
-    /// speed setting, not expired). Runs until it finishes or is cancelled.
+    /// speed setting). Runs until it finishes or is cancelled.
     func analyzeAll(_ profile: PlayerProfile) {
         guard analyzeAllTasks[profile.id] == nil else { return }
         analyzeAllTasks[profile.id] = Task { [weak self] in

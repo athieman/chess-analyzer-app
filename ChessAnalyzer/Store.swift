@@ -120,45 +120,6 @@ actor Store {
         try data.write(to: directory.appendingPathComponent(fileName(for: gameId)), options: .atomic)
     }
 
-    /// Delete analysis files older than `maxAge` seconds (by modification
-    /// time). Runs at launch so expired caches stop occupying disk forever.
-    /// Stale ENGINE builds are deliberately left alone here: their records
-    /// are invalidated logically on load (engine stamp mismatch triggers a
-    /// refresh), and JSON-parsing every file at every launch to find them
-    /// is work better spent elsewhere — the mtime sweep reclaims them a
-    /// week later at most. Returns the number of files removed.
-    func pruneAnalyses(maxAge: TimeInterval) -> Int {
-        let root = baseURL.appendingPathComponent("analysis", isDirectory: true)
-        guard let platformDirs = try? FileManager.default.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: nil
-        ) else { return 0 }
-        var removed = 0
-        let now = Date().timeIntervalSince1970
-        for platformDir in platformDirs {
-            guard let userDirs = try? FileManager.default.contentsOfDirectory(
-                at: platformDir, includingPropertiesForKeys: nil
-            ) else { continue }
-            for userDir in userDirs {
-                guard let files = try? FileManager.default.contentsOfDirectory(
-                    at: userDir, includingPropertiesForKeys: [.contentModificationDateKey]
-                ) else { continue }
-                for url in files where url.pathExtension == "json" {
-                    var stale = false
-                    if let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
-                       let modified = values.contentModificationDate,
-                       now - modified.timeIntervalSince1970 > maxAge {
-                        stale = true
-                    }
-                    if stale {
-                        try? FileManager.default.removeItem(at: url)
-                        removed += 1
-                    }
-                }
-            }
-        }
-        return removed
-    }
-
     // MARK: - Puzzles
 
     private var puzzlesURL: URL { baseURL.appendingPathComponent("puzzles.json") }

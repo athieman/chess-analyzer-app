@@ -878,7 +878,7 @@ struct GameReviewView: View {
         if storedAnalysis == nil, case .none = analysisState {
             model.analyze(game, profile: profile)
         } else if let stored = storedAnalysis, stored.needsRefresh {
-            // Speed setting changed or the cache expired; refresh in place.
+            // Speed setting changed or the engine build differs; refresh in place.
             switch analysisState {
             case .running, .failed: break
             default: model.analyze(game, profile: profile, force: true)

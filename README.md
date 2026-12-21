@@ -61,9 +61,9 @@ unit-test target, and scheme — is declared in `project.yml`.
    flip the board, and tap a piece to see its legal moves.
 
 Analysis speed per position is configurable (Quick 1 s / Normal 3 s /
-Deep 5 s). Results are cached per game and shown instantly on reopen, but
-they expire after one week or whenever the speed setting or engine build
-changes — the app re-runs them automatically. Games themselves never expire.
+Deep 5 s). Results are cached per game and shown instantly on reopen;
+an analysis never expires with age — it is only re-run when the speed
+setting or the engine build changes. Games themselves never expire.
 
 **Backup** — Home → Export Backup writes the whole library (accounts,
 games, analyses) to one JSON file for Files/AirDrop; Import Backup merges
