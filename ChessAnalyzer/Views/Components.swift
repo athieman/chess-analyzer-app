@@ -254,7 +254,11 @@ enum Formatting {
         }
         switch endReason {
         case "stalemate": return "Stalemate."
-        case "agreed": return "Draw by agreement."
+        // The stored key is "agreement": both services normalize the
+        // platforms' "agreed"/"agreement" values to it. (This switch used
+        // to say "agreed", which never matched and left agreement draws
+        // unsaid — caught by EndOfGameTests.)
+        case "agreement": return "Draw by agreement."
         case "repetition": return "Draw by repetition."
         case "insufficientMaterial": return "Draw — insufficient material."
         case "fiftyMoves": return "Draw by the 50-move rule."
