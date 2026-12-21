@@ -207,6 +207,14 @@ struct ProfileListView: View {
                 if AnalysisSettings.movetimeDefaults[speedName] == nil {
                     speedName = AnalysisSettings.defaultSpeedName
                 }
+                // Same for voices: a stored selection whose voice left the
+                // catalog (Tessa was swapped out for Nicky) shows an empty
+                // picker until reset.
+                if !speechVoiceId.isEmpty,
+                   !VoiceCatalog.options.contains(where: { $0.id == speechVoiceId }) {
+                    speechVoiceId = ""
+                    UserDefaults.standard.set("", forKey: "speechVoiceId")
+                }
             }
             .refreshable {
                 await model.syncOnForeground()
