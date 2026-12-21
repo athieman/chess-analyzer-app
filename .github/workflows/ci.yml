@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # The UI journeys are slow (a booted simulator through seven app
+    # launches); run them nightly and on demand, not on every push.
+    - cron: '37 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  build-and-unit-tests:
+    name: Build + unit tests
+    runs-on: macos-14
+    env:
+      ENGINE_REPO: ${{ github.workspace }}/chess-analyzer-engine
+      SF_SRC: ${{ github.workspace }}/stockfish-19
+      SF_NET: ${{ github.workspace }}/stockfish-19/src/nn-1a298aa575a0.nnue
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/chess-analyzer-engine
+          path: chess-analyzer-engine
+
+      - uses: actions/checkout@v4
+        with:
+          repository: official-stockfish/Stockfish
+          # The tree the engine's shim is pinned to (tag "Stockfish 19").
+          ref: edb0d9db6731067ec50ce619ff372b463bc4dd5d
+          path: stockfish-19
+
+      - name: Download the pinned NNUE network
+        run: |
+          curl -fsSL -o "$SF_NET" \
+            https://tests.stockfishchess.org/api/nn/nn-1a298aa575a0.nnue
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+
+      - name: Cache cargo, Rust target, and Stockfish objects
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            chess-analyzer-engine/target
+            chess-analyzer-engine/shim/build
+          key: >-
+            ${{ runner.os }}-app-${{ hashFiles('chess-analyzer-engine/Cargo.lock') }}
+            -sf-${{ github.sha }}
+            -${{ hashFiles('chess-analyzer-engine/**') }}
+          restore-keys: |
+            ${{ runner.os }}-app-${{ hashFiles('chess-analyzer-engine/Cargo.lock') }}
+            -sf-${{ github.sha }}-
+            ${{ runner.os }}-app-
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Build the engine XCFramework and stage the project
+        # setup.sh builds the iOS xcframework, stages Frameworks/, and runs
+        # xcodegen (ENGINE_REPO points it at the checkout above).
+        run: ./setup.sh
+        env:
+          ENGINE_REPO: ${{ github.workspace }}/chess-analyzer-engine
+
+      - name: Pick an available simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available --json |
+            python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data['devices'].items()):
+              if 'iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d['name'].startswith('iPhone') and d['isAvailable']:
+                      print(d['udid']); sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          xcodebuild build -scheme ChessAnalyzer \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"
+
+      - name: Unit tests
+        run: |
+          xcodebuild test -scheme ChessAnalyzer \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:ChessAnalyzerTests
+
+  ui-journeys:
+    name: UI journeys (nightly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-14
+    env:
+      ENGINE_REPO: ${{ github.workspace }}/chess-analyzer-engine
+      SF_SRC: ${{ github.workspace }}/stockfish-19
+      SF_NET: ${{ github.workspace }}/stockfish-19/src/nn-1a298aa575a0.nnue
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/chess-analyzer-engine
+          path: chess-analyzer-engine
+      - uses: actions/checkout@v4
+        with:
+          repository: official-stockfish/Stockfish
+          ref: edb0d9db6731067ec50ce619ff372b463bc4dd5d
+          path: stockfish-19
+      - name: Download the pinned NNUE network
+        run: |
+          curl -fsSL -o "$SF_NET" \
+            https://tests.stockfishchess.org/api/nn/nn-1a298aa575a0.nnue
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            chess-analyzer-engine/target
+            chess-analyzer-engine/shim/build
+          key: >-
+            ${{ runner.os }}-app-${{ hashFiles('chess-analyzer-engine/Cargo.lock') }}
+            -sf-${{ github.sha }}
+            -${{ hashFiles('chess-analyzer-engine/**') }}
+          restore-keys: |
+            ${{ runner.os }}-app-${{ hashFiles('chess-analyzer-engine/Cargo.lock') }}
+            -sf-${{ github.sha }}-
+            ${{ runner.os }}-app-
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Build the engine XCFramework and stage the project
+        run: ./setup.sh
+      - name: Pick an available simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available --json |
+            python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data['devices'].items()):
+              if 'iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d['name'].startswith('iPhone') and d['isAvailable']:
+                      print(d['udid']); sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: UI journeys
+        run: |
+          xcodebuild test -scheme ChessAnalyzer \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:ChessAnalyzerUITests

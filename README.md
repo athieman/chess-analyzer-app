@@ -1,5 +1,7 @@
 # Chess Analyzer — iOS chess analysis app
 
+[![CI](https://github.com/athieman/chess-analyzer-app/actions/workflows/ci.yml/badge.svg)](https://github.com/athieman/chess-analyzer-app/actions/workflows/ci.yml)
+
 **Chess Analyzer** is an iOS app that downloads games from **chess.com** and
 **Lichess** accounts and analyzes them locally with the Stockfish 19 chess engine:
 chess.com-style move classification (Book → Brilliant → … → Blunder), an
@@ -82,10 +84,11 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessAnalyzerTests** (57 tests) — pure logic: capture walking (en
+- **ChessAnalyzerTests** (76 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
-  conversions, opening classification from the player's perspective,
-  export formatting, and analysis-speed resolution.
+  conversions, opening classification and repertoire grouping from the
+  player's perspective, evaluation-bar maths, end-of-game wording, export
+  formatting, and analysis-speed resolution.
 - **ChessAnalyzerUITests** (7 journeys) — the real app, launched on the
   simulator and tapped like a user would: home screen, account page and
   its bottom tabs, Analyze All (start → progress → cancel), a game review
@@ -189,6 +192,11 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   accuracy, like chess.com.
 - **Standard rules only**: Chess960/variant games from chess.com archives
   will fail replay and show a friendly error instead of misanalyzing.
+- **Score scale**: Stockfish 19 formats non-decisive scores through a
+  material-dependent transform, which can emit absurd "centipawn" values
+  in material-sparse positions (observed +9165cp in a five-pawn endgame).
+  The engine's shim clamps non-mate scores to ±3000cp so the
+  classification bands and the evaluation bar stay on a meaningful scale.
 - **Mates** are normalised to a ±9000-scale so loss maths stays uniform;
   the FFI layer guarantees mate scores never leak raw engine sentinels.
 - The engine picks its Stockfish binary at runtime: a dotprod build on
