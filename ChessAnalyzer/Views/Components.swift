@@ -417,6 +417,8 @@ struct EvalBar: View {
         let shadow: Color = whiteShare > 0.5 ? .white : .black
         return Text(playerPercentText)
             .font(.system(size: 10, weight: .bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
             .foregroundStyle(color)
             .shadow(color: shadow.opacity(0.5), radius: 1)
     }
@@ -427,6 +429,11 @@ struct EvalBar: View {
         return Text(label)
             .font(.system(size: 9, weight: .bold))
             .monospacedDigit()
+            // The 30pt bar is barely wider than "+12.3": never wrap onto
+            // two lines, shrink slightly instead of overflowing the clip.
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(color)
             .shadow(color: shadow.opacity(0.6), radius: 1)
             .padding(atTop ? .top : .bottom, 7)
