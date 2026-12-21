@@ -1,0 +1,274 @@
+import SwiftUI
+
+/// Practice from the player's own games: every mistake and blunder the
+/// engine found in their analyzed games, with the engine's best move as
+/// the answer. Unpracticed puzzles come first; solving one schedules it
+/// again after a week.
+struct PuzzlesView: View {
+    @EnvironmentObject private var model: AppModel
+    let profile: PlayerProfile
+
+    @State private var building = false
+    @State private var session: [PuzzleRecord] = []
+    @State private var showSession = false
+
+    private var myPuzzles: [PuzzleRecord] {
+        model.puzzleBank.filter { $0.profileId == profile.id }
+    }
+
+    /// Practice queue: never solved or stale (7+ days) first, oldest need
+    /// first; the rest (recently solved) after them.
+    private var practiceQueue: [PuzzleRecord] {
+        let week: Double = 7 * 24 * 60 * 60
+        let now = Date().timeIntervalSince1970
+        func lastTouched(_ p: PuzzleRecord) -> Double {
+            p.lastSolvedAt.map { $0.timeIntervalSince1970 } ?? 0
+        }
+        let due = myPuzzles.filter { now - lastTouched($0) > week }
+        let fresh = myPuzzles.filter { now - lastTouched($0) <= week }
+        return due.sorted { lastTouched($0) < lastTouched($1) } + fresh.shuffled()
+    }
+
+    var body: some View {
+        List {
+            Section {
+                if building {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Finding your mistakes…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Button {
+                        startSession()
+                    } label: {
+                        Label("Practice (\(practiceQueue.count))", systemImage: "figure.wave")
+                    }
+                    .disabled(practiceQueue.isEmpty)
+                    Button("Rebuild from analyzed games") {
+                        building = true
+                        Task {
+                            await model.rebuildPuzzleBank(for: profile)
+                            building = false
+                        }
+                    }
+                    .disabled(building || !model.areGamesLoaded(profile))
+                }
+            } footer: {
+                Text("Puzzles come from games you've analyzed — analyze more games for more puzzles.")
+            }
+
+            Section("From your games") {
+                if myPuzzles.isEmpty && !building {
+                    Text("No puzzles yet. Analyze a few games first.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(myPuzzles.prefix(50)) { puzzle in
+                    PuzzleRow(puzzle: puzzle)
+                }
+            }
+        }
+        .navigationTitle("Puzzles")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: profile.id) { await model.loadPuzzleBank() }
+        .navigationDestination(isPresented: $showSession) {
+            PuzzlePlayView(puzzles: session, profile: profile)
+        }
+    }
+
+    private func startSession() {
+        // A shuffled run of up to 20 due puzzles.
+        session = Array(practiceQueue.shuffled().prefix(20))
+        showSession = !session.isEmpty
+    }
+}
+
+private struct PuzzleRow: View {
+    let puzzle: PuzzleRecord
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("vs \(puzzle.opponent)")
+                    .font(.subheadline)
+                Text("Move \(puzzle.id.split(separator: "#").last ?? "") · you played \(puzzle.playedSan)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(puzzle.classification == "blunder" ? "Blunder" : "Mistake")
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(
+                    (puzzle.classification == "blunder" ? Color.red : Color.orange).opacity(0.15),
+                    in: Capsule())
+                .foregroundStyle(puzzle.classification == "blunder" ? .red : .orange)
+            if puzzle.solvedCount > 0 {
+                Text("×\(puzzle.solvedCount)")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+}
+
+/// The practice session: one puzzle at a time, board from the player's own
+/// side, judged against the engine's recorded best move.
+struct PuzzlePlayView: View {
+    let puzzles: [PuzzleRecord]
+    let profile: PlayerProfile
+
+    @EnvironmentObject private var model: AppModel
+    @State private var index = 0
+    /// Board interaction mirrors the review screen: tap-select or drag.
+    @State private var engine = ChessEngine()
+    @State private var selectedSquare: String? = nil
+    @State private var legalTargets: [String] = []
+    @State private var outcome: Outcome? = nil
+
+    private enum Outcome: Equatable {
+        case solved
+        case missed(bestUci: String, bestSan: String)
+    }
+
+    private var puzzle: PuzzleRecord? {
+        guard index >= 0, index < puzzles.count else { return nil }
+        return puzzles[index]
+    }
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if let puzzle {
+                VStack(spacing: 12) {
+                    Text("Puzzle \(index + 1) of \(puzzles.count) — find the best move")
+                        .font(.subheadline.weight(.medium))
+                    Text("vs \(puzzle.opponent) · you played \(puzzle.playedSan) (\(puzzle.classification))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    BoardView(
+                        fen: puzzle.fen,
+                        flipped: puzzle.color == "b",
+                        selectedSquare: selectedSquare,
+                        legalTargets: legalTargets,
+                        arrow: outcome == .solved ? nil : bestMoveArrow(puzzle),
+                        interactive: outcome == nil,
+                        onSquareTap: handleTap,
+                        onSquareDrag: handleDrag)
+                        .aspectRatio(1, contentMode: .fit)
+
+                    outcomePanel(puzzle)
+
+                    if outcome == nil {
+                        Text("Your move as \(puzzle.color == "w" ? "White" : "Black").")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                VStack(spacing: 12) {
+                    Text("🎉").font(.largeTitle)
+                    Text("Session complete!")
+                        .font(.headline)
+                    Button("Done") { dismiss() }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .padding()
+        .navigationTitle("Practice")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { prepareBoard() }
+    }
+
+    // MARK: Interaction
+
+    private func prepareBoard() {
+        guard let puzzle else { return }
+        try? engine.setFen(fen: puzzle.fen)
+        selectedSquare = nil
+        legalTargets = []
+        outcome = nil
+    }
+
+    private func bestMoveArrow(_ puzzle: PuzzleRecord) -> (from: String, to: String)? {
+        guard let outcome, case .missed(let bestUci, _) = outcome, bestUci.count >= 4 else { return nil }
+        return (String(bestUci.prefix(2)), String(bestUci.dropFirst(2).prefix(2)))
+    }
+
+    private func handleTap(_ square: String) {
+        guard outcome == nil, let puzzle else { return }
+        if selectedSquare == nil {
+            try? engine.setFen(fen: puzzle.fen)
+            let moves = engine.legalMovesDetailed().filter { $0.uci.hasPrefix(square) }
+            guard !moves.isEmpty else { return }
+            selectedSquare = square
+            legalTargets = moves.map { String($0.uci.dropFirst(2)) }
+            return
+        }
+        attemptMove(from: selectedSquare!, to: square, puzzle: puzzle)
+    }
+
+    private func handleDrag(_ from: String, _ to: String) {
+        guard outcome == nil, let puzzle else { return }
+        attemptMove(from: from, to: to, puzzle: puzzle)
+    }
+
+    private func attemptMove(from: String, to: String, puzzle: PuzzleRecord) {
+        selectedSquare = nil
+        legalTargets = []
+        try? engine.setFen(fen: puzzle.fen)
+        let prefix = from + to
+        guard let chosen = engine.legalMovesDetailed().first(where: { $0.uci.hasPrefix(prefix) }) else { return }
+        // A promotion answer counts when the piece matches the recorded
+        // best; otherwise any promotion to the square is accepted.
+        let bestIsPromotion = puzzle.bestUci.count > 4
+        let matches: Bool
+        if bestIsPromotion {
+            matches = chosen.uci == puzzle.bestUci
+                || (chosen.uci.count == 4 && chosen.uci.prefix(4) == puzzle.bestUci.prefix(4))
+        } else {
+            matches = chosen.uci.prefix(4) == puzzle.bestUci.prefix(4)
+        }
+        if matches {
+            outcome = .solved
+            model.markPuzzleSolved(puzzle)
+        } else {
+            outcome = .missed(bestUci: puzzle.bestUci, bestSan: puzzle.bestSan)
+        }
+    }
+
+    @ViewBuilder
+    private func outcomePanel(_ puzzle: PuzzleRecord) -> some View {
+        switch outcome {
+        case .solved:
+            HStack(spacing: 8) {
+                Text("🎯").font(.title2)
+                Text("Great find — \(puzzle.bestSan) is best!")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.green)
+                Spacer()
+                Button("Next") { advance() }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .missed(_, let bestSan):
+            VStack(spacing: 8) {
+                Text("The best move was \(bestSan) — shown with the arrow.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                Button("Next") { advance() }
+                    .buttonStyle(.borderedProminent)
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func advance() {
+        index += 1
+        prepareBoard()
+    }
+}

@@ -24,6 +24,12 @@ enum GameRoute: Hashable {
     case games(String)
     /// One game's review board (profile id, game id).
     case review(String, String)
+    /// The account's stats dashboard, repertoire, or puzzles.
+    case stats(String)
+    case repertoire(String)
+    case puzzles(String)
+    /// Play a game against the engine (no account needed).
+    case play
 }
 
 /// Per-profile sync/download status surfaced in the UI.
@@ -667,6 +673,91 @@ final class AppModel: ObservableObject {
     /// Async load of a stored analysis (used by the review view).
     func fetchAnalysis(_ game: GameRecord, profile: PlayerProfile) async -> GameAnalysis? {
         await store.loadAnalysis(platform: game.platform, username: profile.username, gameId: game.id)
+    }
+
+    // MARK: - Puzzles from the player's own games
+
+    @Published var puzzleBank: [PuzzleRecord] = []
+
+    func loadPuzzleBank() async {
+        puzzleBank = await store.loadPuzzles()
+    }
+
+    /// Rebuild the puzzle bank for an account: every stored mistake or
+    /// blunder the player made in an analyzed game, newest first, capped
+    /// at 150. Solve history (counts, last-solved) survives rebuilds by
+    /// puzzle id.
+    func rebuildPuzzleBank(for profile: PlayerProfile) async {
+        let games = self.games[profile.id] ?? []
+        let analyzed = Set(await store.analyzedGameIds(platform: profile.platform, username: profile.username))
+        guard !analyzed.isEmpty, !games.isEmpty else {
+            puzzleBank = puzzleBank.filter { $0.profileId != profile.id }
+            return
+        }
+
+        // Candidate plies, newest games first.
+        var candidates: [(game: GameRecord, ply: Int, assessment: MoveAssessment)] = []
+        for game in games {
+            guard candidates.count < 150 else { break }
+            guard analyzed.contains(Store.slug(game.id)) else { continue }
+            guard let playerColor = game.color(of: profile.username) else { continue }
+            guard let analysis = await store.loadAnalysis(
+                platform: game.platform, username: profile.username, gameId: game.id
+            ) else { continue }
+            for assessment in analysis.plies {
+                guard assessment.color.lowercased() == playerColor,
+                      assessment.classification == .mistake || assessment.classification == .blunder,
+                      let bestUci = assessment.bestUci, !bestUci.isEmpty,
+                      Int(assessment.ply) >= 1, Int(assessment.ply) <= game.pgnMoves.count else { continue }
+                candidates.append((game, Int(assessment.ply), assessment))
+                if candidates.count >= 150 { break }
+            }
+        }
+
+        // FENs come from replaying each source game once.
+        var pliesByGame: [String: [(ply: Int, assessment: MoveAssessment)]] = [:]
+        for candidate in candidates {
+            pliesByGame[candidate.game.id, default: []].append((candidate.ply, candidate.assessment))
+        }
+        var existing = puzzleBank.filter { $0.profileId != profile.id }
+        let history = Dictionary(uniqueKeysWithValues: puzzleBank.map { ($0.id, $0) })
+        for (gameId, plies) in pliesByGame {
+            guard let game = games.first(where: { $0.id == gameId }) else { continue }
+            let replay = await Task.detached(priority: .userInitiated) {
+                replayGame(startFen: game.startFen, movesSan: game.pgnMoves)
+            }.value
+            guard replay.errorMessage == nil, let playerColor = game.color(of: profile.username) else { continue }
+            for (ply, assessment) in plies {
+                guard ply - 1 < replay.fens.count,
+                      let bestUci = assessment.bestUci,
+                      let bestSan = assessment.bestSan else { continue }
+                let id = "\(profile.id)/\(gameId)#\(ply)"
+                var puzzle = history[id] ?? PuzzleRecord(
+                    id: id, profileId: profile.id, gameId: gameId,
+                    fen: replay.fens[ply - 1], color: playerColor,
+                    bestUci: bestUci, bestSan: bestSan,
+                    playedSan: assessment.san,
+                    classification: assessment.classification == .blunder ? "blunder" : "mistake",
+                    opponent: GameResults.opponentName(game, username: profile.username),
+                    addedAt: game.endTime ?? Date())
+                puzzle.fen = replay.fens[ply - 1]
+                puzzle.bestUci = bestUci
+                puzzle.bestSan = bestSan
+                existing.append(puzzle)
+            }
+        }
+        puzzleBank = existing
+        try? await store.savePuzzles(existing)
+    }
+
+    /// Record a solve for a puzzle and persist the bank.
+    func markPuzzleSolved(_ puzzle: PuzzleRecord) {
+        guard let index = puzzleBank.firstIndex(where: { $0.id == puzzle.id }) else { return }
+        puzzleBank[index].solvedCount += 1
+        puzzleBank[index].lastSolvedAt = Date()
+        let snapshot = puzzleBank
+        let store = self.store
+        Task.detached { try? await store.savePuzzles(snapshot) }
     }
 
     // MARK: - Backup

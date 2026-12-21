@@ -259,39 +259,81 @@ struct GameReviewView: View {
         game.white.lowercased() == profile.username.lowercased() ? game.black : game.white
     }
 
+    /// iPad (regular width) gets the board beside a sidebar of controls;
+    /// phones keep the single scrolling column.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     private var reviewBody: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                statusBar
-                playerRow(color: topColor, isTop: true)
-                boardSection
-                playerRow(color: bottomColor, isTop: false)
-                if let promo = pendingPromotion {
-                    promotionPicker(promo)
+            if horizontalSizeClass == .regular {
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(spacing: 12) {
+                        statusBar
+                        playerRow(color: topColor, isTop: true)
+                        boardSection
+                        playerRow(color: bottomColor, isTop: false)
+                        if let promo = pendingPromotion {
+                            promotionPicker(promo)
+                        }
+                        currentMoveBanner
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    VStack(spacing: 12) {
+                        if let illegalMoveNote {
+                            illegalMoveNoteView(illegalMoveNote)
+                        }
+                        if let congrats = congratulations {
+                            congratulationPanel(congrats)
+                        }
+                        if displayedAnalysis != nil {
+                            MoveBadgeLegend()
+                        }
+                        moveStrip
+                        transport
+                        if let training {
+                            trainingPanel(training)
+                        }
+                    }
+                    .frame(width: 360)
                 }
-                currentMoveBanner
-                if let illegalMoveNote {
-                    Text(illegalMoveNote)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.orange)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .multilineTextAlignment(.center)
-                }
-                if let congrats = congratulations {
-                    congratulationPanel(congrats)
-                }
-                if displayedAnalysis != nil {
-                    MoveBadgeLegend()
-                }
-                moveStrip
-                transport
-                if let training {
-                    trainingPanel(training)
+            } else {
+                VStack(spacing: 12) {
+                    statusBar
+                    playerRow(color: topColor, isTop: true)
+                    boardSection
+                    playerRow(color: bottomColor, isTop: false)
+                    if let promo = pendingPromotion {
+                        promotionPicker(promo)
+                    }
+                    currentMoveBanner
+                    if let illegalMoveNote {
+                        illegalMoveNoteView(illegalMoveNote)
+                    }
+                    if let congrats = congratulations {
+                        congratulationPanel(congrats)
+                    }
+                    if displayedAnalysis != nil {
+                        MoveBadgeLegend()
+                    }
+                    moveStrip
+                    transport
+                    if let training {
+                        trainingPanel(training)
+                    }
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
         }
+        .padding(.horizontal)
+        .padding(.bottom, 24)
+    }
+
+    private func illegalMoveNoteView(_ note: String) -> some View {
+        Text(note)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.orange)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .multilineTextAlignment(.center)
     }
 
     // MARK: Orientation & player sides

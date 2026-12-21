@@ -10,6 +10,26 @@ struct GameListView: View {
     @State private var searchQuery = ""
     /// Result filter toggled by the W/D/L/? stat pills.
     @State private var resultFilter: ResultFilter? = nil
+    /// PGN/CSV export: the finished file waiting in the share sheet.
+    @State private var exportFileURL: URL?
+
+    private enum ExportKind { case pgn, csv }
+
+    private func export(kind: ExportKind) {
+        let games = model.games[profile.id] ?? []
+        Task.detached(priority: .userInitiated) {
+            let name = kind == .pgn ? "chess-analyzer-games.pgn" : "chess-analyzer-games.csv"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            let data: Data
+            if kind == .pgn {
+                data = ExportBuilder.pgnCollection(for: games).data(using: .utf8) ?? Data()
+            } else {
+                data = ExportBuilder.csv(for: games, username: profile.username).data(using: .utf8) ?? Data()
+            }
+            try? data.write(to: url, options: .atomic)
+            await MainActor.run { exportFileURL = url }
+        }
+    }
 
     private enum ResultFilter: Hashable { case wins, draws, losses, other }
 
@@ -66,11 +86,7 @@ struct GameListView: View {
 
     /// The player the profile faced in this game.
     private func opponentName(of game: GameRecord) -> String {
-        switch game.color(of: profile.username) {
-        case "w": return game.black
-        case "b": return game.white
-        default: return "\(game.white) \(game.black)"
-        }
+        GameResults.opponentName(game, username: profile.username)
     }
 
     private func matchesResultFilter(_ game: GameRecord) -> Bool {
@@ -84,17 +100,15 @@ struct GameListView: View {
     }
 
     private func isWin(_ game: GameRecord) -> Bool {
-        guard let color = game.color(of: profile.username) else { return false }
-        return (game.result == .whiteWin && color == "w") || (game.result == .blackWin && color == "b")
+        GameResults.isWin(game, username: profile.username)
     }
 
     private func isDraw(_ game: GameRecord) -> Bool {
-        game.result == .draw && game.color(of: profile.username) != nil
+        GameResults.isDraw(game, username: profile.username)
     }
 
     private func isLoss(_ game: GameRecord) -> Bool {
-        guard let color = game.color(of: profile.username) else { return false }
-        return (game.result == .blackWin && color == "w") || (game.result == .whiteWin && color == "b")
+        GameResults.isLoss(game, username: profile.username)
     }
 
     private func toggleResultFilter(_ filter: ResultFilter) {
@@ -199,6 +213,51 @@ struct GameListView: View {
         }
         .navigationTitle(profile.displayName ?? profile.username)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Menu {
+                NavigationLink(value: GameRoute.stats(profile.id)) {
+                    Label("Stats", systemImage: "chart.bar")
+                }
+                NavigationLink(value: GameRoute.repertoire(profile.id)) {
+                    Label("Repertoire", systemImage: "list.bullet.rectangle")
+                }
+                NavigationLink(value: GameRoute.puzzles(profile.id)) {
+                    Label("Puzzles from your games", systemImage: "puzzlepiece")
+                }
+                Divider()
+                Button {
+                    export(kind: .pgn)
+                } label: {
+                    Label("Export PGN", systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    export(kind: .csv)
+                } label: {
+                    Label("Export CSV", systemImage: "tablecells")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { exportFileURL != nil },
+            set: { if !$0 { exportFileURL = nil } }
+        )) {
+            VStack(spacing: 16) {
+                Text("Export ready")
+                    .font(.headline)
+                if let exportFileURL {
+                    ShareLink(item: exportFileURL) {
+                        Label("Share Export", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                Button("Done") { exportFileURL = nil }
+            }
+            .padding()
+            .presentationDetents([.height(220)])
+        }
         .searchable(text: $searchQuery, placement: .navigationBarDrawer(displayMode: .automatic),
                     prompt: "Search by opponent name")
         // The snapshot fills in on appear and whenever its inputs change;
@@ -308,7 +367,7 @@ private struct StatPill: View {
     }
 }
 
-private struct GameRow: View {
+struct GameRow: View {
     @EnvironmentObject private var model: AppModel
     let game: GameRecord
     let profile: PlayerProfile

@@ -159,6 +159,33 @@ actor Store {
         return removed
     }
 
+    // MARK: - Puzzles
+
+    private var puzzlesURL: URL { baseURL.appendingPathComponent("puzzles.json") }
+
+    func loadPuzzles() -> [PuzzleRecord] {
+        guard let data = try? Data(contentsOf: puzzlesURL),
+              let puzzles = try? JSONDecoder().decode([PuzzleRecord].self, from: data) else {
+            return []
+        }
+        return puzzles
+    }
+
+    func savePuzzles(_ puzzles: [PuzzleRecord]) throws {
+        let data = try JSONEncoder().encode(puzzles)
+        try data.write(to: puzzlesURL, options: .atomic)
+    }
+
+    /// The game ids that have a stored analysis for this account — the
+    /// candidate pool for building puzzles from the player's own games.
+    func analyzedGameIds(platform: Platform, username: String) -> [String] {
+        let directory = analysisDirectory(platform: platform, username: username)
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil
+        ) else { return [] }
+        return contents.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
+    }
+
     // MARK: - Backup
 
     /// A whole-library backup: one JSON file holding profiles, games, and
