@@ -37,6 +37,9 @@ enum SyncState: Equatable {
     case idle
     case syncing(String)
     case downloading(fraction: Double, games: Int)
+    /// The analyze-everything queue is running: `done` of `total` games
+    /// handled (skipped-fresh games count as done).
+    case analyzing(done: Int, total: Int)
     case error(String)
 }
 
@@ -224,6 +227,7 @@ final class AppModel: ObservableObject {
         let syncing = syncStates.values.contains { state in
             if case .syncing = state { return true }
             if case .downloading = state { return true }
+            if case .analyzing = state { return true }
             return false
         }
         let analyzing = analysisStates.values.contains { state in
@@ -623,50 +627,110 @@ final class AppModel: ObservableObject {
     func analyze(_ game: GameRecord, profile: PlayerProfile, force: Bool = false) {
         let key = Self.analysisKey(game)
         guard force || analysisStates[key] == nil || analysisStates[key] == AnalysisState.none || isAnalysisFailed(key) else { return }
+        Task { await analyzeAndWait(game, profile: profile) }
+    }
+
+    /// One game's progressive analysis, awaited to completion. Shared by the
+    /// per-game entry point and the analyze-everything queue. Cancellation
+    /// (from the queue's cancel button, or view dismissal semantics) leaves
+    /// the game marked not-analyzed: the position cache makes a restart
+    /// cheap, and nothing partial is persisted.
+    private func analyzeAndWait(_ game: GameRecord, profile: PlayerProfile) async {
+        let key = Self.analysisKey(game)
         analysisStates[key] = .running(fraction: 0)
 
         let movetime = AnalysisSettings.movetimeMs
         let username = profile.username
         let totalMoves = game.pgnMoves.count
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                // Progressive analysis: the game is analyzed move-prefix by
-                // move-prefix. Each prefix reuses the engine's position cache
-                // for everything already searched, so every step costs exactly
-                // one new position search, and the review can display each
-                // classification as soon as its move is evaluated. The loop's
-                // final prefix IS the full game. Only that final record is
-                // persisted; an interrupted run restarts cheaply because the
-                // searched positions are cached.
-                var latest: GameAnalysis? = nil
-                for k in 1...max(totalMoves, 1) {
-                    let prefix = Array(game.pgnMoves.prefix(k))
-                    let analysis = try await Task.detached(priority: .userInitiated, operation: {
-                        try analyzeGame(
-                            startFen: game.startFen,
-                            movesSan: prefix,
-                            movetimeMs: movetime,
-                            // Position-level progress is moot: the loop
-                            // publishes move-level progress itself.
-                            listener: AnalysisListenerAdapter { _, _ in }
-                        )
-                    }).value
-                    self.liveAnalyses[key] = analysis
-                    self.analysisStates[key] = .running(
-                        fraction: Double(min(k, totalMoves)) / Double(max(totalMoves, 1)))
-                    latest = analysis
-                }
-                if let latest {
-                    try await self.store.saveAnalysis(
-                        platform: game.platform, username: username, gameId: game.id, analysis: latest)
-                }
-                analysisStates[key] = .complete
-                // Refresh any open review view.
-                NotificationCenter.default.post(name: .analysisDidComplete, object: key)
-            } catch {
-                analysisStates[key] = .failed(errorMessage(error))
+        do {
+            // Progressive analysis: the game is analyzed move-prefix by
+            // move-prefix. Each prefix reuses the engine's position cache
+            // for everything already searched, so every step costs exactly
+            // one new position search, and the review can display each
+            // classification as soon as its move is evaluated. The loop's
+            // final prefix IS the full game. Only that final record is
+            // persisted; an interrupted run restarts cheaply because the
+            // searched positions are cached.
+            var latest: GameAnalysis? = nil
+            for k in 1...max(totalMoves, 1) {
+                if Task.isCancelled { throw CancellationError() }
+                let prefix = Array(game.pgnMoves.prefix(k))
+                let analysis = try await Task.detached(priority: .userInitiated, operation: {
+                    try analyzeGame(
+                        startFen: game.startFen,
+                        movesSan: prefix,
+                        movetimeMs: movetime,
+                        // Position-level progress is moot: the loop
+                        // publishes move-level progress itself.
+                        listener: AnalysisListenerAdapter { _, _ in }
+                    )
+                }).value
+                liveAnalyses[key] = analysis
+                analysisStates[key] = .running(
+                    fraction: Double(min(k, totalMoves)) / Double(max(totalMoves, 1)))
+                latest = analysis
             }
+            if let latest {
+                try await store.saveAnalysis(
+                    platform: game.platform, username: username, gameId: game.id, analysis: latest)
+            }
+            analysisStates[key] = .complete
+            // Refresh any open review view.
+            NotificationCenter.default.post(name: .analysisDidComplete, object: key)
+        } catch is CancellationError {
+            analysisStates[key] = nil
+        } catch {
+            analysisStates[key] = .failed(errorMessage(error))
+        }
+    }
+
+    // MARK: - Analyze everything
+
+    private var analyzeAllTasks: [String: Task<Void, Never>] = [:]
+
+    /// Queue every game of the account for analysis, newest first, skipping
+    /// games whose stored analysis is already fresh (same engine build and
+    /// speed setting, not expired). Runs until it finishes or is cancelled.
+    func analyzeAll(_ profile: PlayerProfile) {
+        guard analyzeAllTasks[profile.id] == nil else { return }
+        analyzeAllTasks[profile.id] = Task { [weak self] in
+            guard let self else { return }
+            await self.runAnalyzeAll(profile)
+            self.analyzeAllTasks[profile.id] = nil
+        }
+    }
+
+    func cancelAnalyzeAll(_ profile: PlayerProfile) {
+        analyzeAllTasks[profile.id]?.cancel()
+        analyzeAllTasks[profile.id] = nil
+        if case .analyzing = syncStates[profile.id] {
+            syncStates[profile.id] = .idle
+        }
+    }
+
+    private func runAnalyzeAll(_ profile: PlayerProfile) async {
+        let games = self.games[profile.id] ?? []
+        guard !games.isEmpty else { return }
+        syncStates[profile.id] = .analyzing(done: 0, total: games.count)
+        var done = 0
+        for game in games {
+            if Task.isCancelled { break }
+            // Skip games whose stored analysis is current; the freshness
+            // rules are the same ones the review applies.
+            if let existing = await store.loadAnalysis(
+                platform: game.platform, username: profile.username, gameId: game.id),
+                !existing.needsRefresh {
+                done += 1
+                syncStates[profile.id] = .analyzing(done: done, total: games.count)
+                continue
+            }
+            await analyzeAndWait(game, profile: profile)
+            if Task.isCancelled { break }
+            done += 1
+            syncStates[profile.id] = .analyzing(done: done, total: games.count)
+        }
+        if !Task.isCancelled {
+            syncStates[profile.id] = .idle
         }
     }
 

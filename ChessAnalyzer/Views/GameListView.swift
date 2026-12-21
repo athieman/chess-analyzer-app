@@ -146,6 +146,11 @@ struct GameListView: View {
                                 model.cancelDownloadAll(profile)
                             }
                         }
+                        if isAnalyzingAll {
+                            Button("Cancel analysis", role: .destructive) {
+                                model.cancelAnalyzeAll(profile)
+                            }
+                        }
                         Spacer()
                         if model.areGamesLoaded(profile) {
                             Text("\(snapshot.filteredCount) games")
@@ -160,6 +165,15 @@ struct GameListView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             ProgressView(value: fraction)
                             Text("Downloading… \(downloaded) games · \(Int(fraction * 100))%")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    // Analyze-everything queue progress, same placement.
+                    if case .analyzing(let done, let total) = model.syncStates[profile.id] {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ProgressView(value: Double(done) / Double(max(total, 1)))
+                            Text("Analyzing… \(done) of \(total) games")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -224,6 +238,13 @@ struct GameListView: View {
                 NavigationLink(value: GameRoute.puzzles(profile.id)) {
                     Label("Puzzles from your games", systemImage: "puzzlepiece")
                 }
+                Divider()
+                Button {
+                    model.analyzeAll(profile)
+                } label: {
+                    Label("Analyze All Games", systemImage: "sparkles")
+                }
+                .disabled(!model.areGamesLoaded(profile) || isBusy || games.isEmpty)
                 Divider()
                 Button {
                     export(kind: .pgn)
@@ -309,11 +330,16 @@ struct GameListView: View {
 
     private var isBusy: Bool {
         if case .syncing = model.syncStates[profile.id] { return true }
-        return isDownloadRunning
+        return isDownloadRunning || isAnalyzingAll
     }
 
     private var isDownloadRunning: Bool {
         if case .downloading = model.syncStates[profile.id] { return true }
+        return false
+    }
+
+    private var isAnalyzingAll: Bool {
+        if case .analyzing = model.syncStates[profile.id] { return true }
         return false
     }
 

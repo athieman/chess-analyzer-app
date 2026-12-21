@@ -321,6 +321,11 @@ private struct ProfileRow: View {
                 ProgressView(value: fraction).frame(width: 60)
                 Text("Downloading… \(games)").font(.caption).foregroundStyle(.secondary)
             }
+        case .analyzing(let done, let total):
+            HStack(spacing: 6) {
+                ProgressView(value: Double(done) / Double(max(total, 1))).frame(width: 60)
+                Text("Analyzing… \(done)/\(total)").font(.caption).foregroundStyle(.secondary)
+            }
         case .error(let message):
             Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
         case .idle, .none:
