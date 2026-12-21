@@ -1,30 +1,33 @@
 # Chess Analyzer — iOS chess analysis app
 
 **Chess Analyzer** is an iOS app that downloads games from **chess.com** and
-**Lichess** accounts and analyzes them locally with the Hobbes chess engine:
+**Lichess** accounts and analyzes them locally with the Stockfish 19 chess engine:
 chess.com-style move classification (Book → Brilliant → … → Blunder), an
 evaluation bar with win percentage, and an interactive "find the better move"
 training mode that pauses on mistakes and blunders.
 
 Everything runs on-device: games are fetched from the platforms' public
-(no-auth) APIs, and analysis uses the Hobbes engine static library linked into
-the app. Nothing leaves the device except the game-fetch requests.
+(no-auth) APIs, and analysis uses the Stockfish engine bundled with the app —
+a static Rust analysis library plus a Stockfish dylib pair selected at runtime
+(dotprod on A13+ Apple silicon, baseline NEON elsewhere). Nothing leaves the
+device except the game-fetch requests.
 
 ## Setup
 
-The engine lives in the Hobbes repository (default
-`~/Developer/Rust/hobbes-chess-engine`; override with `ENGINE_REPO`). From
+The engine lives in the chess-analyzer-engine repository (default
+`~/Developer/Rust/chess-analyzer-engine`; override with `ENGINE_REPO`). From
 this directory:
 
 ```sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios  # one-time
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim  # one-time
 brew install xcodegen                                                        # one-time
 ./setup.sh
 ```
 
-`setup.sh` builds the engine XCFramework (device arm64 + a fat arm64/x86_64
-simulator slice) from the engine repo, regenerates the UniFFI Swift bindings,
-stages them under `Frameworks/`, and runs `xcodegen` to produce
+`setup.sh` builds the engine XCFramework (device arm64 + arm64 simulator;
+each slice carries the dotprod/baseline Stockfish dylib pair) from the engine
+repo, regenerates the UniFFI Swift bindings, stages them under
+`Frameworks/`, and runs `xcodegen` to produce
 `ChessAnalyzer.xcodeproj`. Open the project in Xcode and run it on any
 iOS 16+ simulator or device.
 
@@ -85,7 +88,7 @@ Two test targets:
 - **ChessAnalyzerUITests** (5 journeys) — the real app, launched on the
   simulator and tapped like a user would: home screen, account page and
   its bottom tabs, Analyze All (start → progress → cancel), a game review
-  whose analysis starts on its own, and a full move against Hobbes.
+  whose analysis starts on its own, and a full move against Stockfish.
   Self-seeding (`SEED_TEST_DATA`) and network-free (`SKIP_NETWORK_SYNC`);
   run against the TEST simulator only.
 
@@ -155,7 +158,7 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 
 ## What's new
 
-- **Play vs Hobbes** — play a full game against the engine (Casual,
+- **Play vs Stockfish** — play a full game against the engine (Casual,
   Club, or Strong), with optional clocks and undo. Endings are judged by
   the engine itself (checkmate, stalemate, flag).
 - **Puzzles from your games** — every mistake and blunder in your analyzed
@@ -186,12 +189,13 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   will fail replay and show a friendly error instead of misanalyzing.
 - **Mates** are normalised to a ±9000-scale so loss maths stays uniform;
   the FFI layer guarantees mate scores never leak raw engine sentinels.
-- The x86_64 simulator slice is built with baseline `+avx2` (the engine's
-  evaluation requires SIMD; every Intel Mac that runs current iOS
-  simulators has AVX2, and Apple Silicon uses the arm64 slice).
+- The engine picks its Stockfish binary at runtime: a dotprod build on
+  A13+ Apple silicon (meaningfully faster NNUE inference), baseline NEON
+  elsewhere. The simulator slice is arm64-only (Apple Silicon).
 
 ## Engine credit
 
-Analysis is powered by [Hobbes](https://github.com/kelseyde/hobbes-chess-engine)
-by Dan Kelsey, used under the MIT license (full text:
-`ChessAnalyzer/HobbesEngine-LICENSE.txt`, also shown in the app's About page).
+Analysis is powered by [Stockfish](https://github.com/official-stockfish/Stockfish)
+(Stockfish developers), used under the GNU General Public License v3. The app
+and engine are distributed under the same license (full text:
+`ChessAnalyzer/EngineLicense-GPL-3.0.txt`, also shown in the app's About page).

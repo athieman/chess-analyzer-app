@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Play a game against the Hobbes engine. Strength presets trade thinking
+/// Play a game against the Stockfish engine. Strength presets trade thinking
 /// time (and, on Casual, occasional random moves) for beatable play; the
 /// clock is optional with three presets.
 struct PlayView: View {
@@ -117,7 +117,7 @@ struct PlayView: View {
             controls
         }
         .padding()
-        .navigationTitle("Play vs Hobbes")
+        .navigationTitle("Play vs Stockfish")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSetup) { setupSheet }
         .alert(outcomeTitle, isPresented: Binding(
@@ -148,16 +148,16 @@ struct PlayView: View {
     private var outcomeTitle: String {
         guard let outcome else { return "" }
         switch outcome {
-        case .whiteWins: return playerColor == "w" ? "You win! 🎉" : "Hobbes wins"
-        case .blackWins: return playerColor == "b" ? "You win! 🎉" : "Hobbes wins"
+        case .whiteWins: return playerColor == "w" ? "You win! 🎉" : "Stockfish wins"
+        case .blackWins: return playerColor == "b" ? "You win! 🎉" : "Stockfish wins"
         case .draw: return "Draw"
         case .ongoing: return ""
         @unknown default: return ""
         }
     }
 
-    /// One side's label beside the board: the opponent's row names Hobbes
-    /// with the difficulty ("Hobbes (Casual)"), the player's row says "You".
+    /// One side's label beside the board: the opponent's row names Stockfish
+    /// with the difficulty ("Stockfish (Casual)"), the player's row says "You".
     /// Each carries its own clock; the opponent's also shows the thinking
     /// indicator and the result when the game ends.
     private func playerRow(isOpponent: Bool) -> some View {
@@ -166,7 +166,7 @@ struct PlayView: View {
         let isWhiteSide = color == "w"
         return HStack {
             if isOpponent {
-                Text("Hobbes (\(strength.rawValue))")
+                Text("Stockfish (\(strength.rawValue))")
                     .font(.subheadline.weight(.semibold))
                 if outcome != nil {
                     Label(outcomeTitle, systemImage: "flag.checkered")

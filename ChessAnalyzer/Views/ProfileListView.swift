@@ -131,7 +131,7 @@ struct ProfileListView: View {
 
                 Section {
                     NavigationLink(value: GameRoute.play) {
-                        Label("Play vs Hobbes", systemImage: "gamecontroller")
+                        Label("Play vs Stockfish", systemImage: "gamecontroller")
                     }
                     NavigationLink {
                         AboutView()

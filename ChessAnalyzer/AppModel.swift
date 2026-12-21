@@ -159,7 +159,7 @@ struct AnalysisSettings {
 
 extension GameAnalysis {
     /// The per-position movetime this analysis ran at, parsed from the
-    /// engine's `engineInfo` stamp ("hobbes-4.0/<ms>ms").
+    /// engine's `engineInfo` stamp ("<version>+sf19/<ms>ms").
     var analysisMovetimeMs: UInt64? {
         guard let slash = engineInfo.lastIndex(of: "/") else { return nil }
         let tail = engineInfo[engineInfo.index(after: slash)...]
@@ -173,8 +173,8 @@ extension GameAnalysis {
         analysisMovetimeMs != movetimeMs
     }
 
-    /// The linked engine library's build stamp ("hobbes-<version>+<git fingerprint>").
-    static let currentBuildStamp = "hobbes-" + engineBuildStamp()
+    /// The linked engine library's build stamp ("<version>+<engine pin>").
+    static let currentBuildStamp = engineBuildStamp()
 
     /// True when the analysis was produced by a different engine build — e.g.
     /// after explanation wording changed — so it should be recomputed.
