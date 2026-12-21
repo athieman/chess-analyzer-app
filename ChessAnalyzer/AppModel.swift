@@ -94,6 +94,46 @@ struct AnalysisSettings {
         return movetimeDefaults[raw] == nil ? defaultSpeedName : raw
     }
 
+    // MARK: Per-game overrides
+
+    /// Per-game analysis speeds, keyed by analysis key ("platform/gameId").
+    /// Stored separately from the games themselves: game records are
+    /// replaced wholesale on re-download, but an id is stable, so an
+    /// override survives syncs. Not part of the backup file.
+    private static let overridesKey = "analysisSpeedOverrides"
+
+    private static func overrideDict() -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: overridesKey) as? [String: String] ?? [:]
+    }
+
+    /// The game's own speed choice, if it has one (legacy names migrate).
+    static func speedOverride(gameKey: String) -> String? {
+        guard let raw = overrideDict()[gameKey] else { return nil }
+        if let mapped = legacySpeedNames[raw] { return mapped }
+        return movetimeDefaults[raw] == nil ? nil : raw
+    }
+
+    /// Set or clear (nil) a game's speed override.
+    static func setSpeedOverride(_ name: String?, gameKey: String) {
+        var dict = overrideDict()
+        if let name, movetimeDefaults[name] != nil {
+            dict[gameKey] = name
+        } else {
+            dict.removeValue(forKey: gameKey)
+        }
+        UserDefaults.standard.set(dict, forKey: overridesKey)
+    }
+
+    /// The speed a game should be analyzed at: its override, else the
+    /// global setting.
+    static func resolvedSpeedName(gameKey: String) -> String {
+        speedOverride(gameKey: gameKey) ?? speedName
+    }
+
+    static func movetimeMs(gameKey: String) -> UInt64 {
+        movetimeDefaults[resolvedSpeedName(gameKey: gameKey)] ?? movetimeDefaults[defaultSpeedName]!
+    }
+
     /// Pause for "find the better move" practice after these classifications.
     static var trainingEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "trainingEnabled") as? Bool ?? true }
@@ -125,9 +165,10 @@ extension GameAnalysis {
         return value
     }
 
-    /// True when the analysis predates a change to the speed setting.
-    var isStaleForCurrentSpeed: Bool {
-        analysisMovetimeMs != AnalysisSettings.movetimeMs
+    /// True when the analysis ran at a different speed than the game's
+    /// desired speed (its per-game override, else the global setting).
+    func isStaleForSpeed(_ movetimeMs: UInt64) -> Bool {
+        analysisMovetimeMs != movetimeMs
     }
 
     /// The linked engine library's build stamp ("hobbes-<version>+<git fingerprint>").
@@ -140,13 +181,13 @@ extension GameAnalysis {
         return engineInfo[engineInfo.startIndex..<slash] != Substring(Self.currentBuildStamp)
     }
 
-    /// True when the stored analysis must not be shown: the speed setting
-    /// changed since it ran, or a different engine build produced it. Age
-    /// never invalidates an analysis (the one-week expiry was removed on
-    /// request): results stay valid until something about how they were
-    /// produced changes.
-    var needsRefresh: Bool {
-        isStaleForCurrentSpeed || isStaleForBuild
+    /// True when the stored analysis must not be shown: its speed no
+    /// longer matches the game's desired speed, or a different engine build
+    /// produced it. Age never invalidates an analysis (the one-week expiry
+    /// was removed on request): results stay valid until something about
+    /// how they were produced changes.
+    func needsRefresh(desiredSpeedMs: UInt64) -> Bool {
+        isStaleForSpeed(desiredSpeedMs) || isStaleForBuild
     }
 }
 
@@ -609,6 +650,12 @@ final class AppModel: ObservableObject {
         Task { await analyzeAndWait(game, profile: profile) }
     }
 
+    /// The analysis speed this game should have: its per-game override,
+    /// else the global setting.
+    static func desiredSpeedMs(for game: GameRecord) -> UInt64 {
+        AnalysisSettings.movetimeMs(gameKey: analysisKey(game))
+    }
+
     /// One game's progressive analysis, awaited to completion. Shared by the
     /// per-game entry point and the analyze-everything queue. Cancellation
     /// (from the queue's cancel button, or view dismissal semantics) leaves
@@ -618,7 +665,8 @@ final class AppModel: ObservableObject {
         let key = Self.analysisKey(game)
         analysisStates[key] = .running(fraction: 0)
 
-        let movetime = AnalysisSettings.movetimeMs
+        // Per-game: the override wins over the global setting.
+        let movetime = AnalysisSettings.movetimeMs(gameKey: key)
         let username = profile.username
         let totalMoves = game.pgnMoves.count
         do {
@@ -719,7 +767,7 @@ final class AppModel: ObservableObject {
             // rules are the same ones the review applies.
             if let existing = await store.loadAnalysis(
                 platform: game.platform, username: profile.username, gameId: game.id),
-                !existing.needsRefresh {
+                !existing.needsRefresh(desiredSpeedMs: Self.desiredSpeedMs(for: game)) {
                 done += 1
                 syncStates[profile.id] = .analyzing(done: done, total: games.count)
                 continue

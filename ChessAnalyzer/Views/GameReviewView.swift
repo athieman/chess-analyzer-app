@@ -129,20 +129,32 @@ struct GameReviewView: View {
         return assessment(at: ply)
     }
 
-    /// The analysis to display. A stale one — from a different engine build,
-    /// an older speed setting, or past its expiry — is hidden while its
-    /// refresh runs, so outdated badges and explanation wording never appear
-    /// next to the progress bar. Entering review directly (e.g. via resume)
-    /// used to show the old text until re-analysis finished.
+    /// The analysis to display. A stale one — from a different engine build
+    /// or a speed this game is not set to — is hidden while its refresh
+    /// runs, so outdated badges and explanation wording never appear next to
+    /// the progress bar. Entering review directly (e.g. via resume) used to
+    /// show the old text until re-analysis finished.
     private var displayedAnalysis: GameAnalysis? {
         guard let analysis else { return nil }
-        if analysis.needsRefresh, case .running = analysisState { return nil }
+        if analysis.needsRefresh(desiredSpeedMs: AppModel.desiredSpeedMs(for: game)),
+           case .running = analysisState { return nil }
         return analysis
     }
 
     /// Assessment for a 1-based ply (the FFI records carry UInt32 plies).
     private func assessment(at ply: Int) -> MoveAssessment? {
         displayedAnalysis?.plies.first(where: { Int($0.ply) == ply })
+    }
+
+    private var gameAnalysisKey: String { AppModel.analysisKey(game) }
+
+    /// Set (or clear, nil) this game's speed override and re-run its
+    /// analysis at the new speed. A stale stored analysis is hidden while
+    /// the refresh runs, so the badges never show the old speed's results.
+    private func setGameSpeed(_ name: String?) {
+        AnalysisSettings.setSpeedOverride(name, gameKey: gameAnalysisKey)
+        storedAnalysis = nil
+        model.analyze(game, profile: profile, force: true)
     }
 
     private var lastMove: (from: String, to: String)? {
@@ -211,6 +223,36 @@ struct GameReviewView: View {
         }
         .navigationTitle(resultTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // This game's own analysis speed: an override that survives
+            // syncs and re-downloads (keyed by game id), defaulting to the
+            // global setting. Changing it re-runs this game only.
+            Menu {
+                Button {
+                    setGameSpeed(nil)
+                } label: {
+                    if AnalysisSettings.speedOverride(gameKey: gameAnalysisKey) == nil {
+                        Label("Default (\(AnalysisSettings.speedName))", systemImage: "checkmark")
+                    } else {
+                        Text("Default (\(AnalysisSettings.speedName))")
+                    }
+                }
+                Divider()
+                ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
+                    Button {
+                        setGameSpeed(name)
+                    } label: {
+                        if AnalysisSettings.resolvedSpeedName(gameKey: gameAnalysisKey) == name {
+                            Label(name, systemImage: "checkmark")
+                        } else {
+                            Text(name)
+                        }
+                    }
+                }
+            } label: {
+                Label("Speed", systemImage: "speedometer")
+            }
+        }
         .task { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .analysisDidComplete)) { note in
             if let key = note.object as? String, key == AppModel.analysisKey(game) {
@@ -877,8 +919,9 @@ struct GameReviewView: View {
         storedAnalysis = await model.fetchAnalysis(game, profile: profile)
         if storedAnalysis == nil, case .none = analysisState {
             model.analyze(game, profile: profile)
-        } else if let stored = storedAnalysis, stored.needsRefresh {
-            // Speed setting changed or the engine build differs; refresh in place.
+        } else if let stored = storedAnalysis,
+                  stored.needsRefresh(desiredSpeedMs: AppModel.desiredSpeedMs(for: game)) {
+            // This game's speed or the engine build changed; refresh in place.
             switch analysisState {
             case .running, .failed: break
             default: model.analyze(game, profile: profile, force: true)

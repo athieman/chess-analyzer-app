@@ -56,6 +56,12 @@ struct ProfileListView: View {
                             Text(name).tag(name)
                         }
                     }
+                    // Applies to games without their own setting; individual
+                    // games can pin a speed from the review toolbar, and
+                    // that choice survives re-downloads.
+                    Text("Default for new analyses — a game can set its own speed while you review it.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                     Toggle("Pause to find better moves", isOn: trainingEnabledBinding)
                     Toggle("Include inaccuracies", isOn: inaccuraciesBinding)
                         .disabled(!AnalysisSettings.trainingEnabled)
