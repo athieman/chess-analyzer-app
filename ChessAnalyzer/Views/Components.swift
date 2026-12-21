@@ -411,16 +411,18 @@ struct EvalBar: View {
     }
 
     private var percentText: some View {
-        // The middle of the bar is always covered by the dominant fill, so
-        // the text color follows which color holds the majority.
-        let color: Color = whiteShare > 0.5 ? .black : .white
-        let shadow: Color = whiteShare > 0.5 ? .white : .black
-        return Text(playerPercentText)
+        // White glyphs with a thin dark outline: readable on the light fill,
+        // the dark fill, and near 50% where the digits straddle the boundary
+        // (a flip-on-majority color used to turn white-on-white there).
+        Text(playerPercentText)
             .font(.system(size: 10, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .foregroundStyle(color)
-            .shadow(color: shadow.opacity(0.5), radius: 1)
+            .foregroundStyle(.white)
+            .shadow(color: .black, radius: 0, x: 0.75, y: 0)
+            .shadow(color: .black, radius: 0, x: -0.75, y: 0)
+            .shadow(color: .black, radius: 0, x: 0, y: 0.75)
+            .shadow(color: .black, radius: 0, x: 0, y: -0.75)
     }
 
     private func scoreText(_ label: String, atTop: Bool) -> some View {
