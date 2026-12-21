@@ -6,7 +6,11 @@ import SwiftUI
 struct PlayView: View {
     @EnvironmentObject private var model: AppModel
 
-    /// Opponent strength: thinking time plus a blunder chance on Casual.
+    /// Opponent strength: pure thinking-time tiers — every level always
+    /// plays its best move for its budget, and the differences in play come
+    /// from search depth alone. (Random-move blending was removed: fast
+    /// tiers already blunder through shallow calculation, and deliberate
+    /// random moves made Casual feel arbitrary rather than weak.)
     private enum Strength: String, CaseIterable, Identifiable {
         case casual = "Casual"
         case club = "Club"
@@ -15,18 +19,9 @@ struct PlayView: View {
 
         var movetimeMs: UInt64 {
             switch self {
-            case .casual: return 300
-            case .club: return 1500
-            case .strong: return 4000
-            }
-        }
-
-        /// Chance of playing a random legal move instead of the best one.
-        var blunderChance: Double {
-            switch self {
-            case .casual: return 0.35
-            case .club: return 0.05
-            case .strong: return 0
+            case .casual: return 100
+            case .club: return 500
+            case .strong: return 5000
             }
         }
     }
@@ -311,7 +306,6 @@ struct PlayView: View {
         let positionFen = fen
         let mover = sideToMove
         let movetime = strength.movetimeMs
-        let blunderChance = strength.blunderChance
         engineTask = Task {
             let uci: String? = await Task.detached(priority: .userInitiated) {
                 let search = ChessEngine()
@@ -321,11 +315,6 @@ struct PlayView: View {
                 guard let result = try? search.analyze(limits: SearchLimits(
                     depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
                     !result.bestMove.isEmpty else { return nil }
-                // Casual/Club occasionally play a random legal move instead.
-                if blunderChance > 0, Double.random(in: 0...1) < blunderChance {
-                    let alternatives = search.legalMovesDetailed().map(\.uci).filter { $0 != result.bestMove }
-                    if let pick = alternatives.randomElement() { return pick }
-                }
                 return result.bestMove
             }.value
             guard !Task.isCancelled else { return }
