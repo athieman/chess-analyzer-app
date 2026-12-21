@@ -267,3 +267,13 @@ struct ChessComService {
         return last!
     }
 }
+/// The slice of ChessComService the app actually uses — injected into
+/// AppModel so tests can substitute a fake without any network.
+protocol ChessComFetching: Sendable {
+    func profile(username: String) async throws -> (name: String, joinedAt: Date)?
+    func archiveURLs(username: String) async throws -> [URL]
+    func fetchArchive(_ url: URL) async throws -> [GameRecord]
+    func fetchIncremental(username: String, now: Date) async throws -> [GameRecord]
+}
+
+extension ChessComService: ChessComFetching {}

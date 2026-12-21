@@ -84,14 +84,16 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessAnalyzerTests** (110 tests) — pure logic: capture walking (en
+- **ChessAnalyzerTests** (117 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification and repertoire grouping from the
   player's perspective, evaluation-bar maths, end-of-game wording, export
   formatting, and analysis-speed resolution — plus the platform services
   against a mocked transport (profile parsing, NDJSON/archive game streams,
-  429/5xx retry policies, fetch strategies) and the store (round-trips,
-  corruption tolerance, backup export/import).
+  429/5xx retry policies, fetch strategies), the store (round-trips,
+  corruption tolerance, backup export/import), and AppModel orchestration
+  (add/remove profiles, download-all paging and archive walking,
+  incremental sync, error surfacing, and the analyze-everything queue).
 - **ChessAnalyzerUITests** (10 journeys) — the real app, launched on the
   simulator and tapped like a user would: home screen, account page and
   its bottom tabs, Analyze All (start → progress → cancel), a game review
@@ -197,6 +199,10 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   accuracy, like chess.com.
 - **Standard rules only**: Chess960/variant games from chess.com archives
   will fail replay and show a friendly error instead of misanalyzing.
+- **Lichess end reasons on older games**: games downloaded before the
+  end-reason mapping was fixed (December 2026) stored no end reason, and
+  incremental sync never revisits them. Deleting the account and adding it
+  again backfills: the full download overwrites records by game id.
 - **Score scale**: Stockfish 19 formats non-decisive scores through a
   material-dependent transform, which can emit absurd "centipawn" values
   in material-sparse positions (observed +9165cp in a five-pawn endgame).

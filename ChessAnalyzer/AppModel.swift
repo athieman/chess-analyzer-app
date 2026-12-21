@@ -221,7 +221,16 @@ private actor DownloadPacer {
 
 @MainActor
 final class AppModel: ObservableObject {
-    init() {
+    /// Injectable for tests (fake services + a temporary store); the app
+    /// uses the defaults everywhere.
+    init(
+        store: Store = Store(),
+        lichess: any LichessFetching = LichessService(),
+        chesscom: any ChessComFetching = ChessComService()
+    ) {
+        self.store = store
+        self.lichess = lichess
+        self.chesscom = chesscom
         // Point the engine's persistent position cache at app storage: game
         // analyses share opening positions heavily, and reused positions
         // skip the search until they expire a week after their last use.
@@ -277,9 +286,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    let store = Store()
-    private let lichess = LichessService()
-    private let chesscom = ChessComService()
+    let store: Store
+    private let lichess: any LichessFetching
+    private let chesscom: any ChessComFetching
     private var downloadTasks: [String: Task<Void, Never>] = [:]
     private var lastForegroundSync = Date.distantPast
 
@@ -418,7 +427,7 @@ final class AppModel: ObservableObject {
                 let since = profile.lastSyncAt.map { $0.addingTimeInterval(-86_400) } // 1-day overlap
                 fetched = try await lichess.fetchGames(username: profile.username, since: since, max: 100)
             case .chesscom:
-                fetched = try await chesscom.fetchIncremental(username: profile.username)
+                fetched = try await chesscom.fetchIncremental(username: profile.username, now: Date())
             }
             try await ingest(profile, fetched)
             syncStates[profile.id] = .idle

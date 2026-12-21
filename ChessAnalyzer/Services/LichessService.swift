@@ -218,3 +218,11 @@ struct LichessService {
         return games
     }
 }
+/// The slice of LichessService the app actually uses — injected into
+/// AppModel so tests can substitute a fake without any network.
+protocol LichessFetching: Sendable {
+    func profile(username: String) async throws -> (name: String, createdAt: Date)?
+    func fetchGames(username: String, since: Date?, max: Int) async throws -> [GameRecord]
+}
+
+extension LichessService: LichessFetching {}
