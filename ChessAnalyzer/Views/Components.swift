@@ -312,6 +312,40 @@ enum Formatting {
     }
 }
 
+// MARK: - Captured pieces
+
+/// A side's captured pieces as small glyphs (each on a faint disc so black
+/// pieces read against the dark background) plus the "+N" material chip
+/// shown when `ahead` is positive. Shared by the game review and the
+/// play-vs-engine screen; the data comes from CaptureSummarizer.
+struct CaptureChips: View {
+    let pieces: [Character]
+    /// Material advantage in pawns; the chip shows only when > 0.
+    let ahead: Int
+
+    var body: some View {
+        if !pieces.isEmpty || ahead > 0 {
+            HStack(spacing: 2) {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                        ChessPieceShape(piece: piece)
+                            .padding(2)
+                    }
+                    .frame(width: 17, height: 17)
+                }
+                if ahead > 0 {
+                    Text("+\(ahead)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.leading, 2)
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Evaluation bar
 
 /// The vertical evaluation bar beside the board, chess.com style: the fill

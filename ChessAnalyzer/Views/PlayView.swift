@@ -88,6 +88,15 @@ struct PlayView: View {
         return (String(uci.prefix(2)), String(uci.dropFirst(2).prefix(2)))
     }
 
+    /// Captures and material balance at the current position, from the same
+    /// walking logic the review uses (UCI moves + the FEN before each).
+    private var captureInfo: CaptureInfo {
+        CaptureSummarizer.summary(
+            moves: moves.map { (uci: $0, san: "") },
+            fens: historyFens,
+            ply: moves.count)
+    }
+
     var body: some View {
         VStack(spacing: 10) {
             playerRow(isOpponent: true)
@@ -153,6 +162,8 @@ struct PlayView: View {
     /// indicator and the result when the game ends.
     private func playerRow(isOpponent: Bool) -> some View {
         let color = isOpponent ? (playerColor == "w" ? "b" : "w") : playerColor
+        let info = captureInfo
+        let isWhiteSide = color == "w"
         return HStack {
             if isOpponent {
                 Text("Hobbes (\(strength.rawValue))")
@@ -176,6 +187,10 @@ struct PlayView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            // Captured pieces and the material chip, as in the review.
+            CaptureChips(
+                pieces: isWhiteSide ? info.byWhite : info.byBlack,
+                ahead: isWhiteSide ? max(0, info.materialDiff) : max(0, -info.materialDiff))
             Spacer()
             if clockMainSeconds != nil {
                 clockLabel(color)

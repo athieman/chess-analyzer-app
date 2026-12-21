@@ -411,32 +411,11 @@ struct GameReviewView: View {
     @State private var capturePrefixes: [CaptureInfo] = []
 
     /// Pieces a side captured plus the "+N" material chip when ahead.
-    @ViewBuilder
     private func captureBadges(color: String) -> some View {
         let info = capturePrefixes.indices.contains(ply) ? capturePrefixes[ply] : CaptureInfo()
-        let pieces = color == "w" ? info.byWhite : info.byBlack
-        let ahead = color == "w" ? info.materialDiff > 0 : info.materialDiff < 0
-        if !pieces.isEmpty || ahead {
-            HStack(spacing: 2) {
-                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                    // A faint disc behind each glyph: black captured pieces
-                    // otherwise sink into the app's dark background.
-                    ZStack {
-                        Circle()
-                            .fill(Color.white.opacity(0.16))
-                        ChessPieceShape(piece: piece)
-                            .padding(2)
-                    }
-                    .frame(width: 17, height: 17)
-                }
-                if ahead {
-                    Text("+\(abs(info.materialDiff))")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Theme.accent)
-                        .padding(.leading, 2)
-                }
-            }
-        }
+        return CaptureChips(
+            pieces: color == "w" ? info.byWhite : info.byBlack,
+            ahead: color == "w" ? max(0, info.materialDiff) : max(0, -info.materialDiff))
     }
 
     /// One player's label on the side of the board they played on.
