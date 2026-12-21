@@ -2,7 +2,7 @@ import XCTest
 
 /// User-journey tests: the real app launches on the simulator and gets
 /// tapped the way a person would — home screen, account page, the bottom
-/// tabs, a game review with its analysis, and a full move against Hobbes.
+/// tabs, a game review with its analysis, and a full move against Stockfish.
 ///
 /// The tests are self-contained: SEED_TEST_DATA makes the app reset and
 /// seed its own store (one account, two short legal games) on every
@@ -105,7 +105,7 @@ final class UserJourneyTests: XCTestCase {
         let account = app.buttons.matching(
             NSPredicate(format: "label CONTAINS[c] 'Test User'")).firstMatch
         XCTAssertTrue(account.waitForExistence(timeout: 15), "the seeded account should load")
-        XCTAssertTrue(buttonReaching("Play vs Hobbes").exists)
+        XCTAssertTrue(buttonReaching("Play vs Stockfish").exists)
         XCTAssertTrue(buttonReaching("Export Backup").exists)
         XCTAssertTrue(buttonReaching("Import Backup…").exists)
     }
@@ -201,8 +201,8 @@ final class UserJourneyTests: XCTestCase {
         }
     }
 
-    func testPlayAgainstHobbes() {
-        tapButtonReachingIt("Play vs Hobbes")
+    func testPlayAgainstStockfish() {
+        tapButtonReachingIt("Play vs Stockfish")
 
         // Setup sheet: start the default game (Club, 5 min).
         let start = app.buttons["Start game"]
@@ -210,7 +210,7 @@ final class UserJourneyTests: XCTestCase {
         start.tap()
 
         // Both player rows appear, the opponent named with its difficulty.
-        XCTAssertTrue(app.staticTexts["Hobbes (Club)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Stockfish (Club)"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["You"].exists)
 
         // Play 1.e4: tap the pawn, then its destination.
@@ -225,9 +225,9 @@ final class UserJourneyTests: XCTestCase {
         if thinking.waitForExistence(timeout: 3) {
             XCTAssertTrue(
                 yourMove.waitForExistence(timeout: 30),
-                "Hobbes should reply and hand the turn back")
+                "Stockfish should reply and hand the turn back")
         } else {
-            XCTAssertTrue(yourMove.exists, "Hobbes should have replied")
+            XCTAssertTrue(yourMove.exists, "Stockfish should have replied")
         }
     }
 }

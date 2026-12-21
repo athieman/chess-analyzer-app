@@ -105,7 +105,7 @@ targets:
 
   # Unit tests for the app's pure logic (capture walking, SAN speech
   # conversion). Hosted in the app so tests can @testable import it; the
-  # hobbesFFI header path is needed to resolve the app module's imports.
+  # engineFFI header path is needed to resolve the app module's imports.
   ChessAnalyzerTests:
     type: bundle.unit-test
     platform: iOS
@@ -117,7 +117,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzerTests
         GENERATE_INFOPLIST_FILE: YES
-        HEADER_SEARCH_PATHS: $(SRCROOT)/Frameworks/hobbesFFI-include
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Frameworks/engineFFI-include
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: "1.0"
