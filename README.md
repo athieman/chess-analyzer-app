@@ -63,8 +63,9 @@ unit-test target, and scheme — is declared in `project.yml`.
    (they branch into a row below the game tree, analyzed like real moves),
    flip the board, and tap a piece to see its legal moves.
 
-Analysis speed per position is configurable (Quick 1 s / Normal 3 s /
-Deep 5 s). The home-screen setting is the default; each game can pin
+Analysis speed per position is configurable (Quick 100 ms / Normal 1 s /
+Deep 10 s). The home-screen setting is the default (the Analyze All page
+pre-selects Quick until you choose a speed); each game can pin
 its own speed from the review toolbar (a gear-menu choice that survives
 re-downloads), so "Analyze All" can respect per-game choices and you
 can Deep-analyze only the games worth it. Results are cached per game
@@ -81,14 +82,15 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessAnalyzerTests** (56 tests) — pure logic: capture walking (en
+- **ChessAnalyzerTests** (57 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification from the player's perspective,
   export formatting, and analysis-speed resolution.
-- **ChessAnalyzerUITests** (5 journeys) — the real app, launched on the
+- **ChessAnalyzerUITests** (7 journeys) — the real app, launched on the
   simulator and tapped like a user would: home screen, account page and
   its bottom tabs, Analyze All (start → progress → cancel), a game review
-  whose analysis starts on its own, and a full move against Stockfish.
+  whose analysis starts on its own, a full move against Stockfish, a
+  Repertoire drill-down into an opening's games, and a solved puzzle.
   Self-seeding (`SEED_TEST_DATA`) and network-free (`SKIP_NETWORK_SYNC`);
   run against the TEST simulator only.
 
@@ -163,11 +165,11 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   the engine itself (checkmate, stalemate, flag).
 - **Puzzles from your games** — every mistake and blunder in your analyzed
   games becomes a practice puzzle; solve history resurfaces puzzles after
-  a week. Found under the account page's menu.
+  a week. Account page → Puzzles tab.
 - **Stats** — rating over time, overall and per-color records, and your
-  most common openings. Account page menu.
+  most common openings. Account page → Stats tab.
 - **Repertoire** — your openings grouped by the first two moves with W/D/L
-  per family; tap one to see its games.
+  per family; tap one to see its games. Account page → Repertoire tab.
 - **Export** — the account page exports all games as PGN or CSV.
 - **iPad** — the review screen puts the board beside its controls on
   wide screens.
@@ -197,5 +199,6 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 
 Analysis is powered by [Stockfish](https://github.com/official-stockfish/Stockfish)
 (Stockfish developers), used under the GNU General Public License v3. The app
-and engine are distributed under the same license (full text:
-`ChessAnalyzer/EngineLicense-GPL-3.0.txt`, also shown in the app's About page).
+and engine are distributed under the same license (GPLv3 — full text in the
+repository's `LICENSE` file and `ChessAnalyzer/EngineLicense-GPL-3.0.txt`,
+also shown in the app's About page).
