@@ -1,4 +1,5 @@
 import Foundation
+import os.log
 import SwiftUI
 import UIKit
 
@@ -315,10 +316,17 @@ final class AppModel: ObservableObject {
 
     // MARK: - Profiles
 
+    private let loadStarted = DispatchTime.now().uptimeNanoseconds
+
     func load() async {
         // Whatever happens, the loading screen must end — no accounts,
         // an empty store, or a failed decode all still show the list.
-        defer { startupComplete = true }
+        defer {
+            startupComplete = true
+            let secs = Double(DispatchTime.now().uptimeNanoseconds - loadStarted) / 1_000_000_000
+            let total = games.values.reduce(0) { $0 + $1.count }
+            StartupLog.note("launch load(): \(profiles.count) accounts, \(total) games in \(String(format: "%.2f", secs))s")
+        }
         // UI tests reset and seed the store on every launch (no-op in
         // production — the env var is never set outside the test hook).
         await store.seedUITestDataIfNeeded()

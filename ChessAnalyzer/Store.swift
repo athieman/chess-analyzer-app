@@ -1,4 +1,5 @@
 import Foundation
+import os.log
 
 /// JSON-file persistence: profiles in one index file, one file per game and
 /// per game analysis underneath platform/user directories. Simple, auditable,
@@ -157,6 +158,7 @@ actor Store {
     /// JSON files, and decoding them one at a time took ten-plus seconds
     /// on launch, during which the account page looked empty.
     func loadGames(platform: Platform, username: String) async -> [GameRecord] {
+        let started = DispatchTime.now().uptimeNanoseconds
         let directory = gamesDirectory(platform: platform, username: username)
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
@@ -164,19 +166,36 @@ actor Store {
             return []
         }
         let urls = contents.filter { $0.pathExtension == "json" }
-        return await withTaskGroup(of: GameRecord?.self) { group in
-            for url in urls {
+        // Chunks instead of one task per file: tens of thousands of
+        // individually-scheduled tasks spend more time in task churn than
+        // in I/O. Each task reads one decoder and reuses it across its
+        // chunk (JSONDecoder creation is not free, and a decoder never
+        // crosses tasks).
+        let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        let chunkSize = max(1, Int(urls.count / (cores * 4)))
+        let decoded: [GameRecord] = await withTaskGroup(of: [GameRecord].self) { group in
+            for chunk in urls.chunked(into: chunkSize) {
                 group.addTask {
-                    guard let data = try? Data(contentsOf: url) else { return nil }
-                    return try? JSONDecoder().decode(GameRecord.self, from: data)
+                    let decoder = JSONDecoder()
+                    var out: [GameRecord] = []
+                    out.reserveCapacity(chunk.count)
+                    for url in chunk {
+                        guard let data = try? Data(contentsOf: url) else { continue }
+                        if let game = try? decoder.decode(GameRecord.self, from: data) {
+                            out.append(game)
+                        }
+                    }
+                    return out
                 }
             }
             var games: [GameRecord] = []
-            for await game in group {
-                if let game { games.append(game) }
-            }
-            return games.sorted { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
+            for await part in group { games.append(contentsOf: part) }
+            return games
         }
+        let sorted = decoded.sorted { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
+        let secs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
+        StartupLog.note("loadGames \(username): \(sorted.count) games in \(String(format: "%.2f", secs))s (\(urls.count) files, chunk \(chunkSize))")
+        return sorted
     }
 
     /// Save games, overwriting records with the same id.
@@ -472,5 +491,31 @@ extension GameAnalysis: Codable {
         try c.encodeIfPresent(accuracyBlack, forKey: .accuracyBlack)
         try c.encode(countsWhite, forKey: .countsWhite)
         try c.encode(countsBlack, forKey: .countsBlack)
+    }
+}
+/// Launch-path timing logs (category "startup"): how long the game library
+/// takes to decode, so regressions are visible in the device console.
+enum StartupLog {
+    static let log = OSLog(subsystem: "com.andrewthieman.ChessAnalyzer", category: "startup")
+
+    /// Emit one pre-formatted line at the default level.
+    static func note(_ message: String) {
+        os_log("%{public}@", log: log, type: .default, message)
+    }
+}
+
+extension Array {
+    /// Split into chunks of at most `size` elements.
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0 else { return [self] }
+        var chunks: [[Element]] = []
+        var index = startIndex
+        while index < endIndex {
+            let remaining = indices.distance(from: index, to: endIndex)
+            let end = remaining > size ? indices.index(index, offsetBy: size) : endIndex
+            chunks.append(Array(self[index..<end]))
+            index = end
+        }
+        return chunks
     }
 }
