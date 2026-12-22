@@ -18,8 +18,8 @@ enum VoiceCatalog {
     private static let knownHumans: Set<String> = [
         // feminine
         "samantha", "ava", "serena", "susan", "allison", "victoria", "karen",
-        "moira", "nicky", "zoe", "evie", "ellen", "joanna", "kathy", "mila",
-        "sarah", "nora", "alice",
+        "moira", "nicky", "tessa", "zoe", "evie", "ellen", "joanna", "kathy",
+        "mila", "sarah", "nora", "alice",
         // masculine
         "alex", "daniel", "aaron", "arthur", "albert", "fred", "junior",
         "jack", "matt", "michael", "tom", "rishi", "ralph", "oliver",
@@ -30,9 +30,10 @@ enum VoiceCatalog {
     private static let displayNames: [String: String] = [
         "samantha": "Samantha", "ava": "Ava", "serena": "Serena", "susan": "Susan",
         "allison": "Allison", "victoria": "Victoria", "karen": "Karen",
-        // Tessa (en-ZA) was replaced by Nicky (en-US): a standard default
-        // female voice on every recent iPhone, with a common American name.
-        "nicky": "Nicky", "zoe": "Zoe", "evie": "Evie", "ellen": "Ellen",
+        // Tessa (en-ZA) was once replaced by Nicky (en-US) for having a
+        // common American name; it is back by request, and the two coexist
+        // (distinct names, no display collision).
+        "nicky": "Nicky", "tessa": "Tessa", "zoe": "Zoe", "evie": "Evie", "ellen": "Ellen",
         "joanna": "Joanna", "kathy": "Kathy", "mila": "Mila", "sarah": "Sarah",
         "nora": "Nora", "alice": "Alice",
         // Moira is renamed to Molly: display names stay common American
