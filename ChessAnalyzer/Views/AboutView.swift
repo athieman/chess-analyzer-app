@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Credits for the chess engine this app is built on, with a link to the
-/// upstream repository and the license text.
+/// Credits for the software this app is built on: Stockfish, the analysis
+/// engine library, and this app itself — each with its repository link —
+/// followed by the license text.
 struct AboutView: View {
     var body: some View {
         List {
@@ -18,6 +19,30 @@ struct AboutView: View {
                 Link(destination: URL(string: "https://github.com/official-stockfish/Stockfish")!) {
                     Label("github.com/official-stockfish/Stockfish", systemImage: "link")
                 }
+            }
+
+            Section("Chess Analysis Engine") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The Rust analysis library powering this app: move classification, plain-language explanations, and the Stockfish shim.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Link(destination: URL(string: "https://github.com/athieman/chess-analyzer-engine")!) {
+                        Label("github.com/athieman/chess-analyzer-engine", systemImage: "link")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("Chess Analyzer") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("This app — open source under the GPL.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Link(destination: URL(string: "https://github.com/athieman/chess-analyzer-app")!) {
+                        Label("github.com/athieman/chess-analyzer-app", systemImage: "link")
+                    }
+                }
+                .padding(.vertical, 4)
             }
 
             Section("License") {
