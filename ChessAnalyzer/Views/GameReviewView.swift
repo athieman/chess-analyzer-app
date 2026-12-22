@@ -1197,16 +1197,20 @@ struct GameReviewView: View {
             Text("Promote to:")
                 .font(.subheadline.weight(.medium))
             ForEach(sorted, id: \.uci) { move in
+                let letter = GameReviewView.promotionPiece(of: move.san)
+                let shown: Character =
+                    blackToMove ? Character(String(letter).lowercased()) : letter
                 Button {
                     beginExploredMove(move)
                 } label: {
                     ZStack {
+                        // Chip follows the piece: black pieces get a
+                        // near-white background (as in CaptureChips).
                         Circle()
-                            .fill(Color.white.opacity(0.16))
-                        ChessPieceShape(piece: {
-                            let letter = GameReviewView.promotionPiece(of: move.san)
-                            return blackToMove ? Character(String(letter).lowercased()) : letter
-                        }())
+                            .fill(shown.isUppercase
+                                  ? Color.white.opacity(0.16)
+                                  : Color.white.opacity(0.95))
+                        ChessPieceShape(piece: shown)
                             .padding(3)
                     }
                     .frame(width: 34, height: 34)

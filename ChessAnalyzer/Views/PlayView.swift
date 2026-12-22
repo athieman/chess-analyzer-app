@@ -546,15 +546,21 @@ struct PlayView: View {
             Text("Promote to:")
                 .font(.subheadline.weight(.medium))
             ForEach(sorted, id: \.uci) { move in
+                let glyph = promotionGlyph(move)
                 Button {
                     let uci = move.uci
                     pendingPromotion = []
                     finishPlayerMove(uci)
                 } label: {
                     ZStack {
+                        // Chip follows the piece: black pieces get a
+                        // near-white background (as in CaptureChips), so a
+                        // Black player's promotion options stay visible.
                         Circle()
-                            .fill(Color.white.opacity(0.16))
-                        ChessPieceShape(piece: promotionGlyph(move))
+                            .fill(glyph.isUppercase
+                                  ? Color.white.opacity(0.16)
+                                  : Color.white.opacity(0.95))
+                        ChessPieceShape(piece: glyph)
                             .padding(3)
                     }
                     .frame(width: 34, height: 34)
