@@ -1,16 +1,14 @@
 import SwiftUI
 
 /// Play a game against the Stockfish engine. Strength presets trade thinking
-/// time (and, on Casual, occasional random moves) for beatable play; the
-/// clock is optional with three presets.
+/// time, search depth, and occasional deliberately random moves for beatable
+/// play; the clock is optional with three presets.
 struct PlayView: View {
     @EnvironmentObject private var model: AppModel
 
-    /// Opponent strength: pure thinking-time tiers — every level always
-    /// plays its best move for its budget, and the differences in play come
-    /// from search depth alone. (Random-move blending was removed: fast
-    /// tiers already blunder through shallow calculation, and deliberate
-    /// random moves made Casual feel arbitrary rather than weak.)
+    /// Opponent strength: thinking-time and depth tiers (the weak levels
+    /// blunder through shallow calculation) plus a per-move chance of a
+    /// random legal move — the human-weakness knob the tiers share.
     private enum Strength: String, CaseIterable, Identifiable {
         case casual = "Casual"
         case club = "Club"
@@ -35,6 +33,17 @@ struct PlayView: View {
             case .casual: return 2
             case .club: return 6
             case .strong: return nil
+            }
+        }
+
+        /// Per-move chance of playing a uniformly random legal move instead
+        /// of the search's choice. Casual plays a third of its moves
+        /// blindly, Club almost never, Strong never.
+        var randomMoveChance: Double {
+            switch self {
+            case .casual: return 0.33
+            case .club: return 0.05
+            case .strong: return 0.0
             }
         }
     }
@@ -384,10 +393,18 @@ struct PlayView: View {
                     return
                 }
                 try? engine.setFen(fen: positionFen)
-                try? engine.makeMove(uci: uci)
+                // Deliberate weakness: weak tiers sometimes play a uniformly
+                // random legal move instead of the search's choice.
+                var chosen = uci
+                if strength.randomMoveChance > 0,
+                   Double.random(in: 0..<1) < strength.randomMoveChance,
+                   let random = engine.legalMovesDetailed().randomElement() {
+                    chosen = random.uci
+                }
+                try? engine.makeMove(uci: chosen)
                 playSoundForMove(before: positionFen)
                 historyFens.append(engine.getFen())
-                moves.append(uci)
+                moves.append(chosen)
                 if clockIncrementSeconds > 0 {
                     timeLeft[mover, default: 0] += clockIncrementSeconds
                 }
