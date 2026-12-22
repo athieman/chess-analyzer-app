@@ -56,7 +56,12 @@ enum ReviewEval {
         }
         guard !paused, let a = assessment else { return nil }
         let cp = Int(a.evalAfterCp)
-        return abs(cp) >= 9000 ? abs(cp) - 9000 : nil
+        guard abs(cp) >= 9000 else { return nil }
+        let mate = abs(cp) - 9000
+        // 0 means "mated in 0" — the position on screen is already
+        // checkmate; there is no count to show and the bar renders a
+        // plain "M" for that.
+        return mate > 0 ? mate : nil
     }
 
     /// Maps the evaluation to the bar's white share with a logistic curve;
