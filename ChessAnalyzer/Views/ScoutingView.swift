@@ -19,6 +19,11 @@ struct ScoutingView: View {
     @State private var analysisDone = 0
     @State private var analysisTotal = 0
     @State private var scoutAnalysis: ScoutAnalysis.Summary?
+    /// The games the Deep scout run analyzed, newest first — listed under
+    /// the summary and reviewable in place. Their analyses are also stored
+    /// (the same cache a real account would use), so a review opens
+    /// instantly instead of re-running the engine.
+    @State private var analyzedGames: [(game: GameRecord, analysis: GameAnalysis)] = []
 
     /// Everything the summary screen shows, computed once per scout.
     struct Report {
@@ -192,9 +197,17 @@ struct ScoutingView: View {
                         .disabled(report.games.isEmpty)
                     }
 
-                    Text("Runs the engine over their recent games at Quick speed — a few minutes for 25 games. Results are not stored; book moves are excluded from the rates.")
+                    Text("Runs the engine over their recent games at Quick speed — a few minutes for 25 games. Book moves are excluded from the rates; each game's analysis is cached on this device like every other game's.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                }
+
+                if !analyzedGames.isEmpty {
+                    Section("Analyzed games") {
+                        ForEach(Array(analyzedGames.enumerated()), id: \.element.game.id) { _, entry in
+                            analyzedGameRow(entry)
+                        }
+                    }
                 }
             }
         }
@@ -218,6 +231,56 @@ struct ScoutingView: View {
 
     // MARK: Deep scout
 
+    /// One analyzed game: the players, the result from the OPPONENT's
+    /// perspective, and their accuracy/blunders in that game. Tapping opens
+    /// the full review (the analysis is already cached, so it opens at
+    /// once).
+    @ViewBuilder
+    private func analyzedGameRow(_ entry: (game: GameRecord, analysis: GameAnalysis)) -> some View {
+        let game = entry.game
+        let analysis = entry.analysis
+        if let profile = model.scoutProfile() {
+            NavigationLink {
+                GameReviewView(game: game, profile: profile)
+            } label: {
+                rowContent(game: game, analysis: analysis, profile: profile)
+            }
+        } else {
+            // No session: the row still shows the numbers, just not tappable.
+            rowContent(game: game, analysis: analysis,
+                       profile: PlayerProfile(platform: game.platform, username: "",
+                                              addedAt: Date(), gameCount: 0))
+        }
+    }
+
+    @ViewBuilder
+    private func rowContent(game: GameRecord, analysis: GameAnalysis, profile: PlayerProfile) -> some View {
+        let isBlack = game.color(of: profile.username) == "b"
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Formatting.playerLine(game, profile: profile))
+                    .font(.subheadline)
+                    .lineLimit(1)
+                ResultBadge(game: game, profileColor: game.color(of: profile.username))
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                if let accuracy = isBlack ? analysis.accuracyBlack : analysis.accuracyWhite {
+                    Text(String(format: "%.1f%%", accuracy))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                let counts = isBlack ? analysis.countsBlack : analysis.countsWhite
+                if let blunders = counts["blunder"], blunders > 0 {
+                    Text("\(blunders) blunder\(blunders == 1 ? "" : "s")")
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
     /// Analyze the opponent's most recent games with the engine (Quick
     /// speed, capped at 25 — a prep-sheet budget, not an archive run) and
     /// aggregate the classifications. Runs off the main actor, game by
@@ -229,6 +292,7 @@ struct ScoutingView: View {
         analysisTotal = games.count
         analysisDone = 0
         scoutAnalysis = nil
+        analyzedGames = []
         analysisRunning = true
         analysisTask = Task {
             var results: [(GameRecord, GameAnalysis)] = []
@@ -239,7 +303,18 @@ struct ScoutingView: View {
                     try? analyzeGame(startFen: game.startFen, movesSan: game.pgnMoves,
                                      movetimeMs: 100, listener: NoopAnalysisListener())
                 }.value
-                if let analysis { results.append((game, analysis)) }
+                guard let analysis else { continue }
+                results.append((game, analysis))
+                // Persist like every other analysis and list the game as it
+                // completes (a cancelled run keeps what finished).
+                await MainActor.run {
+                    analyzedGames.append((game, analysis))
+                    model.analysisStates[AppModel.analysisKey(game)] = .complete
+                }
+                // The analysis cache write goes straight to the store actor.
+                try? await model.store.saveAnalysis(
+                    platform: game.platform, username: name,
+                    gameId: game.id, analysis: analysis)
             }
             await MainActor.run {
                 analysisRunning = false
@@ -262,6 +337,8 @@ struct ScoutingView: View {
             do {
                 let fetched = try await fetchReport(platform: platform, username: name)
                 report = fetched
+                scoutAnalysis = nil
+                analyzedGames = []
                 // Keep the games for the drill-downs (family lists and
                 // reviews) — in memory only, like the rest of scouting.
                 model.scoutSession = AppModel.ScoutSession(
