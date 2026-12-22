@@ -318,11 +318,13 @@ struct ScoutingView: View {
                     platform: game.platform, username: name,
                     gameId: game.id, analysis: analysis)
             }
+            // Aggregate off the main actor; only the assignment hops to it.
+            let summary = results.isEmpty
+                ? nil
+                : ScoutAnalysis.summarize(results, username: name)
             await MainActor.run {
                 analysisRunning = false
-                if !results.isEmpty {
-                    scoutAnalysis = ScoutAnalysis.summarize(results, username: name)
-                }
+                if let summary { scoutAnalysis = summary }
             }
         }
     }
@@ -355,7 +357,13 @@ struct ScoutingView: View {
     /// Download the opponent's recent games and build the summary. The
     /// paging mirrors download-all but capped at 150 games — scouting is a
     /// prep sheet, not an archive.
-    private func fetchReport(platform: Platform, username: String) async throws -> Report {
+    ///
+    /// `nonisolated` on purpose: a View's methods are main-actor isolated,
+    /// and this does real work — multi-hundred-MB archive downloads,
+    /// JSON parsing of every month, and the opening/results aggregation
+    /// over all 150 games. Off the main actor, the caller assigns the
+    /// result to @State on the main actor.
+    nonisolated private func fetchReport(platform: Platform, username: String) async throws -> Report {
         let games: [GameRecord]
         let displayName: String
         switch platform {

@@ -38,6 +38,26 @@ enum MemoryMonitor {
                        log: log, type: .default, mb, EnginePool.shared.idleCount)
             }
         }
+
+        // Main-thread stall detector: a background sampler round-trips a
+        // block through the main queue and measures the delay. Any heavy
+        // work leaking back onto the UI thread (or system pressure) shows
+        // up here with the current footprint — direct evidence of whether
+        // the deep-scout hang is main-thread work or something else.
+        Task.detached(priority: .background) {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                let start = DispatchTime.now().uptimeNanoseconds
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+                let stalled = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000_000
+                if stalled > 0.4 {
+                    os_log("Main thread stalled %.2f s (footprint %.0f MB)",
+                           log: log, type: .default, stalled, physFootprintMB())
+                }
+            }
+        }
     }
 
     /// The process's current memory footprint in MB — the number jetsam
