@@ -178,35 +178,11 @@ struct GameReviewView: View {
         }
         .navigationTitle(resultTitle)
         .navigationBarTitleDisplayMode(.inline)
+        // Both toolbar pieces live in their own @ToolbarContent properties:
+        // inlined here the body expression outgrew the type checker.
         .toolbar {
-            // This game's own analysis speed: an override that survives
-            // syncs and re-downloads (keyed by game id), defaulting to the
-            // global setting. Changing it re-runs this game only.
-            Menu {
-                Button {
-                    setGameSpeed(nil)
-                } label: {
-                    if AnalysisSettings.speedOverride(gameKey: gameAnalysisKey) == nil {
-                        Label("Default (\(AnalysisSettings.speedName))", systemImage: "checkmark")
-                    } else {
-                        Text("Default (\(AnalysisSettings.speedName))")
-                    }
-                }
-                Divider()
-                ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
-                    Button {
-                        setGameSpeed(name)
-                    } label: {
-                        if AnalysisSettings.resolvedSpeedName(gameKey: gameAnalysisKey) == name {
-                            Label(name, systemImage: "checkmark")
-                        } else {
-                            Text(name)
-                        }
-                    }
-                }
-            } label: {
-                Label("Speed", systemImage: "speedometer")
-            }
+            speedMenuToolbarItem
+            nextGameToolbarItem
         }
         .task { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .analysisDidComplete)) { note in
@@ -232,6 +208,7 @@ struct GameReviewView: View {
                 analyzeEndPosition()
                 maybeShowEndOfGameDialog()
             }
+            playMoveSoundIfAdvanced(to: newValue)
         }
         .onChange(of: analysis?.plies.count ?? 0) { _ in
             // The live record grows move by move during a run: re-check the
@@ -331,6 +308,103 @@ struct GameReviewView: View {
             .foregroundStyle(.orange)
             .frame(maxWidth: .infinity, alignment: .center)
             .multilineTextAlignment(.center)
+    }
+
+    // MARK: Move sounds
+
+    /// Ply the move sound last played for; guards against replaying on
+    /// backward navigation or re-arrival.
+    @State private var soundPly = -1
+
+    private func playMoveSoundIfAdvanced(to ply: Int) {
+        guard ply > soundPly, ply >= 1, ply <= moves.count else {
+            soundPly = max(soundPly, ply)
+            return
+        }
+        soundPly = ply
+        // A capture grew one side's captured-pieces list at this ply
+        // (capturePrefixes[i] is the state after i moves).
+        func captures(_ index: Int) -> Int {
+            guard capturePrefixes.indices.contains(index) else { return 0 }
+            return capturePrefixes[index].byWhite.count + capturePrefixes[index].byBlack.count
+        }
+        let captured = captures(ply) > captures(ply - 1)
+        SoundManager.shared.play(captured ? .capture : .move)
+    }
+
+    // MARK: Toolbar
+
+    /// This game's own analysis speed: an override that survives syncs and
+    /// re-downloads (keyed by game id), defaulting to the global setting.
+    /// Changing it re-runs this game only.
+    @ToolbarContentBuilder
+    private var speedMenuToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button {
+                    setGameSpeed(nil)
+                } label: {
+                    if AnalysisSettings.speedOverride(gameKey: gameAnalysisKey) == nil {
+                        Label("Default (\(AnalysisSettings.speedName))", systemImage: "checkmark")
+                    } else {
+                        Text("Default (\(AnalysisSettings.speedName))")
+                    }
+                }
+                Divider()
+                ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
+                    Button {
+                        setGameSpeed(name)
+                    } label: {
+                        if AnalysisSettings.resolvedSpeedName(gameKey: gameAnalysisKey) == name {
+                            Label(name, systemImage: "checkmark")
+                        } else {
+                            Text(name)
+                        }
+                    }
+                }
+            } label: {
+                Label("Speed", systemImage: "speedometer")
+            }
+        }
+    }
+
+    // MARK: Marathon review
+
+    /// Jump straight to the next older game of the same account, replacing
+    /// this review on the navigation stack (the stack never grows past one
+    /// review).
+    @ToolbarContentBuilder
+    private var nextGameToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                goToNextOlderGame()
+            } label: {
+                Label("Next game", systemImage: "chevron.down.to.line")
+            }
+            .disabled(nextOlderGame == nil)
+            .accessibilityIdentifier("review-next-game")
+        }
+    }
+
+    /// The next older game in the account's list (games are newest-first),
+    /// or nil when this is the oldest.
+    private var nextOlderGame: GameRecord? {
+        guard let list = model.games[profile.id],
+              let index = list.firstIndex(where: { $0.id == game.id }),
+              index + 1 < list.count else { return nil }
+        return list[index + 1]
+    }
+
+    private func goToNextOlderGame() {
+        guard let next = nextOlderGame else { return }
+        // Replace this review on the stack when it is the top route, so a
+        // marathon chains games without stacking navigation depth.
+        if case .review(let profileId, let gameId)? = model.gamePath.last,
+           profileId == profile.id, gameId == game.id {
+            model.gamePath[model.gamePath.count - 1] = .review(profile.id, next.id)
+        } else {
+            model.gamePath.append(.review(profile.id, next.id))
+        }
     }
 
     // MARK: Orientation & player sides

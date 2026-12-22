@@ -324,7 +324,9 @@ struct PlayView: View {
     }
 
     private func finishPlayerMove(_ uci: String) {
+        let before = fen
         try? engine.makeMove(uci: uci)
+        playSoundForMove(before: before)
         historyFens.append(engine.getFen())
         moves.append(uci)
         // Increment the mover's clock.
@@ -337,6 +339,19 @@ struct PlayView: View {
         if outcome == nil, sideToMove != playerColor {
             scheduleEngineMove()
         }
+    }
+
+    // MARK: Move sounds
+
+    /// A capture shrinks the piece count (covers en passant too); anything
+    /// else is a quiet move sound.
+    private func playSoundForMove(before: String) {
+        let captured = Self.pieceCount(before) > Self.pieceCount(fen)
+        SoundManager.shared.play(captured ? .capture : .move)
+    }
+
+    private static func pieceCount(_ fen: String) -> Int {
+        fen.split(separator: " ").first?.filter("KQRBNPkqrbnp".contains).count ?? 0
     }
 
     // MARK: Engine opponent
@@ -370,6 +385,7 @@ struct PlayView: View {
                 }
                 try? engine.setFen(fen: positionFen)
                 try? engine.makeMove(uci: uci)
+                playSoundForMove(before: positionFen)
                 historyFens.append(engine.getFen())
                 moves.append(uci)
                 if clockIncrementSeconds > 0 {

@@ -26,6 +26,8 @@ enum GameRoute: Hashable {
     case review(String, String)
     /// Play a game against the engine (no account needed).
     case play
+    /// Scout an opponent before a game (no account needed).
+    case scout
 }
 
 /// Per-profile sync/download status surfaced in the UI.
@@ -386,6 +388,10 @@ final class AppModel: ObservableObject {
             }
             profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
                                     syncCursor: Self.dayString(info.joinedAt), joinedAt: info.joinedAt)
+        case .imported:
+            // Only the PGN import flow creates imported profiles.
+            throw NSError(domain: "ChessAnalyzer", code: 6,
+                          userInfo: [NSLocalizedDescriptionKey: "Imported games have no account."])
         }
         profiles.append(profile)
         // A new profile's store is empty; mark it loaded so download
@@ -397,6 +403,52 @@ final class AppModel: ObservableObject {
         // The whole archive downloads in the background right away; no
         // separate "Download all" step exists anymore.
         downloadAll(profile)
+    }
+
+    // MARK: PGN import
+
+    /// The synthetic profile imported games live under (created on first
+    /// import). Its id is stable, so re-imports merge into the same place.
+    static var importedProfileID: String { "imported:imported" }
+
+    /// Import PGN files picked from Files into the synthetic "Imported
+    /// games" profile. Ids are content-hashed, so importing the same file
+    /// again replaces rather than duplicates. Returns the number of games
+    /// imported.
+    @discardableResult
+    func importPGNFiles(_ urls: [URL]) async throws -> Int {
+        var imported = 0
+        for url in urls {
+            // Security-scoped access for Files-provider URLs.
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let name = url.deletingPathExtension().lastPathComponent
+            let records = PGNFileImport.records(fromText: text, sourceName: name)
+            guard !records.isEmpty else { continue }
+            try await store.saveGames(platform: .imported, username: "imported", records)
+            imported += records.count
+        }
+        guard imported > 0 else { return 0 }
+
+        // The synthetic profile appears on first import.
+        if !profiles.contains(where: { $0.id == Self.importedProfileID }) {
+            profiles.append(PlayerProfile(
+                platform: .imported, username: "imported",
+                displayName: "Imported games", addedAt: Date(), gameCount: 0))
+            games[Self.importedProfileID] = []
+            loadedGameProfiles.insert(Self.importedProfileID)
+        }
+        // Publish the merged library.
+        let stored = await store.loadGames(platform: .imported, username: "imported")
+        games[Self.importedProfileID] = stored
+        if let index = profiles.firstIndex(where: { $0.id == Self.importedProfileID }) {
+            var updated = profiles[index]
+            updated.gameCount = stored.count
+            profiles[index] = updated
+        }
+        try await store.saveProfiles(profiles)
+        return imported
     }
 
     func removeProfile(_ profile: PlayerProfile) {
@@ -418,6 +470,8 @@ final class AppModel: ObservableObject {
 
     /// Incremental sync: only games finished since the last sync.
     func syncProfile(_ profile: PlayerProfile) async {
+        // Imported games have no remote to sync.
+        guard profile.platform != .imported else { return }
         guard syncStates[profile.id] == nil || syncStates[profile.id] == .idle || isSyncError(profile.id) else { return }
         syncStates[profile.id] = .syncing("Syncing…")
         do {
@@ -428,6 +482,9 @@ final class AppModel: ObservableObject {
                 fetched = try await lichess.fetchGames(username: profile.username, since: since, max: 100)
             case .chesscom:
                 fetched = try await chesscom.fetchIncremental(username: profile.username, now: Date())
+            case .imported:
+                // Guarded above; unreachable.
+                fetched = []
             }
             try await ingest(profile, fetched)
             syncStates[profile.id] = .idle
@@ -461,10 +518,14 @@ final class AppModel: ObservableObject {
     }
 
     private func runDownloadAll(_ profile: PlayerProfile) async {
+        guard profile.platform != .imported else { return }
         syncStates[profile.id] = .downloading(fraction: 0, games: 0)
         do {
             var total = 0
             switch profile.platform {
+            case .imported:
+                // Guarded above; unreachable.
+                break
             case .lichess:
                 // Page backwards with `since` until a page comes up empty.
                 // (joinedAt, never syncCursor — syncing overwrites the cursor.)
@@ -933,6 +994,27 @@ final class AppModel: ObservableObject {
         let imported = try await store.importBackup(from: archive)
         await load()
         return imported
+    }
+
+    /// Write a fresh backup into the user-chosen folder (iCloud Drive or
+    /// anywhere else Files can reach). Returns the written file's URL.
+    @discardableResult
+    func runAutoBackup() async throws -> URL {
+        guard let folder = AutoBackup.folderURL() else {
+            throw NSError(domain: "ChessAnalyzer", code: 8, userInfo: [
+                NSLocalizedDescriptionKey: "Choose a backup folder first."])
+        }
+        guard folder.startAccessingSecurityScopedResource() else {
+            throw NSError(domain: "ChessAnalyzer", code: 9, userInfo: [
+                NSLocalizedDescriptionKey: "Backup folder access expired — choose the folder again."])
+        }
+        defer { folder.stopAccessingSecurityScopedResource() }
+        let source = try await makeBackupFile()
+        let destination = folder.appendingPathComponent(AutoBackup.fileName())
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.copyItem(at: source, to: destination)
+        AutoBackup.markRun()
+        return destination
     }
 
     private func isAnalysisFailed(_ key: String) -> Bool {

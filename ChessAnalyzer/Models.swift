@@ -5,6 +5,9 @@ enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
     // Declaration order drives UI ordering (chess.com shows first/left).
     case chesscom
     case lichess
+    /// Games imported from PGN files. Not selectable when adding an account
+    /// (there is no account) and never synced; the import flow creates it.
+    case imported
 
     var id: String { rawValue }
 
@@ -12,6 +15,7 @@ enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
         switch self {
         case .lichess: return "Lichess"
         case .chesscom: return "Chess.com"
+        case .imported: return "Imported"
         }
     }
 }

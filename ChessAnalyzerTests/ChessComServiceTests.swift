@@ -103,6 +103,22 @@ final class ChessComServiceTests: XCTestCase {
         XCTAssertEqual(game.pgnMoves, ["e4", "e5", "Qh5", "Nf6", "Nc3", "Nxh5"])
     }
 
+    func testParseGameKeepsFenHeaderForChess960() throws {
+        // Chess960 games carry their real start position in the PGN's FEN
+        // header; dropping it would make the game replay from the standard
+        // start and fail.
+        let fen = "rnbbqrkn/pppppppp/8/8/8/8/PPPPPPPP/RNBBQKRN w KQkq - 0 1"
+        let json = try roundTrip([
+            "url": "https://www.chess.com/game/live/960",
+            "white": ["username": "alice", "result": "win"],
+            "black": ["username": "bob", "result": "resigned"],
+            "pgn": "[FEN \"\(fen)\"]\n\n1. d4 d5 2. e3",
+        ])
+        let game = try XCTUnwrap(ChessComService.parseGame(json))
+        XCTAssertEqual(game.startFen, fen)
+        XCTAssertEqual(game.pgnMoves, ["d4", "d5", "e3"])
+    }
+
     func testParseGameRejectsIncompleteRecords() {
         XCTAssertNil(ChessComService.parseGame(["url": "https://x"]))
     }

@@ -86,7 +86,12 @@ struct ChessComService {
         else { return nil }
 
         let pgn = json["pgn"] as? String
-        let moves = pgn.map { parsePgn(text: $0).moves } ?? []
+        let parsed = pgn.map { parsePgn(text: $0) }
+        let moves = parsed?.moves ?? []
+        // Chess960 (and other setup positions) carry the real start position
+        // in the PGN's FEN header; without it the game replays from the
+        // standard start and fails.
+        let startFen = parsed?.headers["FEN"]
         let result = normalizeResult(
             white: whiteInfo["result"] as? String,
             black: blackInfo["result"] as? String
@@ -107,7 +112,7 @@ struct ChessComService {
             result: result,
             timeControl: json["time_control"] as? String,
             endTime: (json["end_time"] as? Double).map(Date.init(timeIntervalSince1970:)),
-            startFen: nil,
+            startFen: startFen,
             pgnMoves: moves,
             endReason: endReason
         )

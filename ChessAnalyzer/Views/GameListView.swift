@@ -10,6 +10,9 @@ struct GameListView: View {
     @State private var searchQuery = ""
     /// Result filter toggled by the W/D/L/? stat pills.
     @State private var resultFilter: ResultFilter? = nil
+    /// Speed (time-control) and date-range filters from the filter menus.
+    @State private var speedFilter: TimeControlCategory? = nil
+    @State private var dateFilter: DateRangeFilter? = nil
     /// PGN/CSV export: the finished file waiting in the share sheet.
     @State private var exportFileURL: URL?
     /// The analyze-all queue was interrupted last time the app ran (killed
@@ -35,6 +38,26 @@ struct GameListView: View {
     }
 
     private enum ResultFilter: Hashable { case wins, draws, losses, other }
+
+    /// Date-range filter options (on the game's end time).
+    private enum DateRangeFilter: String, CaseIterable, Identifiable {
+        case last30 = "Last 30 days"
+        case last90 = "Last 90 days"
+        case thisYear = "This year"
+        var id: String { rawValue }
+
+        func matches(_ game: GameRecord, now: Date = Date()) -> Bool {
+            guard let end = game.endTime else { return false }
+            let calendar = Calendar(identifier: .gregorian)
+            switch self {
+            case .last30: return end >= now.addingTimeInterval(-30 * 86_400)
+            case .last90: return end >= now.addingTimeInterval(-90 * 86_400)
+            case .thisYear:
+                return calendar.component(.year, from: end)
+                    == calendar.component(.year, from: now)
+            }
+        }
+    }
 
     /// Memoised stats and month groups. A big account holds tens of
     /// thousands of games; filtering, the W/D/L counts, and month bucketing
@@ -64,7 +87,9 @@ struct GameListView: View {
         let games = self.games
         let filter = resultFilter.map { String(describing: $0) } ?? "-"
         let middle = games.isEmpty ? "-" : games[games.count / 2].id
-        return "\(games.count)|\(games.first?.id ?? "-")|\(middle)|\(games.last?.id ?? "-")|\(searchQuery)|\(filter)"
+        let speed = speedFilter?.rawValue ?? "-"
+        let date = dateFilter?.rawValue ?? "-"
+        return "\(games.count)|\(games.first?.id ?? "-")|\(middle)|\(games.last?.id ?? "-")|\(searchQuery)|\(filter)|\(speed)|\(date)"
     }
 
     /// Recompute the snapshot from the current inputs. Called on appear and
@@ -72,15 +97,21 @@ struct GameListView: View {
     private func refreshSnapshot() {
         let games = self.games
         let query = searchQuery.trimmingCharacters(in: .whitespaces).lowercased()
-        let searched = query.isEmpty
+        var scoped = query.isEmpty
             ? games
             : games.filter { opponentName(of: $0).lowercased().contains(query) }
+        if let speedFilter {
+            scoped = scoped.filter { TimeControlCategory.category(of: $0) == speedFilter }
+        }
+        if let dateFilter {
+            scoped = scoped.filter { dateFilter.matches($0) }
+        }
         var snapshot = StatsSnapshot(key: snapshotKey)
-        snapshot.wins = searched.filter(isWin).count
-        snapshot.draws = searched.filter(isDraw).count
-        snapshot.losses = searched.filter(isLoss).count
-        snapshot.other = max(0, searched.count - snapshot.wins - snapshot.draws - snapshot.losses)
-        let filtered = resultFilter == nil ? searched : searched.filter(matchesResultFilter)
+        snapshot.wins = scoped.filter(isWin).count
+        snapshot.draws = scoped.filter(isDraw).count
+        snapshot.losses = scoped.filter(isLoss).count
+        snapshot.other = max(0, scoped.count - snapshot.wins - snapshot.draws - snapshot.losses)
+        let filtered = resultFilter == nil ? scoped : scoped.filter(matchesResultFilter)
         snapshot.filteredCount = filtered.count
         snapshot.groups = bucketByMonth(filtered)
         self.snapshot = snapshot
@@ -118,6 +149,12 @@ struct GameListView: View {
         withAnimation(.default) {
             resultFilter = resultFilter == filter ? nil : filter
         }
+    }
+
+    /// Whether any non-search filter is active (drives the Clear button and
+    /// the empty-state message).
+    private var filtersActive: Bool {
+        !searchQuery.isEmpty || resultFilter != nil || speedFilter != nil || dateFilter != nil
     }
 
     // MARK: Account tabs
@@ -250,6 +287,59 @@ struct GameListView: View {
                     }
                     .font(.subheadline)
 
+                    // Speed and date-range filters, with a Clear when any
+                    // non-search filter is active.
+                    HStack(spacing: 10) {
+                        Menu {
+                            Button("All speeds") { speedFilter = nil }
+                            Divider()
+                            ForEach(TimeControlCategory.allCases.filter { $0 != .unknown }) { category in
+                                Button {
+                                    speedFilter = speedFilter == category ? nil : category
+                                } label: {
+                                    if speedFilter == category {
+                                        Label(category.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(category.label)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label(speedFilter?.label ?? "Speed", systemImage: "gauge.with.dots.needle.bottom.50percent")
+                                .font(.caption)
+                        }
+
+                        Menu {
+                            Button("All time") { dateFilter = nil }
+                            Divider()
+                            ForEach(DateRangeFilter.allCases) { range in
+                                Button {
+                                    dateFilter = dateFilter == range ? nil : range
+                                } label: {
+                                    if dateFilter == range {
+                                        Label(range.rawValue, systemImage: "checkmark")
+                                    } else {
+                                        Text(range.rawValue)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label(dateFilter?.rawValue ?? "Date", systemImage: "calendar")
+                                .font(.caption)
+                        }
+
+                        if speedFilter != nil || dateFilter != nil || resultFilter != nil {
+                            Button("Clear") {
+                                speedFilter = nil
+                                dateFilter = nil
+                                resultFilter = nil
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+
                     // Full-archive download progress under the Cancel button.
                     if case .downloading(let fraction, let downloaded) = model.syncStates[profile.id] {
                         VStack(alignment: .leading, spacing: 4) {
@@ -275,9 +365,9 @@ struct GameListView: View {
             // Games grouped by month, newest first; months are collapsed
             // until the user picks one (one open at a time).
             Section {
-                if snapshot.filteredCount == 0, !searchQuery.isEmpty || resultFilter != nil {
+                if snapshot.filteredCount == 0, filtersActive {
                     Text(searchQuery.isEmpty
-                         ? "No games match this result."
+                         ? "No games match the current filters."
                          : "No games match “\(searchQuery.trimmingCharacters(in: .whitespaces))”.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -366,6 +456,8 @@ struct GameListView: View {
         .onChange(of: snapshotKey) { _ in refreshSnapshot() }
         .onChange(of: searchQuery) { _ in refreshSnapshot() }
         .onChange(of: resultFilter) { _ in refreshSnapshot() }
+        .onChange(of: speedFilter) { _ in refreshSnapshot() }
+        .onChange(of: dateFilter) { _ in refreshSnapshot() }
         .refreshable {
             await model.syncProfile(profile)
         }

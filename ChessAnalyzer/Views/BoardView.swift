@@ -28,6 +28,10 @@ struct BoardView: View {
     /// resets the piece (no callback beyond this one).
     var onSquareDrag: ((String, String) -> Void)? = nil
 
+    /// Board color scheme; the Settings-style picker on the home screen
+    /// writes the same key.
+    @AppStorage("boardPalette") private var paletteName = BoardPalette.classic.rawValue
+
     private let files = Array("abcdefgh")
     private let ranks = Array((1...8).map(String.init))
 
@@ -125,13 +129,10 @@ struct BoardView: View {
     @ViewBuilder
     private func squareView(_ square: String, size: CGFloat) -> some View {
         let isLight = BoardRendering.isLightSquare(square)
-        let base: Color = isLight
-            ? Color(red: 0.93, green: 0.87, blue: 0.75)
-            : Color(red: 0.70, green: 0.55, blue: 0.40)
+        let palette = BoardPalette(rawValue: paletteName) ?? .classic
+        let base: Color = isLight ? palette.light : palette.dark
         // Board-edge coordinates: opposite the square color for contrast.
-        let coordColor: Color = isLight
-            ? Color(red: 0.44, green: 0.32, blue: 0.20)
-            : Color(red: 0.94, green: 0.89, blue: 0.77)
+        let coordColor: Color = isLight ? palette.lightCoord : palette.darkCoord
         // Leftmost column / bottom row follow the current orientation.
         let isLeftColumn = displayFiles.first == square.first
         let isBottomRow = displayRanks.last == String(square.last ?? " ")

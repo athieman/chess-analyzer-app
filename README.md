@@ -84,11 +84,12 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessAnalyzerTests** (117 tests) — pure logic: capture walking (en
+- **ChessAnalyzerTests** (131 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification and repertoire grouping from the
   player's perspective, evaluation-bar maths, end-of-game wording, export
-  formatting, and analysis-speed resolution — plus the platform services
+  formatting, PGN file import (splitter, header mapping, stable ids),
+  time-control categorisation, and analysis-speed resolution — plus the platform services
   against a mocked transport (profile parsing, NDJSON/archive game streams,
   429/5xx retry policies, fetch strategies), the store (round-trips,
   corruption tolerance, backup export/import), and AppModel orchestration
@@ -170,6 +171,24 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 
 ## What's new
 
+- **PGN import** — analyze games from any PGN file (a friend's games, a
+  bulk export, a famous game); content-hashed ids make re-imports replace
+  rather than duplicate. Imported games live under their own "Imported
+  games" library.
+- **Scout an opponent** — download an opponent's recent games (no account
+  added) and see their record, color splits, average rating, and repertoire
+  before the game. Instant; runs no analysis.
+- **Auto-backup** — daily backups into a folder you choose (iCloud Drive's
+  folder included; a Files grant needs no cloud entitlement), plus a manual
+  "Back Up Now".
+- **Game filters** — search by opponent plus speed (bullet/blitz/rapid/
+  classical), date range, and result pills; counts update with the filters.
+- **Marathon review** — the review toolbar's next-game button chains
+  reviews through the account's games, newest to oldest.
+- **Sound effects and board themes** — synthesized move/capture sounds
+  (toggleable) and three board color schemes.
+- **Chess960** — 960 games from the platforms replay and analyze correctly.
+
 - **Play vs Stockfish** — play a full game against the engine (Casual,
   Club, or Strong), with optional clocks and undo. Endings are judged by
   the engine itself (checkmate, stalemate, flag).
@@ -197,8 +216,9 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 - **Book moves** are detected by the engine's embedded opening book
   (`src/analysis/book.rs`); they are labeled Book and excluded from
   accuracy, like chess.com.
-- **Standard rules only**: Chess960/variant games from chess.com archives
-  will fail replay and show a friendly error instead of misanalyzing.
+- **Standard rules and Chess960**: 960 games replay and analyze from their
+  PGN's FEN header (Stockfish supports 960 natively). Non-standard variants
+  (crazyhouse, etc.) still fail replay with a friendly error.
 - **Lichess end reasons on older games**: games downloaded before the
   end-reason mapping was fixed (December 2026) stored no end reason, and
   incremental sync never revisits them. Deleting the account and adding it

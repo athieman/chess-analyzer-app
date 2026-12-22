@@ -197,7 +197,12 @@ struct LichessService {
             let endReason = Self.endReasonFromStatus(json["status"] as? String)
 
             let pgn = json["pgn"] as? String
-            let moves = pgn.map { parsePgn(text: $0).moves } ?? []
+            let parsed = pgn.map { parsePgn(text: $0) }
+            let moves = parsed?.moves ?? []
+            // Chess960 and other setup positions carry the real start in the
+            // PGN's FEN header; without it the game replays from the standard
+            // start and fails.
+            let startFen = parsed?.headers["FEN"]
 
             games.append(GameRecord(
                 id: id,
@@ -210,7 +215,7 @@ struct LichessService {
                 result: result,
                 timeControl: json["speed"] as? String,
                 endTime: Self.date(from: json["lastMoveAt"]) ?? Self.date(from: json["createdAt"]),
-                startFen: nil,
+                startFen: startFen,
                 pgnMoves: moves,
                 endReason: endReason
             ))

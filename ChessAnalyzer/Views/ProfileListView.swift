@@ -1,9 +1,24 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ProfileListView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingAdd = false
     @State private var speechVoiceId = UserDefaults.standard.string(forKey: "speechVoiceId") ?? ""
+    /// Board color scheme (BoardView reads the same key) and the sound
+    /// effects toggle.
+    @AppStorage("boardPalette") private var boardPalette = BoardPalette.classic.rawValue
+    @State private var soundEffectsOn = UserDefaults.standard.object(forKey: "soundEffectsEnabled") as? Bool ?? true
+    /// PGN import: the file picker, busy state, and the last outcome.
+    @State private var showPGNImporter = false
+    @State private var pgnImportBusy = false
+    @State private var pgnImportMessage: String?
+    @State private var pgnImportError: String?
+    /// Automatic backup UI state.
+    @State private var showFolderPicker = false
+    @State private var autoBackupBusy = false
+    @State private var autoBackupStatus: String?
+    @State private var autoBackupFolder = AutoBackup.folderName
     /// Backed by AppStorage so selecting a speed re-renders the picker
     /// immediately (a plain UserDefaults binding does not invalidate the view).
     @AppStorage("analysisSpeed") private var speedName: String = AnalysisSettings.defaultSpeedName
@@ -93,7 +108,91 @@ struct ProfileListView: View {
                     }
                 }
 
+                Section("Appearance & sound") {
+                    Picker("Board colors", selection: $boardPalette) {
+                        ForEach(BoardPalette.allCases) { palette in
+                            Text(palette.label).tag(palette.rawValue)
+                        }
+                    }
+
+                    Toggle("Sound effects", isOn: $soundEffectsOn)
+                        .onChange(of: soundEffectsOn) { enabled in
+                            UserDefaults.standard.set(enabled, forKey: "soundEffectsEnabled")
+                            if enabled { SoundManager.shared.play(.move) }
+                        }
+                }
+
+                Section("PGN files") {
+                    Button {
+                        showPGNImporter = true
+                    } label: {
+                        Label("Import PGN…", systemImage: "doc.badge.plus")
+                    }
+                    .disabled(pgnImportBusy)
+                    if pgnImportBusy {
+                        Text("Importing…").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let pgnImportMessage {
+                        Text(pgnImportMessage).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let pgnImportError {
+                        Text(pgnImportError).font(.caption).foregroundStyle(.red)
+                    }
+                    Text("Analyze games from any PGN file — a friend's games, a bulk export, a famous game. Re-importing the same file replaces its games.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Backup") {
+                    // Automatic daily backups into a user-chosen folder
+                    // (iCloud Drive's folder included — a Files grant needs
+                    // no cloud entitlement).
+                    Toggle("Auto-backup daily", isOn: autoBackupToggle)
+
+                    if showFolderPicker {
+                        FolderPicker { url in
+                            showFolderPicker = false
+                            guard let url, url.startAccessingSecurityScopedResource() else { return }
+                            defer { url.stopAccessingSecurityScopedResource() }
+                            try? AutoBackup.setFolder(url)
+                            autoBackupFolder = AutoBackup.folderName ?? url.lastPathComponent
+                        }
+                    }
+
+                    Button {
+                        showFolderPicker = true
+                    } label: {
+                        Label(autoBackupFolder.map { "Folder: \($0)" } ?? "Choose backup folder…",
+                              systemImage: "folder")
+                    }
+
+                    Button {
+                        autoBackupBusy = true
+                        Task {
+                            do {
+                                try await model.runAutoBackup()
+                                autoBackupStatus = "Backed up to \(AutoBackup.folderName ?? "your folder")."
+                                backupError = nil
+                            } catch {
+                                backupError = error.localizedDescription
+                            }
+                            autoBackupBusy = false
+                        }
+                    } label: {
+                        Label(autoBackupBusy ? "Backing up…" : "Back Up Now",
+                              systemImage: "arrow.down.doc")
+                    }
+                    .disabled(autoBackupBusy || AutoBackup.folderURL() == nil)
+
+                    if let autoBackupStatus {
+                        Text(autoBackupStatus).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let last = AutoBackup.lastRun {
+                        Text("Last automatic backup run: \(last.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
                     Button {
                         backupBusy = true
                         Task {
@@ -130,6 +229,9 @@ struct ProfileListView: View {
                 }
 
                 Section {
+                    NavigationLink(value: GameRoute.scout) {
+                        Label("Scout an opponent", systemImage: "binoculars")
+                    }
                     NavigationLink(value: GameRoute.play) {
                         Label("Play vs Stockfish", systemImage: "gamecontroller")
                     }
@@ -138,6 +240,27 @@ struct ProfileListView: View {
                     } label: {
                         Label("About", systemImage: "info.circle")
                     }
+                }
+            }
+            .fileImporter(
+                isPresented: $showPGNImporter,
+                allowedContentTypes: [.plainText, .text, .sourceCode, .content],
+                allowsMultipleSelection: true
+            ) { result in
+                pgnImportBusy = true
+                pgnImportMessage = nil
+                pgnImportError = nil
+                Task {
+                    do {
+                        let urls = try result.get()
+                        let count = try await model.importPGNFiles(urls)
+                        pgnImportMessage = count > 0
+                            ? "Imported \(count) game\(count == 1 ? "" : "s")."
+                            : "No games found in the selected files."
+                    } catch {
+                        pgnImportError = "Import failed: \(error.localizedDescription)"
+                    }
+                    pgnImportBusy = false
                 }
             }
             .navigationDestination(for: GameRoute.self) { route in
@@ -151,6 +274,8 @@ struct ProfileListView: View {
                        let game = model.games[profileId]?.first(where: { $0.id == gameId }) {
                         GameReviewView(game: game, profile: profile)
                     }
+                case .scout:
+                    ScoutingView()
                 case .play:
                     PlayView()
                 }
@@ -214,6 +339,14 @@ struct ProfileListView: View {
                 }
             }
             .onAppear {
+                // Automatic backup: run the daily backup when due (a revoked
+                // folder grant fails silently here; "Back Up Now" reports it).
+                if AutoBackup.needsRun() {
+                    Task {
+                        try? await model.runAutoBackup()
+                        autoBackupFolder = AutoBackup.folderName
+                    }
+                }
                 // Names stored by older versions are no longer options; reset.
                 if AnalysisSettings.movetimeDefaults[speedName] == nil {
                     speedName = AnalysisSettings.defaultSpeedName
@@ -250,6 +383,21 @@ struct ProfileListView: View {
                 }
             }
         }
+    }
+
+    private var autoBackupToggle: Binding<Bool> {
+        Binding(
+            get: { AutoBackup.isEnabled },
+            set: { enabled in
+                AutoBackup.setEnabled(enabled)
+                if enabled, AutoBackup.folderURL() == nil {
+                    showFolderPicker = true
+                }
+                if enabled, AutoBackup.needsRun() {
+                    Task { try? await model.runAutoBackup() }
+                }
+            }
+        )
     }
 
     private var trainingEnabledBinding: Binding<Bool> {
@@ -347,7 +495,9 @@ struct AddProfileView: View {
             Form {
                 Section("Platform") {
                     Picker("Platform", selection: $platform) {
-                        ForEach(Platform.allCases) { p in
+                        // .imported has no account to add; only the import
+                        // flow creates it.
+                        ForEach(Platform.allCases.filter { $0 != .imported }) { p in
                             Text(p.displayName).tag(p)
                         }
                     }
