@@ -301,36 +301,66 @@ struct PuzzlePlayView: View {
             outcome = .solved
             model.markPuzzleSolved(puzzle)
             // Spoken feedback (silent when no voice is selected): a varied
-            // congratulation.
-            SpeechManager.shared.speak(SpeechPhrases.randomCongratulation())
+            // congratulation, then why the move is the best one.
+            var spoken = SpeechPhrases.randomCongratulation()
+            if let why = spokenExplanation(puzzle) {
+                spoken += " " + why
+            }
+            SpeechManager.shared.speak(spoken)
         } else {
             outcome = .missed(bestUci: puzzle.bestUci, bestSan: puzzle.bestSan)
             // The arrow showing the best move is visual only, so the voice
-            // names it — with a varied "not quite" opener.
-            SpeechManager.shared.speak(
-                "\(SpeechPhrases.randomNotQuite()) "
-                + "You played \(SpeechText.spokenForm(of: chosen.san)). "
-                + "The best move was \(SpeechText.spokenForm(of: puzzle.bestSan)).")
+            // names it — with a varied "not quite" opener, then why the best
+            // move beats the one played.
+            var spoken = SpeechPhrases.randomNotQuite()
+                + " You played \(SpeechText.spokenForm(of: chosen.san))."
+                + " The best move was \(SpeechText.spokenForm(of: puzzle.bestSan))."
+            if let why = spokenExplanation(puzzle) {
+                spoken += " " + why
+            }
+            SpeechManager.shared.speak(spoken)
         }
+    }
+
+    /// The puzzle's explanation in speakable form: SAN tokens rendered as
+    /// letters and captures, the same conversion the review screen uses.
+    private func spokenExplanation(_ puzzle: PuzzleRecord) -> String? {
+        guard let explanation = puzzle.explanation,
+              !explanation.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return SpeechText.convertingSAN(in: explanation)
     }
 
     @ViewBuilder
     private func outcomePanel(_ puzzle: PuzzleRecord) -> some View {
         switch outcome {
         case .solved:
-            HStack(spacing: 8) {
-                Text("🎯").font(.title2)
-                Text("Great find — \(puzzle.bestSan) is best!")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.green)
-                Spacer()
-                Button("Next") { advance() }
-                    .buttonStyle(.borderedProminent)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Text("🎯").font(.title2)
+                    Text("Great find — \(puzzle.bestSan) is best!")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                    Spacer()
+                    Button("Next") { advance() }
+                        .buttonStyle(.borderedProminent)
+                }
+                if let explanation = puzzle.explanation, !explanation.isEmpty {
+                    Text(explanation)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         case .missed:
-            // No text naming the move: the blue arrow on the board shows it,
-            // and the voice says it. The panel is just the way forward.
+            // The blue arrow on the board shows the best move; this caption
+            // and the voice say why it beats the move played.
             VStack(spacing: 8) {
+                if let explanation = puzzle.explanation, !explanation.isEmpty {
+                    Text(explanation)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Button("Next") { advance() }
                     .buttonStyle(.borderedProminent)
             }

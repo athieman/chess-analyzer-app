@@ -1003,6 +1003,9 @@ final class AppModel: ObservableObject {
                 puzzle.fen = replay.fens[ply - 1]
                 puzzle.bestUci = bestUci
                 puzzle.bestSan = bestSan
+                // Backfill the explanation too, so records stored before it
+                // existed pick it up on the next rebuild.
+                puzzle.explanation = assessment.explanation
                 // The opponent's move that led to the puzzle position, for
                 // the reveal animation (the bad move is at 1-based `ply`,
                 // so its predecessor is the 0-based index ply-2).
