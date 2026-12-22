@@ -78,8 +78,10 @@ struct PuzzlesView: View {
     }
 
     private func startSession() {
-        // A shuffled run of up to 20 due puzzles.
-        session = Array(practiceQueue.shuffled().prefix(20))
+        // The whole queue, shuffled — as many puzzles as the user wants.
+        // Recently solved ones sit at the back, so the run still leads with
+        // the weakest positions.
+        session = practiceQueue.shuffled()
         showSession = !session.isEmpty
     }
 }
