@@ -200,7 +200,10 @@ enum SpeechText {
         case "c": return "see"
         case "d": return "dee"
         case "e": return "e"
-        case "f": return "eff"
+        // "eff" gets spelled out letter-by-letter ("e f f") by some
+        // voices; "ef" is the respelling that reliably reads as one
+        // /ɛf/ syllable.
+        case "f": return "ef"
         case "g": return "jee"
         case "h": return "aitch"
         default: return String(letter)
