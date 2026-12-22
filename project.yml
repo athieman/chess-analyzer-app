@@ -68,6 +68,10 @@ targets:
         # Home-screen name (PRODUCT_NAME stays space-free for the binary).
         INFOPLIST_KEY_CFBundleDisplayName: Chess Analyzer
         GENERATE_INFOPLIST_FILE: YES
+        # Export compliance: the app's only encryption is the OS-provided
+        # TLS for its two HTTPS APIs, so archives never have to answer the
+        # encryption questionnaire.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         # App icon from Assets.xcassets (pawn-takes-queen artwork).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # What Xcode's "Update to recommended settings" would enable (Xcode 26+).
