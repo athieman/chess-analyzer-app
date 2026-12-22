@@ -102,6 +102,14 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        # Explicit under the owned namespace: the default prefix
+        # (com.chessanalyzer) belongs to another developer, and the device
+        # test runner signs as <bundle id>.xctrunner.
+        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzerUITests
+        # Device runs sign the test runner too; the simulator does not
+        # need it, but the same settings work for both.
+        DEVELOPMENT_TEAM: AWAYFPB9X3
+        CODE_SIGN_STYLE: Automatic
 
   # Unit tests for the app's pure logic (capture walking, SAN speech
   # conversion). Hosted in the app so tests can @testable import it; the
@@ -117,6 +125,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzerTests
         GENERATE_INFOPLIST_FILE: YES
+        DEVELOPMENT_TEAM: AWAYFPB9X3
+        CODE_SIGN_STYLE: Automatic
         HEADER_SEARCH_PATHS: $(SRCROOT)/Frameworks/engineFFI-include
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1,2"

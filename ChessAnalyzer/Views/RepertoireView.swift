@@ -8,17 +8,35 @@ struct RepertoireView: View {
     @EnvironmentObject private var model: AppModel
     let profile: PlayerProfile
 
-    /// Grouping lives in `OpeningFamilies` (Logic/) so it is unit-tested;
-    /// the view only renders it.
-    private var families: [OpeningFamily] {
-        OpeningFamilies.build(games: model.games[profile.id] ?? [], username: profile.username)
+    /// Grouping lives in `OpeningFamilies` (Logic/) so it is unit-tested.
+    /// The result is computed OFF the main thread and cached: on a
+    /// 30,000-game account, rebuilding the families on every render pinned
+    /// the main thread long enough for iOS to watchdog-kill the app
+    /// (0x8BADF00D — the deep scout's per-game publishes re-render the
+    /// view constantly). The cache only rebuilds when the game list's
+    /// shape actually changes.
+    @State private var cachedFamilies: [OpeningFamily] = []
+    @State private var familiesComputed = false
+
+    /// Cheap identity for the account's game list: count plus sampled ids.
+    private var familiesKey: String {
+        let games = model.games[profile.id] ?? []
+        let middle = games.isEmpty ? "-" : games[games.count / 2].id
+        return "\(games.count)|\(games.first?.id ?? "-")|\(middle)|\(games.last?.id ?? "-")"
     }
+
+    private var families: [OpeningFamily] { cachedFamilies }
 
     var body: some View {
         List {
             if families.isEmpty {
-                Text("Analyze or download games first — the repertoire builds from your game history.")
-                    .foregroundStyle(.secondary)
+                if familiesComputed {
+                    Text("Analyze or download games first — the repertoire builds from your game history.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Grouping openings…")
+                        .foregroundStyle(.secondary)
+                }
             }
             ForEach(families, id: \.key) { family in
                 // Closure-form link with the family captured directly: the
@@ -33,6 +51,15 @@ struct RepertoireView: View {
         }
         .navigationTitle("Repertoire")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: familiesKey) {
+            let games = model.games[profile.id] ?? []
+            let username = profile.username
+            let built = await Task.detached(priority: .userInitiated) {
+                OpeningFamilies.build(games: games, username: username)
+            }.value
+            cachedFamilies = built
+            familiesComputed = true
+        }
     }
 }
 
