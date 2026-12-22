@@ -55,9 +55,9 @@ final class OpeningFamiliesTests: XCTestCase {
 
     func testFacingAndPlayingAnOpeningStaySeparate() {
         let games = [
-            game("w", result: .whiteWin, moves: ["e4", "e5"]),        // plays 1.e4
+            game("w", result: .whiteWin, moves: ["e4", "e5", "Nf3"]),  // plays 1.e4
             game("f", white: "bob", black: "alice", result: .blackWin,
-                 moves: ["e4", "e5"]),                                 // faces 1...e5
+                 moves: ["e4", "e5", "Nf3"]),                          // faces 1...e5
         ]
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.count, 2)
@@ -67,7 +67,7 @@ final class OpeningFamiliesTests: XCTestCase {
 
     func testOrderedBySizeDescending() {
         let games =
-            [game("1", result: .draw, moves: ["e4", "e5"])]
+            [game("1", result: .draw, moves: ["e4", "e5", "Nf3"])]
             + (0..<3).map { game("d\($0)", result: .draw, moves: ["d4", "d5", "c4", "e6"]) }
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.map(\.games.count), [3, 1])
@@ -77,8 +77,8 @@ final class OpeningFamiliesTests: XCTestCase {
         // chess.com's "*" (unfinished/unknown): counted in the family, but
         // not in W/D/L — the row shows it as "?".
         let games = [
-            game("a", result: .whiteWin, moves: ["e4", "e5"]),
-            game("b", result: .unknown, moves: ["e4", "e5"]),
+            game("a", result: .whiteWin, moves: ["e4", "e5", "Nf3"]),
+            game("b", result: .unknown, moves: ["e4", "e5", "Nf3"]),
         ]
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.count, 1)
@@ -91,7 +91,7 @@ final class OpeningFamiliesTests: XCTestCase {
         // A record whose players don't include the account: grouped (as
         // White by default) but unclassifiable — never counted in W/D/L.
         let games = [game("a", white: "carol", black: "dave", result: .whiteWin,
-                          moves: ["e4", "e5"])]
+                          moves: ["e4", "e5", "Nf3"])]
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.count, 1)
         XCTAssertEqual(families[0].games.count, 1)
@@ -142,5 +142,23 @@ final class OpeningFamiliesTests: XCTestCase {
     func testMoveslessGamesAreSkipped() {
         let games = [game("a", result: .draw, moves: [])]
         XCTAssertTrue(OpeningFamilies.build(games: games, username: me).isEmpty)
+    }
+
+    func testShortGamesAreNotOpenings() {
+        // One move ("1.e4") or two ("1.e4 d5") is not an opening yet —
+        // aborted and instant-resign games must not clutter the repertoire.
+        let games = [
+            game("a", result: .whiteWin, moves: ["e4"]),
+            game("b", result: .blackWin, moves: ["e4", "d5"]),
+            game("c", white: "bob", black: "alice", result: .draw,
+                 moves: ["d4"]),
+            game("d", white: "bob", black: "alice", result: .draw,
+                 moves: ["d4", "d5"]),
+        ]
+        XCTAssertTrue(OpeningFamilies.build(games: games, username: me).isEmpty)
+
+        // Three plies is enough.
+        let enough = [game("e", result: .whiteWin, moves: ["e4", "e5", "Nf3"])]
+        XCTAssertEqual(OpeningFamilies.build(games: enough, username: me).count, 1)
     }
 }

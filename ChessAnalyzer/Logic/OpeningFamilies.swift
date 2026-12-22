@@ -41,7 +41,8 @@ enum OpeningFamilies {
         var order: [String] = []
         for game in games {
             let moves = Array(game.pgnMoves.prefix(8))
-            guard !moves.isEmpty else { continue }
+            // Fewer plies than the opening minimum: not an opening yet.
+            guard moves.count >= OpeningNames.minimumPlies else { continue }
             let color = GameResults.color(game, username: username) ?? "w"
             let opening = OpeningNames.playerOpening(moves: moves, color: color)
             if byKey[opening.key] == nil {

@@ -75,7 +75,8 @@ struct StatsView: View {
         var counts: [String: (title: String, wins: Int, losses: Int, total: Int)] = [:]
         for game in games {
             let moves = Array(game.pgnMoves.prefix(8))
-            guard !moves.isEmpty else { continue }
+            // Fewer plies than the opening minimum: not an opening yet.
+            guard moves.count >= OpeningNames.minimumPlies else { continue }
             let color = GameResults.color(game, username: profile.username) ?? "w"
             let opening = OpeningNames.playerOpening(moves: moves, color: color)
             var entry = counts[opening.key] ?? (title: opening.title, wins: 0, losses: 0, total: 0)

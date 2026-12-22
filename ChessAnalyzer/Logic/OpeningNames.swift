@@ -7,6 +7,12 @@ import Foundation
 /// family name beats a missing one. Unrecognized openings return nil and
 /// the UI falls back to showing the moves.
 enum OpeningNames {
+    /// An opening needs at least this many plies to count: a game that ends
+    /// after one move ("1.e4") or two ("1.e4 d5") has not reached an
+    /// opening yet — aborted and instant-resign games would otherwise
+    /// clutter the repertoire and stats with one-move "openings".
+    static let minimumPlies = 3
+
     /// SAN prefix -> opening name. Prefixes are normalized (lowercase, no
     /// check/mate marks) and space-separated.
     private static let table: [String: String] = [
