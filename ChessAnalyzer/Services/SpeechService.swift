@@ -149,34 +149,45 @@ enum SpeechText {
         let body = String(s.dropLast(2)) // piece, disambiguation, capture marker
 
         if body.isEmpty {
-            // A quiet pawn move ("a4"/"A4"): say the file as its letter name
-            // so the voice never reads it with the English article "a".
-            if promotionPiece == nil, san.count == 2,
-               let file = san.first,
+            // A quiet pawn move ("a4"/"A4", with or without a check mark):
+            // say the file as its letter name so the voice never reads it
+            // with the English article "a".
+            if promotionPiece == nil, s.count == 2,
+               let file = s.first,
                ("a"..."h").contains(Character(file.lowercased())),
-               let rank = san.last, rank.isNumber {
+               let rank = s.last, rank.isNumber {
                 return "\(spokenFile(Character(file.lowercased()))) \(rank)" + suffix
             }
             // Bare promotion ("e8=Q") or unrecognized shape.
             guard let piece = promotionPiece else { return san + suffix }
-            return "promotes to \(pieceName(piece)) on \(destination)" + suffix
+            return "promotes to \(pieceName(piece)) on \(spokenSquare(destination))" + suffix
         }
         if body.contains("x"), let first = body.first {
             // Pawn captures, in either case. Uppercase B is the exception:
             // capitalized, it is indistinguishable from the bishop, which
             // the piece branch below reads as such.
             if ("a"..."h").contains(Character(first.lowercased())), first != "B" {
-                return "pawn captures \(destination)" + promotion + suffix
+                return "pawn captures \(spokenSquare(destination))" + promotion + suffix
             }
             if "KRQBN".contains(first) {
-                return "\(pieceName(String(first))) captures \(destination)" + promotion + suffix
+                return "\(pieceName(String(first))) captures \(spokenSquare(destination))" + promotion + suffix
             }
             return san + suffix
         }
         if let first = body.first, "KRQBN".contains(first) {
-            return "\(pieceName(String(first))) to \(destination)" + promotion + suffix
+            return "\(pieceName(String(first))) to \(spokenSquare(destination))" + promotion + suffix
         }
         return san + suffix // quiet pawn move ("e4") reads fine as-is
+    }
+
+    /// A destination square with its a-file pronounced as the letter name:
+    /// "a4" → "ay 4", never the English article "a four". Only the a-file
+    /// collides with a word — "f6" already reads as "f six" — so every
+    /// other destination passes through untouched.
+    private static func spokenSquare(_ square: String) -> String {
+        guard let first = square.first, "aA".contains(first),
+              square.count >= 2 else { return square }
+        return "ay \(square.dropFirst())"
     }
 
     /// Pronounce a SAN file letter as its letter name, so speech synthesis
@@ -221,7 +232,7 @@ enum SpeechText {
                     let marks = ns.substring(with: match.range(at: 3))
                     let speech: String
                     if marks == "+" { speech = ", check" } else if marks == "#" { speech = ", checkmate" } else { speech = "" }
-                    out += "\(spokenFile(file)) captures \(dest)" + speech
+                    out += "\(spokenFile(file)) captures \(spokenSquare(dest))" + speech
                     cursor = match.range.location + match.range.length
                 }
                 out += ns.substring(from: cursor)

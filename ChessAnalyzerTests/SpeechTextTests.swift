@@ -35,6 +35,37 @@ final class SpeechTextTests: XCTestCase {
         XCTAssertEqual(SpeechText.spokenForm(of: "a4"), "ay 4")
         XCTAssertEqual(SpeechText.spokenForm(of: "h3"), "aitch 3")
         XCTAssertEqual(SpeechText.spokenForm(of: "e4"), "e 4")
+        // Check marks no longer defeat the letter-name treatment.
+        XCTAssertEqual(SpeechText.spokenForm(of: "a4+"), "ay 4, check")
+        XCTAssertEqual(SpeechText.spokenForm(of: "a4#"), "ay 4, checkmate")
+    }
+
+    func testADestinationIsSpokenAsALetterEverywhere() {
+        // The a-file collides with the English article: every destination
+        // on the a-file must say "ay", in piece moves, captures, and
+        // promotions alike. Other files already read as letters ("f6").
+        XCTAssertEqual(SpeechText.spokenForm(of: "Ba4"), "Bishop to ay 4")
+        XCTAssertEqual(SpeechText.spokenForm(of: "Na3"), "Knight to ay 3")
+        XCTAssertEqual(SpeechText.spokenForm(of: "Ra5+"), "Rook to ay 5, check")
+        XCTAssertEqual(SpeechText.spokenForm(of: "bxa4"), "pawn captures ay 4")
+        XCTAssertEqual(SpeechText.spokenForm(of: "Nxa4"), "Knight captures ay 4")
+        XCTAssertEqual(
+            SpeechText.spokenForm(of: "bxa8=Q"),
+            "pawn captures ay 8, promotes to Queen"
+        )
+        // Non-a destinations are untouched.
+        XCTAssertEqual(SpeechText.spokenForm(of: "Nf6"), "Knight to f6")
+    }
+
+    func testProseSpokenASquaresAsLetters() {
+        XCTAssertEqual(
+            SpeechText.convertingSAN(in: "Ba4 pins the knight."),
+            "Bishop to ay 4 pins the knight."
+        )
+        XCTAssertEqual(
+            SpeechText.convertingSAN(in: "bxa4 recovers the pawn."),
+            "bee captures ay 4 recovers the pawn."
+        )
     }
 
     func testPromotions() {
