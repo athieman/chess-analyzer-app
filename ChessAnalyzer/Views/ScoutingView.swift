@@ -46,7 +46,7 @@ struct ScoutingView: View {
         Form {
             Section("Opponent") {
                 Picker("Platform", selection: $platform) {
-                    ForEach(Platform.allCases.filter { $0 != .imported }) { p in
+                    ForEach(Platform.allCases.filter { $0 != .imported && $0 != .play }) { p in
                         Text(p.displayName).tag(p)
                     }
                 }
@@ -387,9 +387,9 @@ struct ScoutingView: View {
             }
             displayName = info.name
             games = try await service.fetchRecent(username: username, count: 150)
-        case .imported:
+        case .imported, .play:
             throw NSError(domain: "ChessAnalyzer", code: 7,
-                          userInfo: [NSLocalizedDescriptionKey: "Imported games have no account."])
+                          userInfo: [NSLocalizedDescriptionKey: "These games have no account to scout."])
         }
 
         // Results and families from the OPPONENT's perspective: the account

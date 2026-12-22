@@ -528,9 +528,9 @@ struct AddProfileView: View {
             Form {
                 Section("Platform") {
                     Picker("Platform", selection: $platform) {
-                        // .imported has no account to add; only the import
-                        // flow creates it.
-                        ForEach(Platform.allCases.filter { $0 != .imported }) { p in
+                        // .imported and .play have no account to add; the
+                        // import flow and the play screen create those.
+                        ForEach(Platform.allCases.filter { $0 != .imported && $0 != .play }) { p in
                             Text(p.displayName).tag(p)
                         }
                     }

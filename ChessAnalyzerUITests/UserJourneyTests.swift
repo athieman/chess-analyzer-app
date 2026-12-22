@@ -252,6 +252,50 @@ final class UserJourneyTests: XCTestCase {
         }
     }
 
+    func testPlayThenReviewTheGame() {
+        tapButtonReachingIt("Play vs Stockfish")
+        let start = app.buttons["Start game"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["Your move"].waitForExistence(timeout: 15))
+
+        // Play one move, then resign to end the game.
+        tapSquare("square-e2")
+        tapSquare("square-e4")
+        let thinking = app.staticTexts["thinking…"]
+        if thinking.waitForExistence(timeout: 3) {
+            _ = app.staticTexts["Your move"].waitForExistence(timeout: 30)
+        }
+        let resign = app.buttons["Resign"]
+        XCTAssertTrue(resign.waitForExistence(timeout: 10))
+        resign.tap()
+
+        // The outcome alert appears; dismiss it to reach the controls.
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10),
+                      "resigning should show the outcome alert")
+        close.tap()
+
+        // The controls offer the review.
+        let review = app.buttons["Review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10),
+                      "a finished game should offer Review")
+        review.tap()
+
+        // The review opens with the board and starts analyzing the played
+        // game (the durable proof is the classification legend, which
+        // appears as soon as the first moves are evaluated).
+        XCTAssertTrue(app.descendants(matching: .any)["square-e1"].waitForExistence(timeout: 15),
+                      "the review board should appear")
+        let legend = app.staticTexts["Brilliant"]
+        let analyzing = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH[c] 'Analyzing'")).firstMatch
+        if !analyzing.waitForExistence(timeout: 5) {
+            XCTAssertTrue(legend.waitForExistence(timeout: 30),
+                          "the played game's analysis should start on its own")
+        }
+    }
+
     func testRepertoireDrillsIntoFamily() {
         openAccount()
         tapTab("Repertoire")

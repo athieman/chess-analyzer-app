@@ -87,6 +87,15 @@ struct PlayView: View {
     /// UCI moves played so far, parallel to `historyFens` (move i leads to
     /// historyFens[i+1]) — the last entry drives the board's move highlight.
     @State private var moves: [String] = []
+    /// The same moves in SAN, for the post-game review (the review replays
+    /// SAN through the engine).
+    @State private var sanMoves: [String] = []
+    /// How the current game ended ("checkmate", "resigned", "timeout",
+    /// "stalemate") — the review's end dialog and crown read it. The engine
+    /// outcome alone cannot distinguish them.
+    @State private var endReason: String?
+    /// Stable id for the played game's analyses, reset per game.
+    @State private var gameId = UUID().uuidString
 
     private var fen: String { historyFens.last ?? Fen.startpos }
     private var sideToMove: String { Fen.sideToMove(fen) }
@@ -147,6 +156,7 @@ struct PlayView: View {
                 if timeLeft[side]! <= 0 {
                     timeLeft[side] = 0
                     outcome = side == "w" ? .blackWins : .whiteWins
+                    endReason = "timeout"
                 }
             }
         }
@@ -223,9 +233,60 @@ struct PlayView: View {
             Button("Resign", role: .destructive) { resign() }
                 .disabled(outcome != nil)
             Button("New game") { showSetup = true }
+            // Once the game is over, review it like any downloaded game:
+            // analysis, classification, training pauses, exploration.
+            if outcome != nil, !moves.isEmpty {
+                NavigationLink {
+                    if let game = playedGame {
+                        GameReviewView(game: game, profile: playedProfile)
+                    }
+                } label: {
+                    Text("Review")
+                }
+            }
             Spacer()
         }
         .font(.subheadline)
+    }
+
+    // MARK: Post-game review
+
+    /// The played game as a reviewable record. Available once the game has
+    /// an outcome; the SAN list and end reason feed the review's replay,
+    /// end dialog, and crown. The id is stable per game, so re-opening the
+    /// review reuses the stored analysis instead of re-running the engine.
+    private var playedGame: GameRecord? {
+        guard outcome != nil, !moves.isEmpty else { return nil }
+        let result: GameResult
+        switch outcome {
+        case .whiteWins: result = .whiteWin
+        case .blackWins: result = .blackWin
+        case .draw: result = .draw
+        case .ongoing, .none: return nil
+        }
+        let stockfish = "Stockfish (\(strength.rawValue))"
+        return GameRecord(
+            id: "play-\(gameId)",
+            platform: .play,
+            url: nil,
+            white: playerColor == "w" ? "You" : stockfish,
+            black: playerColor == "w" ? stockfish : "You",
+            whiteRating: nil, blackRating: nil,
+            result: result,
+            timeControl: clockMainSeconds.map { "\(Int($0))+\(Int(clockIncrementSeconds))" },
+            endTime: Date(),
+            startFen: nil,
+            pgnMoves: sanMoves,
+            endReason: endReason)
+    }
+
+    /// The perspective profile for the review: the handle "You" matches the
+    /// record's player side, so results, explanations, and training pauses
+    /// all read from the player's point of view. Analyses cache under
+    /// play/you/<game id>.
+    private var playedProfile: PlayerProfile {
+        PlayerProfile(platform: .play, username: "You", displayName: "You",
+                      addedAt: Date(), gameCount: 1)
     }
 
     // MARK: Setup
@@ -281,6 +342,9 @@ struct PlayView: View {
         try? engine.setFen(fen: Fen.startpos)
         historyFens = [Fen.startpos]
         moves = []
+        sanMoves = []
+        endReason = nil
+        gameId = UUID().uuidString
         outcome = nil
         thinking = false
         selectedSquare = nil
@@ -296,6 +360,17 @@ struct PlayView: View {
 
     private func resign() {
         outcome = playerColor == "w" ? .blackWins : .whiteWins
+        endReason = "resigned"
+    }
+
+    /// Append the SAN of the move about to be played (the engine sits at the
+    /// pre-move position; promotions match on the four-square prefix since
+    /// the piece suffix is the same in both notations' UCI forms).
+    private func recordSan(for uci: String) {
+        let prefix = String(uci.prefix(4))
+        let san = engine.legalMovesDetailed()
+            .first { String($0.uci.prefix(4)) == prefix }?.san ?? uci
+        sanMoves.append(san)
     }
 
     private func undo() {
@@ -309,6 +384,7 @@ struct PlayView: View {
         historyFens = Array(historyFens.prefix(i + 1))
         // Moves stay parallel to the FEN history: i transitions remain.
         moves = Array(moves.prefix(i))
+        sanMoves = Array(sanMoves.prefix(i))
         outcome = nil
         selectedSquare = nil
         legalTargets = []
@@ -328,12 +404,17 @@ struct PlayView: View {
         let result = gameOutcome(fen: fen)
         if result != .ongoing {
             outcome = result
+            // The engine reports the winner, not the method: a dead end with
+            // no legal moves is stalemate, any other decisive result is
+            // checkmate (resignation and flagfall set their own reasons).
+            endReason = result == .draw ? "stalemate" : "checkmate"
             engineTask?.cancel()
         }
     }
 
     private func finishPlayerMove(_ uci: String) {
         let before = fen
+        recordSan(for: uci)
         try? engine.makeMove(uci: uci)
         playSoundForMove(before: before)
         historyFens.append(engine.getFen())
@@ -401,6 +482,7 @@ struct PlayView: View {
                    let random = engine.legalMovesDetailed().randomElement() {
                     chosen = random.uci
                 }
+                recordSan(for: chosen)
                 try? engine.makeMove(uci: chosen)
                 playSoundForMove(before: positionFen)
                 historyFens.append(engine.getFen())

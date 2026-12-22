@@ -396,6 +396,10 @@ final class AppModel: ObservableObject {
             // Only the PGN import flow creates imported profiles.
             throw NSError(domain: "ChessAnalyzer", code: 6,
                           userInfo: [NSLocalizedDescriptionKey: "Imported games have no account."])
+        case .play:
+            // Played games are not accounts; the play screen builds them.
+            throw NSError(domain: "ChessAnalyzer", code: 6,
+                          userInfo: [NSLocalizedDescriptionKey: "Played games have no account."])
         }
         profiles.append(profile)
         // A new profile's store is empty; mark it loaded so download
@@ -512,7 +516,7 @@ final class AppModel: ObservableObject {
                 fetched = try await lichess.fetchGames(username: profile.username, since: since, max: 100)
             case .chesscom:
                 fetched = try await chesscom.fetchIncremental(username: profile.username, now: Date())
-            case .imported:
+            case .imported, .play:
                 // Guarded above; unreachable.
                 fetched = []
             }
@@ -553,7 +557,7 @@ final class AppModel: ObservableObject {
         do {
             var total = 0
             switch profile.platform {
-            case .imported:
+            case .imported, .play:
                 // Guarded above; unreachable.
                 break
             case .lichess:

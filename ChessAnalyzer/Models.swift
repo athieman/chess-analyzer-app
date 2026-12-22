@@ -8,6 +8,9 @@ enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
     /// Games imported from PGN files. Not selectable when adding an account
     /// (there is no account) and never synced; the import flow creates it.
     case imported
+    /// Games played against the built-in engine. Built on the fly for the
+    /// post-game review; never an account, never synced, never downloaded.
+    case play
 
     var id: String { rawValue }
 
@@ -16,6 +19,7 @@ enum Platform: String, Codable, Sendable, CaseIterable, Identifiable {
         case .lichess: return "Lichess"
         case .chesscom: return "Chess.com"
         case .imported: return "Imported"
+        case .play: return "Game"
         }
     }
 }
