@@ -22,16 +22,27 @@ struct ChessAnalyzerApp: App {
             // The app is dark-themed: every iOS control (lists, pickers,
             // toggles, sheets, bars) renders dark regardless of the device
             // appearance, with the brand green as the tint.
-            ProfileListView()
-                .environmentObject(model)
-                .preferredColorScheme(.dark)
-                .tint(Theme.accent)
-                .task { await model.load() }
-                .onChange(of: scenePhase) { phase in
-                    if phase == .active, !Self.skipNetworkSync {
-                        Task { await model.syncOnForeground() }
-                    }
+            //
+            // Until the launch decode of saved accounts' game files is
+            // done, show the loading screen instead of the account list —
+            // otherwise opening an account lands on an empty game list
+            // that fills in seconds later.
+            Group {
+                if model.startupComplete {
+                    ProfileListView()
+                } else {
+                    StartupLoadingView()
                 }
+            }
+            .environmentObject(model)
+            .preferredColorScheme(.dark)
+            .tint(Theme.accent)
+            .task { await model.load() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active, !Self.skipNetworkSync {
+                    Task { await model.syncOnForeground() }
+                }
+            }
         }
     }
 }

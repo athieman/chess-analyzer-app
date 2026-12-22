@@ -16,6 +16,26 @@ enum Theme {
     static let panel = Color.white.opacity(0.06)
 }
 
+// MARK: - Startup loading
+
+/// The loading screen shown while the launch-time decode of saved
+/// accounts' game files runs (AppModel.load()). It finishes the moment the
+/// game lists are ready to be seen, so an account never opens onto an
+/// empty list that fills in later.
+struct StartupLoadingView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            ProgressView()
+                .controlSize(.large)
+                .tint(Theme.accent)
+            Text("Loading your games…")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 // MARK: - Classification visuals
 
 extension MoveClassification {

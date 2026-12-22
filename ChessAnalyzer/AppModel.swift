@@ -245,6 +245,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// False while the launch-time decode of saved accounts' game files
+    /// is still running; the app root shows the loading screen until this
+    /// flips true, so opening an account never lands on an empty game list
+    /// that fills in later. With no accounts `load()` finishes almost
+    /// immediately, so the screen is at most a single frame.
+    @Published private(set) var startupComplete = false
+
     @Published var profiles: [PlayerProfile] = []
     /// profile.id -> games, newest first.
     @Published var games: [String: [GameRecord]] = [:]
@@ -309,6 +316,9 @@ final class AppModel: ObservableObject {
     // MARK: - Profiles
 
     func load() async {
+        // Whatever happens, the loading screen must end — no accounts,
+        // an empty store, or a failed decode all still show the list.
+        defer { startupComplete = true }
         // UI tests reset and seed the store on every launch (no-op in
         // production — the env var is never set outside the test hook).
         await store.seedUITestDataIfNeeded()
