@@ -296,8 +296,17 @@ struct PuzzlePlayView: View {
         if matches {
             outcome = .solved
             model.markPuzzleSolved(puzzle)
+            // Spoken feedback (silent when no voice is selected): a varied
+            // congratulation.
+            SpeechManager.shared.speak(SpeechPhrases.randomCongratulation())
         } else {
             outcome = .missed(bestUci: puzzle.bestUci, bestSan: puzzle.bestSan)
+            // The arrow showing the best move is visual only, so the voice
+            // names it — with a varied "not quite" opener.
+            SpeechManager.shared.speak(
+                "\(SpeechPhrases.randomNotQuite()) "
+                + "You played \(SpeechText.spokenForm(of: chosen.san)). "
+                + "The best move was \(SpeechText.spokenForm(of: puzzle.bestSan)).")
         }
     }
 
@@ -314,11 +323,10 @@ struct PuzzlePlayView: View {
                 Button("Next") { advance() }
                     .buttonStyle(.borderedProminent)
             }
-        case .missed(_, let bestSan):
+        case .missed:
+            // No text naming the move: the blue arrow on the board shows it,
+            // and the voice says it. The panel is just the way forward.
             VStack(spacing: 8) {
-                Text("The best move was \(bestSan) — shown with the arrow.")
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
                 Button("Next") { advance() }
                     .buttonStyle(.borderedProminent)
             }

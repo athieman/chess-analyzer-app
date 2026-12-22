@@ -1473,14 +1473,14 @@ struct GameReviewView: View {
     private func speakResult(userSan: String, correct: Bool, assessment: MoveAssessment) {
         var text: String
         if correct {
-            text = "Great Find."
+            text = SpeechPhrases.randomCongratulation()
             // The explanation says why the move is best; the engine now
             // computes one for best moves too.
             if let explanation = assessment.explanation {
                 text += " " + SpeechText.convertingSAN(in: explanation)
             }
         } else {
-            text = "Not quite. You played \(SpeechText.spokenForm(of: userSan))."
+            text = "\(SpeechPhrases.randomNotQuite()) You played \(SpeechText.spokenForm(of: userSan))."
             // The explanation already names the best move and its reason; an
             // explicit "the best move was" sentence before it read twice.
             if let explanation = assessment.explanation {

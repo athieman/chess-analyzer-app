@@ -104,3 +104,11 @@ final class SpeechTextTests: XCTestCase {
         XCTAssertEqual(SpeechText.convertingSAN(in: text), text)
     }
 }
+final class SpeechPhrasesTests: XCTestCase {
+    func testPoolsArePopulatedAndRandomPicksComeFromThem() {
+        XCTAssertFalse(SpeechPhrases.congratulations.isEmpty)
+        XCTAssertFalse(SpeechPhrases.notQuite.isEmpty)
+        XCTAssertTrue(SpeechPhrases.congratulations.contains(SpeechPhrases.randomCongratulation()))
+        XCTAssertTrue(SpeechPhrases.notQuite.contains(SpeechPhrases.randomNotQuite()))
+    }
+}

@@ -344,3 +344,35 @@ final class SpeechManager {
         synthesizer.stopSpeaking(at: .immediate)
     }
 }
+/// Spoken feedback with variety: the voice should not deliver the same
+/// congratulation or "not quite" every single time. Pools are drawn at
+/// random per answer.
+enum SpeechPhrases {
+    static let congratulations = [
+        "Great find.",
+        "Nice find.",
+        "Well spotted.",
+        "That's the move.",
+        "Exactly right.",
+        "Perfect.",
+        "Good eye.",
+        "Brilliant.",
+    ]
+
+    static let notQuite = [
+        "Not quite.",
+        "Close.",
+        "That doesn't quite work.",
+        "Hmm, not this time.",
+        "Almost.",
+        "Not the best move.",
+    ]
+
+    static func randomCongratulation() -> String {
+        congratulations.randomElement() ?? "Great find."
+    }
+
+    static func randomNotQuite() -> String {
+        notQuite.randomElement() ?? "Not quite."
+    }
+}
