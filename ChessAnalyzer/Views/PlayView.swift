@@ -67,8 +67,13 @@ struct PlayView: View {
     ]
 
     // Position tracking: one engine holds the game so far; searches run on
-    // separate detached engines so the UI never blocks.
+    // a separate engine so the UI never blocks.
     @State private var engine = ChessEngine()
+    /// The search engine is built once and reused: constructing a Stockfish
+    /// engine costs 100 ms+ (network load, transposition-table allocation),
+    /// dwarfing the weak tiers' thinking budgets — per-move construction was
+    /// most of why replies felt slower than their limits.
+    @State private var searchEngineHolder = SearchEngineHolder()
     @State private var historyFens: [String] = [Fen.startpos]
     @State private var playerColor = "w"
     @State private var strength: Strength = .club
@@ -338,7 +343,10 @@ struct PlayView: View {
     private func newGame() {
         engineTask?.cancel()
         engineTask = nil
-        engine = ChessEngine()
+        // Interrupt any in-flight search so the next game's first reply is
+        // not queued behind a stale one, and reset the board engine in place
+        // (rebuilding it cost 100 ms+ on the main thread).
+        searchEngineHolder.engine?.stop()
         try? engine.setFen(fen: Fen.startpos)
         historyFens = [Fen.startpos]
         moves = []
@@ -396,7 +404,8 @@ struct PlayView: View {
     }
 
     private func syncEngine() {
-        engine = ChessEngine()
+        // Reset in place: constructing a fresh engine on every undo was a
+        // 100 ms+ hitch on the main thread.
         try? engine.setFen(fen: fen)
     }
 
@@ -453,12 +462,15 @@ struct PlayView: View {
         let mover = sideToMove
         let movetime = strength.movetimeMs
         let maxDepth = strength.maxDepth
+        // One engine for the whole game: construction costs 100 ms+ per
+        // call, dwarfing the weak tiers' budgets. The holder is a class
+        // reference read here on the main actor; the engine itself is
+        // created and used entirely inside the detached task.
+        let holder = searchEngineHolder
         engineTask = Task {
             let uci: String? = await Task.detached(priority: .userInitiated) {
-                let search = ChessEngine()
+                let search = holder.borrowing()
                 try? search.setFen(fen: positionFen)
-                search.setThreads(threads: UInt32(min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))))
-                search.setHash(megabytes: 16)
                 guard let result = try? search.analyze(limits: SearchLimits(
                     depth: maxDepth ?? 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)),
                     !result.bestMove.isEmpty else { return nil }
@@ -582,5 +594,24 @@ struct PlayView: View {
     private func promotionGlyph(_ move: EngineMove) -> Character {
         let letter = Character(String(move.san.suffix(1)))
         return playerColor == "b" ? Character(String(letter).lowercased()) : letter
+    }
+}
+
+/// Builds the search engine once and hands it out. Constructing a Stockfish
+/// engine — network load, transposition-table allocation — costs 100 ms or
+/// more, and play mode searches one move at a time; the old per-move
+/// construction added that cost to every single reply. Access is main-actor
+/// (the holder is read there; searches are serialized by the `thinking`
+/// guard), and the FFI engine mutex plus `stop()` keep concurrent use safe.
+final class SearchEngineHolder: @unchecked Sendable {
+    var engine: ChessEngine?
+
+    func borrowing() -> ChessEngine {
+        if let engine { return engine }
+        let engine = ChessEngine()
+        engine.setThreads(threads: UInt32(min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))))
+        engine.setHash(megabytes: 16)
+        self.engine = engine
+        return engine
     }
 }
