@@ -588,10 +588,13 @@ struct GameReviewView: View {
 
     /// chess.com-style classification badge for the move on screen
     /// (playback only; the training board shows the pre-move position).
-    private var boardMark: (glyph: String, tint: Color)? {
+    private var boardMark: (glyph: String, icon: String?, tint: Color, id: String, label: String)? {
         let classification = currentLineStep?.classification ?? currentAssessment?.classification
-        guard let classification, let glyph = classification.boardMarkGlyph else { return nil }
-        return (glyph, classification.tint)
+        guard let classification else { return nil }
+        let glyph = classification.boardMarkGlyph
+        let icon = classification.boardMarkIcon
+        guard glyph != nil || icon != nil else { return nil }
+        return (glyph ?? "", icon, classification.tint, classification.key, classification.label)
     }
 
     /// From/to squares of the move that triggered the training pause, so the

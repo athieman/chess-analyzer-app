@@ -251,6 +251,10 @@ final class AppModelTests: XCTestCase {
 
         lichess.pages = [[game("fresh", endTime: Date())]]
         let profile = try XCTUnwrap(model.profiles.first)
+        // Games load lazily now; the sync test needs the library in memory
+        // to verify the merge (an account page opening is what normally
+        // triggers this).
+        await model.ensureGamesLoaded(for: profile)
         await model.syncProfile(profile)
 
         guard case .idle? = self.model.syncStates[profile.id] else {
@@ -307,6 +311,86 @@ final class AppModelTests: XCTestCase {
 
     // MARK: Analyze-all queue (real engine, Quick speed)
 
+    /// One account analyzes at a time: starting a second while the first
+    /// runs queues it (FIFO), and the queued run starts only after the
+    /// first finishes — the two never analyze concurrently.
+    func testAnalyzeAllRunsOneAccountAtATime() async throws {
+        try await store.saveProfiles([
+            PlayerProfile(platform: .lichess, username: "alice", displayName: "Alice",
+                          addedAt: Date(), gameCount: 1, joinedAt: nil),
+            PlayerProfile(platform: .lichess, username: "bob", displayName: "Bob",
+                          addedAt: Date(), gameCount: 1, joinedAt: nil),
+        ])
+        // Bob's game is long enough (a legal 15-ply Ruy Lopez line) that
+        // his run is observable across polls; overlap with Alice would
+        // otherwise be easy to miss.
+        let longGame = GameRecord(
+            id: "b1", platform: .lichess, white: "bob", black: "alice",
+            result: .whiteWin, endTime: Date(timeIntervalSince1970: 1_700_000_000),
+            pgnMoves: ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6",
+                       "O-O", "Be7", "Re1", "b5", "Bb3", "d6", "c3"],
+            endReason: "resigned")
+        try await store.saveGames(platform: .lichess, username: "alice", [
+            game("a1", endTime: Date(timeIntervalSince1970: 1_700_100_000)),
+        ])
+        try await store.saveGames(platform: .lichess, username: "bob", [longGame])
+        await model.load()
+        let alice = try XCTUnwrap(model.profiles.first { $0.username == "alice" })
+        let bob = try XCTUnwrap(model.profiles.first { $0.username == "bob" })
+        await model.ensureGamesLoaded(for: alice)
+        await model.ensureGamesLoaded(for: bob)
+
+        let savedSpeed = UserDefaults.standard.string(forKey: "analysisSpeed")
+        UserDefaults.standard.set("Quick (100 ms)", forKey: "analysisSpeed")
+        defer { UserDefaults.standard.set(savedSpeed, forKey: "analysisSpeed") }
+
+        // No suspension between the two calls, so Alice's task cannot have
+        // started: Bob must land in the queue.
+        model.analyzeAll(alice)
+        model.analyzeAll(bob)
+        XCTAssertEqual(model.queuedAnalyzeAllProfileIds, [bob.id])
+        XCTAssertFalse(model.queuedAnalyzeAllProfileIds.contains(alice.id))
+
+        // Watch for overlap, then for completion: Bob's run must be seen
+        // analyzing only after Alice's is done, and both must finish.
+        var sawOverlap = false
+        var bobRan = false
+        var finished = false
+        let deadline = Date().addingTimeInterval(180)
+        while Date() < deadline {
+            let aliceAnalyzing: Bool = {
+                if case .analyzing? = model.syncStates[alice.id] { return true }
+                return false
+            }()
+            let bobAnalyzing: Bool = {
+                if case .analyzing? = model.syncStates[bob.id] { return true }
+                return false
+            }()
+            if aliceAnalyzing && bobAnalyzing {
+                sawOverlap = true
+                break
+            }
+            if bobAnalyzing { bobRan = true }
+            if bobRan, model.queuedAnalyzeAllProfileIds.isEmpty,
+               !aliceAnalyzing, !bobAnalyzing {
+                finished = true
+                break
+            }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertFalse(sawOverlap, "two accounts must never analyze concurrently")
+        XCTAssertTrue(bobRan, "the queued account should start once the first finishes")
+        XCTAssertTrue(finished, "both queues should run to completion")
+
+        // And both games really got their analyses.
+        let aliceAnalysis = await store.loadAnalysis(
+            platform: .lichess, username: "alice", gameId: "a1")
+        let bobAnalysis = await store.loadAnalysis(
+            platform: .lichess, username: "bob", gameId: "b1")
+        XCTAssertNotNil(aliceAnalysis)
+        XCTAssertNotNil(bobAnalysis)
+    }
+
     func testAnalyzeAllProcessesSeededGames() async throws {
         // A two-game library, straight into the store.
         try await store.saveProfiles([
@@ -319,6 +403,8 @@ final class AppModelTests: XCTestCase {
         ])
         await model.load()
         let profile = try XCTUnwrap(model.profiles.first)
+        // Games load lazily; the queue walks the in-memory library.
+        await model.ensureGamesLoaded(for: profile)
 
         // Quick speed keeps the queue fast; restore afterwards.
         let savedSpeed = UserDefaults.standard.string(forKey: "analysisSpeed")

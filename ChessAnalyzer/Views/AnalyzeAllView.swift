@@ -81,6 +81,20 @@ struct AnalyzeAllView: View {
                         model.cancelAnalyzeAll(profile)
                     }
                 }
+            } else if model.queuedAnalyzeAllProfileIds.contains(profile.id) {
+                Section("Progress") {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Queued")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    Text("Another account is analyzing right now — only one runs at a time. This one starts automatically when the engine is free.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Cancel from Queue", role: .destructive) {
+                        model.cancelAnalyzeAll(profile)
+                    }
+                }
             } else {
                 Section {
                     Button {

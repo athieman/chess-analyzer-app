@@ -194,6 +194,10 @@ struct GameListView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { accountTabBar }
+        // On-demand game loading: the account's library is read the first
+        // time its page opens. Every tab on this page feeds from
+        // `model.games`, and the game list itself gates on areGamesLoaded.
+        .task(id: profile.id) { await model.ensureGamesLoaded(for: profile) }
     }
 
     private var accountTabBar: some View {
@@ -248,7 +252,7 @@ struct GameListView: View {
             }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    // While the startup disk read runs, say so — an account
+                    // While the account's games load, say so — an account
                     // with thousands of games must not look like an empty one.
                     if model.areGamesLoaded(profile) {
                         statsLine

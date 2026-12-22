@@ -1,11 +1,17 @@
 import Foundation
 import os.log
 
-/// JSON-file persistence: profiles in one index file, one file per game and
-/// per game analysis underneath platform/user directories. Simple, auditable,
-/// and good enough for thousands of games with lazy loading.
+/// Persistence: profiles, puzzles, and the backup format are small JSON
+/// files; games and analyses live in one SQLite database (the source of
+/// truth — the old one-file-per-record layout is migrated into it lazily,
+/// per account, on first read).
 actor Store {
     let baseURL: URL
+
+    /// The library database. nil only if it failed to open (logged); every
+    /// read then yields empty and every write throws, which is loud enough
+    /// to notice without corrupting anything.
+    private let database: Database?
 
     init(baseURL: URL? = nil) {
         if let baseURL {
@@ -15,6 +21,23 @@ actor Store {
             self.baseURL = appSupport.appendingPathComponent("ChessAnalyzer", isDirectory: true)
         }
         try? FileManager.default.createDirectory(at: self.baseURL, withIntermediateDirectories: true)
+        do {
+            database = try Database(url: self.baseURL.appendingPathComponent("chessanalyzer.sqlite"))
+        } catch {
+            StartupLog.note("database open failed — \(error.localizedDescription)")
+            database = nil
+        }
+    }
+
+    private var databaseUnavailable: Error {
+        NSError(domain: "ChessAnalyzer", code: 20,
+                userInfo: [NSLocalizedDescriptionKey: "The library database is unavailable."])
+    }
+
+    /// Close the database (tests only: so deleting the store directory
+    /// afterwards doesn't unlink open files).
+    func closeDatabase() {
+        database?.close()
     }
 
     // MARK: Profiles
@@ -56,11 +79,6 @@ actor Store {
         return String(lowered.map { $0.isLetter || $0.isNumber ? $0 : "_" })
     }
 
-    /// Game ids can contain URL characters (chess.com); sanitise for filenames.
-    private func fileName(for id: String) -> String {
-        Self.slug(id) + ".json"
-    }
-
     /// UI-test hook: when SEED_TEST_DATA=1, reset the store and write a
     /// tiny synthetic library (one account, two short legal games) so the
     /// UI tests start from a known state on EVERY launch. In-app seeding
@@ -70,8 +88,16 @@ actor Store {
     /// the variable.
     func seedUITestDataIfNeeded() async {
         guard ProcessInfo.processInfo.environment["SEED_TEST_DATA"] == "1" else { return }
-        try? FileManager.default.removeItem(at: baseURL)
-        try? FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
+        // Wipe the tables and the small JSON files. Deleting the store
+        // directory outright would unlink the OPEN database file from
+        // under SQLite, so the rows go instead.
+        if let database {
+            try? database.execute("DELETE FROM games")
+            try? database.execute("DELETE FROM analyses")
+        }
+        for item in ["profiles.json", "puzzles.json", "games", "analysis", "caches"] {
+            try? FileManager.default.removeItem(at: baseURL.appendingPathComponent(item))
+        }
 
         let profile = PlayerProfile(
             platform: .chesscom,
@@ -153,34 +179,42 @@ actor Store {
         UserDefaults.standard.removeObject(forKey: "pendingAnalyzeAllProfileIds")
     }
 
-    /// All stored games, newest first. Files are read and decoded in
-    /// parallel: an archive-sized account is tens of thousands of small
-    /// JSON files, and decoding them one at a time took ten-plus seconds
-    /// on launch, during which the account page looked empty.
+    /// All stored games, newest first.
+    ///
+    /// The database is the source of truth: one query per account, then a
+    /// chunked decode off the actor. Accounts still in the old
+    /// one-file-per-record layout are migrated into it lazily on first
+    /// read (`migrateLegacyAccountIfNeeded`).
     func loadGames(platform: Platform, username: String) async -> [GameRecord] {
         let started = DispatchTime.now().uptimeNanoseconds
-        let directory = gamesDirectory(platform: platform, username: username)
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil
-        ) else {
+        guard let database else { return [] }
+        await migrateLegacyAccountIfNeeded(platform: platform, username: username)
+        var blobs: [Data] = []
+        do {
+            try database.query(
+                "SELECT data FROM games WHERE platform = ? AND username = ?",
+                [.text(platform.rawValue), .text(username)]
+            ) { row in
+                if let data = row.blob(0) { blobs.append(data) }
+            }
+        } catch {
+            StartupLog.note("loadGames \(username) failed — \(error.localizedDescription)")
             return []
         }
-        let urls = contents.filter { $0.pathExtension == "json" }
-        // Chunks instead of one task per file: tens of thousands of
-        // individually-scheduled tasks spend more time in task churn than
-        // in I/O. Each task reads one decoder and reuses it across its
-        // chunk (JSONDecoder creation is not free, and a decoder never
-        // crosses tasks).
+        // Decode off-actor in chunks: one task per record would spend more
+        // time in scheduling churn than in I/O for an archive-sized
+        // library, and decoding on the actor's own thread would stall
+        // every other Store operation while it ran.
         let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
-        let chunkSize = max(1, Int(urls.count / (cores * 4)))
-        let decoded: [GameRecord] = await withTaskGroup(of: [GameRecord].self) { group in
-            for chunk in urls.chunked(into: chunkSize) {
+        let chunkSize = max(1, Int(blobs.count / (cores * 4)))
+        var items: [GameRecord] = []
+        await withTaskGroup(of: [GameRecord].self) { group in
+            for chunk in blobs.chunked(into: chunkSize) {
                 group.addTask {
                     let decoder = JSONDecoder()
                     var out: [GameRecord] = []
                     out.reserveCapacity(chunk.count)
-                    for url in chunk {
-                        guard let data = try? Data(contentsOf: url) else { continue }
+                    for data in chunk {
                         if let game = try? decoder.decode(GameRecord.self, from: data) {
                             out.append(game)
                         }
@@ -188,47 +222,247 @@ actor Store {
                     return out
                 }
             }
-            var games: [GameRecord] = []
-            for await part in group { games.append(contentsOf: part) }
-            return games
+            for await part in group { items.append(contentsOf: part) }
         }
-        let sorted = decoded.sorted { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
+        items.sort { ($0.endTime ?? .distantPast) > ($1.endTime ?? .distantPast) }
         let secs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
-        StartupLog.note("loadGames \(username): \(sorted.count) games in \(String(format: "%.2f", secs))s (\(urls.count) files, chunk \(chunkSize))")
-        return sorted
+        StartupLog.note("loadGames \(username): \(items.count) games in \(String(format: "%.2f", secs))s (database)")
+        return items
     }
 
-    /// Save games, overwriting records with the same id.
-    ///
-    /// This used to scan and decode every existing file first, to count how
-    /// many games were "new" — a number no caller read. For a large account
-    /// that was tens of thousands of file reads and decodes on every sync,
-    /// for nothing.
-    func saveGames(platform: Platform, username: String, _ games: [GameRecord]) throws {
-        let directory = gamesDirectory(platform: platform, username: username)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    /// Every stored analysis for one account, keyed by game id.
+    func loadAnalyses(platform: Platform, username: String) async -> [String: GameAnalysis] {
+        let started = DispatchTime.now().uptimeNanoseconds
+        guard let database else { return [:] }
+        await migrateLegacyAccountIfNeeded(platform: platform, username: username)
+        var rows: [(gameId: String, data: Data)] = []
+        do {
+            try database.query(
+                "SELECT game_id, data FROM analyses WHERE platform = ? AND username = ?",
+                [.text(platform.rawValue), .text(username)]
+            ) { row in
+                guard let gameId = row.text(0), let data = row.blob(1) else { return }
+                rows.append((gameId, data))
+            }
+        } catch {
+            StartupLog.note("loadAnalyses \(username) failed — \(error.localizedDescription)")
+            return [:]
+        }
+        let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        let chunkSize = max(1, Int(rows.count / (cores * 4)))
+        var items: [String: GameAnalysis] = [:]
+        await withTaskGroup(of: [(String, GameAnalysis)].self) { group in
+            for chunk in rows.chunked(into: chunkSize) {
+                group.addTask {
+                    let decoder = JSONDecoder()
+                    var out: [(String, GameAnalysis)] = []
+                    out.reserveCapacity(chunk.count)
+                    for entry in chunk {
+                        if let analysis = try? decoder.decode(GameAnalysis.self, from: entry.data) {
+                            out.append((entry.gameId, analysis))
+                        }
+                    }
+                    return out
+                }
+            }
+            for await part in group {
+                for (gameId, analysis) in part { items[gameId] = analysis }
+            }
+        }
+        let secs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
+        StartupLog.note("loadAnalyses \(username): \(items.count) analyses in \(String(format: "%.2f", secs))s (database)")
+        return items
+    }
 
+    // MARK: - Legacy file layout migration
+
+    /// Move an account's one-file-per-record library into the database,
+    /// lazily, on the account's first read. The old directories are
+    /// removed only once their rows are committed, so a crash mid-way just
+    /// repeats the migration on the next launch — `INSERT OR IGNORE`
+    /// makes it idempotent, and a database row that already exists (a
+    /// later sync that beat the migration) wins over the legacy file.
+    private func migrateLegacyAccountIfNeeded(platform: Platform, username: String) async {
+        guard let database else { return }
+        let fm = FileManager.default
+        let gameDir = gamesDirectory(platform: platform, username: username)
+        let analysisDir = analysisDirectory(platform: platform, username: username)
+        let hasGames = fm.fileExists(atPath: gameDir.path)
+        let hasAnalyses = fm.fileExists(atPath: analysisDir.path)
+        guard hasGames || hasAnalyses else { return }
+
+        // Games first: legacy analysis file names are slugs of game ids,
+        // so the games pass builds the name -> real id map the analyses
+        // pass needs to key rows by game id.
+        var idByLegacyName: [String: String] = [:]
+        if hasGames {
+            do {
+                idByLegacyName = try await migrateLegacyGames(
+                    platform: platform, username: username, directory: gameDir)
+            } catch {
+                StartupLog.note("legacy games migration failed (\(username)) — \(error.localizedDescription)")
+                return
+            }
+        }
+        if hasAnalyses {
+            do {
+                try await migrateLegacyAnalyses(
+                    platform: platform, username: username, directory: analysisDir,
+                    idByLegacyName: idByLegacyName)
+            } catch {
+                StartupLog.note("legacy analyses migration failed (\(username)) — \(error.localizedDescription)")
+                return
+            }
+        }
+        for directory in [gameDir, analysisDir] {
+            try? fm.removeItem(at: directory)
+        }
+        // Bundle caches from pre-database builds are superseded.
+        let caches = baseURL.appendingPathComponent("caches", isDirectory: true)
+        try? fm.removeItem(at: caches.appendingPathComponent(
+            "\(platform.rawValue)-\(Self.slug(username)).games.json"))
+        try? fm.removeItem(at: caches.appendingPathComponent(
+            "analysis-\(platform.rawValue)-\(Self.slug(username)).json"))
+        StartupLog.note("migrated legacy files into the database (\(username))")
+    }
+
+    /// Insert every decodable legacy game file as a row; returns the
+    /// slug(game id) -> game id map the analyses pass needs. Corrupt files
+    /// are skipped (they are garbage either way, and the caller removes the
+    /// directory once the rows are committed). A crash before the commit
+    /// rolls the transaction back, and the next launch retries the whole
+    /// directory — `INSERT OR IGNORE` makes the repeat harmless.
+    private func migrateLegacyGames(
+        platform: Platform, username: String, directory: URL
+    ) async throws -> [String: String] {
+        guard let database else { throw databaseUnavailable }
+        let fm = FileManager.default
+        let files = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        var dataByName: [String: Data] = [:]
+        for file in files {
+            if let data = try? Data(contentsOf: file) {
+                dataByName[file.deletingPathExtension().lastPathComponent] = data
+            }
+        }
+        let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        let chunkSize = max(1, Int(dataByName.count / (cores * 4)))
+        var decoded: [String: GameRecord] = [:]
+        await withTaskGroup(of: [String: GameRecord].self) { group in
+            for chunk in Array(dataByName).chunked(into: chunkSize) {
+                group.addTask {
+                    let decoder = JSONDecoder()
+                    var out: [String: GameRecord] = [:]
+                    for (name, data) in chunk {
+                        if let game = try? decoder.decode(GameRecord.self, from: data) {
+                            out[name] = game
+                        }
+                    }
+                    return out
+                }
+            }
+            for await part in group {
+                for (name, game) in part { decoded[name] = game }
+            }
+        }
+        try database.transaction {
+            for (name, game) in decoded {
+                guard let data = dataByName[name] else { continue }
+                try database.execute(
+                    "INSERT OR IGNORE INTO games (platform, username, game_id, data) VALUES (?, ?, ?, ?)",
+                    [.text(platform.rawValue), .text(username), .text(game.id), .blob(data)])
+            }
+        }
+        var idByLegacyName: [String: String] = [:]
+        for game in decoded.values {
+            idByLegacyName[Self.slug(game.id)] = game.id
+        }
+        return idByLegacyName
+    }
+
+    /// Insert every decodable legacy analysis file, remapping the
+    /// slug-based file names back to real game ids via the games pass's
+    /// map. An analysis whose game never migrated (an orphan) keeps its
+    /// file name as the id, same as before.
+    private func migrateLegacyAnalyses(
+        platform: Platform, username: String, directory: URL,
+        idByLegacyName: [String: String]
+    ) async throws {
+        guard let database else { throw databaseUnavailable }
+        let fm = FileManager.default
+        let files = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        var entries: [(gameId: String, data: Data)] = []
+        entries.reserveCapacity(files.count)
+        for file in files {
+            guard let data = try? Data(contentsOf: file) else { continue }
+            let legacyName = file.deletingPathExtension().lastPathComponent
+            entries.append((idByLegacyName[legacyName] ?? legacyName, data))
+        }
+        let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        let chunkSize = max(1, Int(entries.count / (cores * 4)))
+        var decoded: [(gameId: String, data: Data)] = []
+        await withTaskGroup(of: [(gameId: String, data: Data)].self) { group in
+            for chunk in entries.chunked(into: chunkSize) {
+                group.addTask {
+                    let decoder = JSONDecoder()
+                    var out: [(gameId: String, data: Data)] = []
+                    for entry in chunk {
+                        if (try? decoder.decode(GameAnalysis.self, from: entry.data)) != nil {
+                            out.append((entry.gameId, entry.data))
+                        }
+                    }
+                    return out
+                }
+            }
+            for await part in group { decoded.append(contentsOf: part) }
+        }
+        try database.transaction {
+            for entry in decoded {
+                try database.execute(
+                    "INSERT OR IGNORE INTO analyses (platform, username, game_id, data) VALUES (?, ?, ?, ?)",
+                    [.text(platform.rawValue), .text(username), .text(entry.gameId), .blob(entry.data)])
+            }
+        }
+    }
+
+    /// Save games, overwriting records with the same id. One transaction,
+    /// so a sync is all-or-nothing: a crash mid-write leaves the previous
+    /// library intact.
+    func saveGames(platform: Platform, username: String, _ games: [GameRecord]) throws {
+        guard let database else { throw databaseUnavailable }
         let encoder = JSONEncoder()
-        for game in games {
-            let data = try encoder.encode(game)
-            try data.write(to: directory.appendingPathComponent(fileName(for: game.id)), options: .atomic)
+        try database.transaction {
+            for game in games {
+                let data = try encoder.encode(game)
+                try database.execute(
+                    "INSERT OR REPLACE INTO games (platform, username, game_id, data) VALUES (?, ?, ?, ?)",
+                    [.text(platform.rawValue), .text(username), .text(game.id), .blob(data)])
+            }
         }
     }
 
     // MARK: Analysis
 
     func loadAnalysis(platform: Platform, username: String, gameId: String) -> GameAnalysis? {
-        let url = analysisDirectory(platform: platform, username: username)
-            .appendingPathComponent(fileName(for: gameId))
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(GameAnalysis.self, from: data)
+        guard let database else { return nil }
+        var analysis: GameAnalysis?
+        try? database.query(
+            "SELECT data FROM analyses WHERE platform = ? AND username = ? AND game_id = ?",
+            [.text(platform.rawValue), .text(username), .text(gameId)]
+        ) { row in
+            guard analysis == nil, let data = row.blob(0) else { return }
+            analysis = try? JSONDecoder().decode(GameAnalysis.self, from: data)
+        }
+        return analysis
     }
 
     func saveAnalysis(platform: Platform, username: String, gameId: String, analysis: GameAnalysis) throws {
-        let directory = analysisDirectory(platform: platform, username: username)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        guard let database else { throw databaseUnavailable }
         let data = try JSONEncoder().encode(analysis)
-        try data.write(to: directory.appendingPathComponent(fileName(for: gameId)), options: .atomic)
+        try database.execute(
+            "INSERT OR REPLACE INTO analyses (platform, username, game_id, data) VALUES (?, ?, ?, ?)",
+            [.text(platform.rawValue), .text(username), .text(gameId), .blob(data)])
     }
 
     // MARK: - Puzzles
@@ -251,11 +485,15 @@ actor Store {
     /// The game ids that have a stored analysis for this account — the
     /// candidate pool for building puzzles from the player's own games.
     func analyzedGameIds(platform: Platform, username: String) -> [String] {
-        let directory = analysisDirectory(platform: platform, username: username)
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil
-        ) else { return [] }
-        return contents.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
+        guard let database else { return [] }
+        var ids: [String] = []
+        try? database.query(
+            "SELECT game_id FROM analyses WHERE platform = ? AND username = ?",
+            [.text(platform.rawValue), .text(username)]
+        ) { row in
+            if let id = row.text(0) { ids.append(id) }
+        }
+        return ids
     }
 
     // MARK: - Backup
@@ -283,58 +521,37 @@ actor Store {
     }
 
     /// Decode every stored game and analysis into one backup document.
-    /// `progress` reports (games decoded, total games) as the game files
-    /// are read — an 8,000-game library takes long enough that the UI shows
-    /// a bar rather than a spinner.
+    /// `progress` reports (games decoded, total games) as the game rows
+    /// stream out of the database — an 8,000-game library takes long enough
+    /// that the UI shows a bar rather than a spinner.
     func exportBackup(to destination: URL, progress: ((Int, Int) -> Void)? = nil) throws {
+        guard let database else { throw databaseUnavailable }
         var games: [String: [GameRecord]] = [:]
         var analysis: [String: [String: GameAnalysis]] = [:]
-        let gamesRoot = baseURL.appendingPathComponent("games", isDirectory: true)
-        // Two passes: list first so the total is known up front, then decode
-        // with progress per file.
-        var gameFiles: [(platform: Platform, user: String, file: URL)] = []
-        if let platformDirs = try? FileManager.default.contentsOfDirectory(at: gamesRoot, includingPropertiesForKeys: nil) {
-            for platformDir in platformDirs {
-                guard let platform = Platform(rawValue: platformDir.lastPathComponent) else { continue }
-                let userDirs = (try? FileManager.default.contentsOfDirectory(at: platformDir, includingPropertiesForKeys: nil)) ?? []
-                for userDir in userDirs {
-                    let files = (try? FileManager.default.contentsOfDirectory(at: userDir, includingPropertiesForKeys: nil)) ?? []
-                    for file in files where file.pathExtension == "json" {
-                        gameFiles.append((platform, userDir.lastPathComponent, file))
-                    }
-                }
-            }
+
+        // The total is known before the first decode so the UI can draw the
+        // whole bar up front.
+        var total = 0
+        try database.query("SELECT COUNT(*) FROM games") { row in
+            total = Int(row.int64(0))
         }
-        progress?(0, gameFiles.count)
+        progress?(0, total)
         var decoded = 0
-        for entry in gameFiles {
-            if let data = try? Data(contentsOf: entry.file),
-               let record = try? JSONDecoder().decode(GameRecord.self, from: data) {
-                games["\(entry.platform.rawValue)/\(entry.user)", default: []].append(record)
-            }
+        try database.query("SELECT platform, username, data FROM games") { row in
+            guard let platform = row.text(0), let username = row.text(1),
+                  let data = row.blob(2),
+                  let record = try? JSONDecoder().decode(GameRecord.self, from: data) else { return }
+            games["\(platform)/\(username)", default: []].append(record)
             decoded += 1
-            progress?(decoded, gameFiles.count)
+            progress?(decoded, total)
         }
-        let analysisRoot = baseURL.appendingPathComponent("analysis", isDirectory: true)
-        if let platformDirs = try? FileManager.default.contentsOfDirectory(at: analysisRoot, includingPropertiesForKeys: nil) {
-            for platformDir in platformDirs {
-                let userDirs = (try? FileManager.default.contentsOfDirectory(at: platformDir, includingPropertiesForKeys: nil)) ?? []
-                for userDir in userDirs {
-                    guard let platform = Platform(rawValue: platformDir.lastPathComponent) else { continue }
-                    let files = (try? FileManager.default.contentsOfDirectory(at: userDir, includingPropertiesForKeys: nil)) ?? []
-                    var records: [String: GameAnalysis] = [:]
-                    for file in files where file.pathExtension == "json" {
-                        if let data = try? Data(contentsOf: file),
-                           let record = try? JSONDecoder().decode(GameAnalysis.self, from: data) {
-                            records[file.deletingPathExtension().lastPathComponent] = record
-                        }
-                    }
-                    if !records.isEmpty {
-                        analysis["\(platform.rawValue)/\(userDir.lastPathComponent)"] = records
-                    }
-                }
-            }
+        try database.query("SELECT platform, username, game_id, data FROM analyses") { row in
+            guard let platform = row.text(0), let username = row.text(1),
+                  let gameId = row.text(2), let data = row.blob(3),
+                  let record = try? JSONDecoder().decode(GameAnalysis.self, from: data) else { return }
+            analysis["\(platform)/\(username)", default: [:]][gameId] = record
         }
+
         let backup = LibraryBackup(
             exportedAt: Date(), profiles: loadProfiles(), games: games, analysis: analysis)
         let data = try JSONEncoder().encode(backup)
@@ -372,12 +589,26 @@ actor Store {
     }
 
     func deleteProfileData(platform: Platform, username: String) throws {
+        guard let database else { throw databaseUnavailable }
+        try database.execute(
+            "DELETE FROM games WHERE platform = ? AND username = ?",
+            [.text(platform.rawValue), .text(username)])
+        try database.execute(
+            "DELETE FROM analyses WHERE platform = ? AND username = ?",
+            [.text(platform.rawValue), .text(username)])
+        // Directories for accounts that were never migrated, plus the
+        // bundle caches from pre-database builds.
         for directory in [gamesDirectory(platform: platform, username: username),
                           analysisDirectory(platform: platform, username: username)] {
             if FileManager.default.fileExists(atPath: directory.path) {
                 try FileManager.default.removeItem(at: directory)
             }
         }
+        let caches = baseURL.appendingPathComponent("caches", isDirectory: true)
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent(
+            "\(platform.rawValue)-\(Self.slug(username)).games.json"))
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent(
+            "analysis-\(platform.rawValue)-\(Self.slug(username)).json"))
     }
 }
 

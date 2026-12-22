@@ -1,0 +1,105 @@
+import XCTest
+@testable import ChessAnalyzer
+
+/// The illegal-move explanations the puzzle screen speaks and shows. Pure
+/// board logic: each case is a position plus an attempted move, and the
+/// expected sentence names the specific rule that was broken.
+final class IllegalMoveExplanationTests: XCTestCase {
+
+    private func reason(_ fen: String, color: String = "w",
+                        _ from: String, _ to: String) -> String? {
+        // The attempted moves here are all illegal, so an empty legal list
+        // is faithful; the nil-on-legal contract is covered separately.
+        IllegalMoveExplanation.reason(
+            fen: fen, moverColor: color, from: from, to: to, legalUCIs: [])
+    }
+
+    func testKingInCheckMoveDoesNotResolveIt() {
+        // White Ke1 is in check from the queen on e2; a rook move cannot
+        // capture an adjacent checker.
+        let r = reason("4k3/8/8/8/8/8/4q3/R3K3 w - - 0 1", "a1", "a5")
+        XCTAssertEqual(r, "Your king is in check — that move doesn't get you out of it.")
+    }
+
+    func testKingCannotMoveIntoCheck() {
+        // Ke1→f1 steps onto the f-file the black queen on f6 owns.
+        let r = reason("7k/8/5Q2/8/8/8/8/4K3 w - - 0 1", "e1", "f1")
+        XCTAssertEqual(r, "The king can't move into check.")
+    }
+
+    func testPinnedPieceCannotStepOffThePinLine() {
+        // White Re2 sits between the black rook on e8 and the white king
+        // on e1: pinned along the e-file.
+        let r = reason("k7/4r3/8/8/8/8/4R3/4K3 w - - 0 1", "e2", "d2")
+        XCTAssertEqual(r, "That rook is pinned to your king.")
+    }
+
+    func testKnightGeometry() {
+        // b1→b3 is a straight two-step: not an L. (d1 would answer with
+        // the own-piece rule instead — the queen lives there.)
+        let r = reason(Fen.startpos, "b1", "b3")
+        XCTAssertEqual(r, "Knights move in an L-shape.")
+    }
+
+    func testCannotMoveOntoOwnPiece() {
+        let r = reason("4k3/8/8/8/8/8/4P3/4KR2 w - - 0 1", "f1", "e1")
+        XCTAssertEqual(r, "You can't move onto your own king.")
+    }
+
+    func testPawnDiagonalToEmptySquare() {
+        let r = reason("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", "e2", "d3")
+        XCTAssertEqual(r, "A pawn captures diagonally — there's nothing to capture there.")
+    }
+
+    func testPawnDoubleStepBlocked() {
+        let r = reason("4k3/8/8/8/8/4P3/4P3/4K3 w - - 0 1", "e2", "e4")
+        XCTAssertEqual(r, "That pawn's path is blocked.")
+    }
+
+    func testSliderPathBlocked() {
+        // The a2 pawn wallblocks the a1 rook.
+        let r = reason(Fen.startpos, "a1", "a3")
+        XCTAssertEqual(r, "The rook's path is blocked.")
+    }
+
+    func testSliderWrongGeometry() {
+        let r = reason("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1", "e5")
+        XCTAssertEqual(r, "A rook can't move to that square.")
+    }
+
+    func testCastlingAttemptGetsItsOwnMessage() {
+        // e1→g1 is a castling attempt, not a king step.
+        let r = reason(Fen.startpos, "e1", "g1")
+        XCTAssertEqual(r, "Castling isn't available right now.")
+    }
+
+    func testKingsCannotStandAdjacent() {
+        // White Ke3→d4 would step right next to the black king on d5.
+        let r = reason("8/8/8/3k4/8/4K3/8/8 w - - 0 1", "e3", "d4")
+        XCTAssertEqual(r, "Kings can't stand next to each other.")
+    }
+
+    func testOpponentsPieceCannotBeMoved() {
+        let r = reason(Fen.startpos, "e7", "e5")
+        XCTAssertEqual(r, "You can only move your own pieces.")
+    }
+
+    func testEmptySquareHasNoPieceToMove() {
+        let r = reason(Fen.startpos, "e4", "e5")
+        XCTAssertEqual(r, "There's no piece there to move.")
+    }
+
+    func testLegalMoveHasNoReason() {
+        // The contract: a legal move yields nil, whatever the position.
+        XCTAssertNil(IllegalMoveExplanation.reason(
+            fen: Fen.startpos, moverColor: "w", from: "e2", to: "e4",
+            legalUCIs: ["e2e4"]))
+    }
+
+    func testBlackPerspectiveIsMirrored() {
+        // The mirror of the white pin: black Re7 between the white rook
+        // on e2 and the black king on e8.
+        let r = reason("4k3/4r3/8/8/8/8/4R3/K7 b - - 0 1", color: "b", "e7", "d7")
+        XCTAssertEqual(r, "That rook is pinned to your king.")
+    }
+}

@@ -18,10 +18,9 @@ enum Theme {
 
 // MARK: - Startup loading
 
-/// The loading screen shown while the launch-time decode of saved
-/// accounts' game files runs (AppModel.load()). It finishes the moment the
-/// game lists are ready to be seen, so an account never opens onto an
-/// empty list that fills in later.
+/// The loading screen shown while the profile index is read at launch
+/// (AppModel.load()). Games load lazily per account when its page opens,
+/// so this finishes in a frame or two.
 struct StartupLoadingView: View {
     var body: some View {
         VStack(spacing: 14) {
@@ -76,10 +75,11 @@ extension MoveClassification {
 
     /// Badge glyph drawn on the board corner of the moved piece, chess.com
     /// style. "Good" moves get no badge (like chess.com); excellent uses an
-    /// up-arrow so it reads distinctly from "best".
+    /// up-arrow so it reads distinctly from "best". Book moves carry an icon
+    /// instead (see `boardMarkIcon`).
     var boardMarkGlyph: String? {
         switch self {
-        case .book: return nil // theory needs no badge on the board
+        case .book: return nil // book uses an icon badge (boardMarkIcon)
         case .brilliant: return "!!"
         case .best: return "!"
         case .excellent: return "↑"
@@ -87,6 +87,16 @@ extension MoveClassification {
         case .inaccuracy: return "?!"
         case .mistake: return "?"
         case .blunder: return "??"
+        }
+    }
+
+    /// SF Symbol drawn on the board corner of a book move, marking the
+    /// destination square as opening theory. nil for every other
+    /// classification, which use text glyphs.
+    var boardMarkIcon: String? {
+        switch self {
+        case .book: return "book.fill"
+        default: return nil
         }
     }
 

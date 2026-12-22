@@ -42,9 +42,13 @@ final class UserJourneyTests: XCTestCase {
             NSPredicate(format: "label CONTAINS[c] 'Test User'")).firstMatch
         XCTAssertTrue(account.waitForExistence(timeout: 15), "the seeded account row should appear on the home screen")
         account.tap()
-        XCTAssertTrue(
-            app.staticTexts["Check for new games"].waitForExistence(timeout: 15),
-            "the account page should load")
+        // The account page's proof-of-load is its "Check for New Games"
+        // button (matched case-insensitively; exact-label queries have
+        // gone stale against UI copy changes before).
+        let accountPage = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'check for new games'")).firstMatch
+        XCTAssertTrue(accountPage.waitForExistence(timeout: 15),
+                      "the account page should load")
     }
 
     private func tapTab(_ label: String) {
@@ -144,20 +148,21 @@ final class UserJourneyTests: XCTestCase {
         tapTab("Stats")
         XCTAssertTrue(text("Record").waitForExistence(timeout: 10))
         tapTab("Stats")
-        XCTAssertTrue(app.staticTexts["Check for new games"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text("check for new games").waitForExistence(timeout: 10))
 
         // Repertoire classifies from the player's perspective: the
         // scholar's-mate game (1.e4 e5 2.Bc4, player is White) files under
         // the most specific match, Bishop's Opening; the e4/d5 game (player
-        // is Black) files under Black's own first move, "1...d5".
+        // is Black) files under its named family, "All Scandinavian
+        // Defense" (the repertoire used to file it under the raw "1...d5").
         tapTab("Repertoire")
         if !text("Bishop").waitForExistence(timeout: 10) {
             dumpTree("repertoire")
             XCTFail("the scholar's-mate game should group under Bishop's Opening")
         }
-        if !text("1...d5").waitForExistence(timeout: 5) {
+        if !text("Scandinavian").waitForExistence(timeout: 5) {
             dumpTree("repertoire")
-            XCTFail("the Black game should file under the player's own first move")
+            XCTFail("the Black game should file under the Scandinavian Defense family")
         }
         tapTab("Repertoire")
 
@@ -171,14 +176,17 @@ final class UserJourneyTests: XCTestCase {
         tapTab("Analyze All")
 
         // The page offers the speed picker and a start button once the
-        // estimate finishes counting.
+        // estimate finishes counting. Buttons are matched case-insensitively:
+        // exact-label queries have gone stale against UI copy changes before.
         XCTAssertTrue(text("Speed per Position").waitForExistence(timeout: 10))
-        let start = app.buttons["Start analyzing all games"]
+        let start = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'start analyzing all games'")).firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
 
         // Progress appears with a cancel button; cancelling returns to start.
-        let cancel = app.buttons["Cancel analysis"]
+        let cancel = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'cancel analysis'")).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "the queue should start and show progress")
         cancel.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 15), "cancelling should return to the start button")
@@ -222,11 +230,63 @@ final class UserJourneyTests: XCTestCase {
         }
     }
 
+    /// A book move shows the book icon badge on the corner of the square
+    /// its piece landed on. The played game's first move is 1.e4, which the
+    /// engine's own tests guarantee is in the opening book, so after
+    /// stepping to ply 1 the e4 square must carry the "book" badge.
+    func testBookBadgeOnBookMoveDestinationSquare() {
+        tapButtonReachingIt("Play vs Stockfish")
+        let start = app.buttons["Start Game"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["Your move"].waitForExistence(timeout: 15))
+
+        // Play 1.e4, wait for Stockfish's reply, resign into review.
+        tapSquare("square-e2")
+        tapSquare("square-e4")
+        let thinking = app.staticTexts["thinking…"]
+        if thinking.waitForExistence(timeout: 3) {
+            _ = app.staticTexts["Your move"].waitForExistence(timeout: 30)
+        }
+        let resign = app.buttons["Resign"]
+        XCTAssertTrue(resign.waitForExistence(timeout: 10))
+        resign.tap()
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+        app.buttons["Review"].tap()
+
+        // The review board appears and analysis starts on its own; the
+        // legend shows once the first move is evaluated.
+        XCTAssertTrue(app.descendants(matching: .any)["square-e1"].waitForExistence(timeout: 15))
+        let analyzing = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH[c] 'Analyzing'")).firstMatch
+        let legend = app.staticTexts["Brilliant"]
+        if !analyzing.waitForExistence(timeout: 5) {
+            XCTAssertTrue(legend.waitForExistence(timeout: 30),
+                          "analysis should start automatically")
+        }
+
+        // Step to ply 1: 1.e4 landed on e4 and is book, so the board must
+        // show the book badge. SwiftUI merges the badge's accessibility
+        // label ("Book move") into the square's element, so the assertion
+        // is: the e4 square speaks "Book move" (only a book badge does).
+        let next = app.buttons["transport-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        next.tap()
+        let badgedSquare = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'square-e4' AND label CONTAINS[c] 'book'"))
+        if badgedSquare.firstMatch.waitForExistence(timeout: 15) == false {
+            dumpTree("book-badge")
+            XCTFail("1.e4 is a book move; the e4 square should carry the book badge")
+        }
+    }
+
     func testPlayAgainstStockfish() {
         tapButtonReachingIt("Play vs Stockfish")
 
         // Setup sheet: start the default game (Club, 5 min).
-        let start = app.buttons["Start game"]
+        let start = app.buttons["Start Game"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
 
@@ -254,7 +314,7 @@ final class UserJourneyTests: XCTestCase {
 
     func testPlayThenReviewTheGame() {
         tapButtonReachingIt("Play vs Stockfish")
-        let start = app.buttons["Start game"]
+        let start = app.buttons["Start Game"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
         XCTAssertTrue(app.staticTexts["Your move"].waitForExistence(timeout: 15))
@@ -343,6 +403,26 @@ final class UserJourneyTests: XCTestCase {
                       "the mating move should be recognized as the best move")
     }
 
+    /// Tapping a puzzle row in "From Your Games" opens a session on that
+    /// puzzle — the rows used to be inert, so tapping one did nothing.
+    func testTappingPuzzleRowPlaysThatPuzzle() {
+        openAccount()
+        tapTab("Puzzles")
+
+        let row = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'vs '")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10),
+                      "the seeded puzzle row should be tappable")
+        row.tap()
+
+        let prompt = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] 'find the best move'")).firstMatch
+        if !prompt.waitForExistence(timeout: 10) {
+            dumpTree("puzzle-row")
+            XCTFail("tapping the row should open the session on that puzzle")
+        }
+    }
+
     /// Press-drag a piece from one square to another (the piece follows the
     /// drag; the drop plays the move).
     private func dragSquare(_ from: String, to: String) {
@@ -359,7 +439,7 @@ final class UserJourneyTests: XCTestCase {
 
     func testDragAndDropMoveAgainstStockfish() {
         tapButtonReachingIt("Play vs Stockfish")
-        let start = app.buttons["Start game"]
+        let start = app.buttons["Start Game"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
         XCTAssertTrue(app.staticTexts["Your move"].waitForExistence(timeout: 15))

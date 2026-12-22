@@ -15,11 +15,14 @@ final class StoreTests: XCTestCase {
         store = Store(baseURL: tempDir)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
+        // Close before deleting the directory: unlinking an open database
+        // makes SQLite log "vnode unlinked while in use" complaints.
+        await store.closeDatabase()
         try? FileManager.default.removeItem(at: tempDir)
         store = nil
         tempDir = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: Helpers
@@ -60,9 +63,9 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(loaded[0].gameCount, 42)
     }
 
-    func testGamesRoundTripWithSanitisedFilenames() async throws {
-        // chess.com ids contain URL characters; the file name must be safe
-        // while the record keeps the original id.
+    func testGamesRoundTripWithURLStyleIds() async throws {
+        // chess.com ids contain URL characters; the database key is the
+        // original id, unchanged.
         let id = "https://www.chess.com/game/live/12345?x=1&y=2"
         try await store.saveGames(platform: .chesscom, username: "Al!ce/Bob", [game(id)])
         let loaded = await store.loadGames(platform: .chesscom, username: "Al!ce/Bob")
@@ -82,16 +85,85 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(loaded.map(\.id), ["new", "mid", "old"])
     }
 
-    func testCorruptGameFilesAreSkippedNotFatal() async throws {
-        try await store.saveGames(platform: .chesscom, username: "alice", [game("good")])
-        // A half-written file (crash mid-save, disk full, …) must not take
-        // the whole library down.
+    // MARK: - Legacy file layout migration
+
+    /// The one-file-per-record layout is still migrated into the database
+    /// lazily on first read: the good game arrives as a row, a corrupt file
+    /// is skipped instead of taking the load down, and the legacy directory
+    /// is removed once the rows are committed.
+    func testLegacyGameFilesAreMigratedAndCorruptOnesSkipped() async throws {
         let dir = tempDir
             .appendingPathComponent("games/chesscom/alice", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try JSONEncoder().encode(game("good"))
+            .write(to: dir.appendingPathComponent("good.json"))
         try Data("{not json at all".utf8).write(to: dir.appendingPathComponent("broken.json"))
         let loaded = await store.loadGames(platform: .chesscom, username: "alice")
         XCTAssertEqual(loaded.map(\.id), ["good"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.path),
+                       "the migrated directory must be gone")
+        // A fresh Store — as the next launch would be — reads the rows.
+        let reopened = Store(baseURL: tempDir)
+        let again = await reopened.loadGames(platform: .chesscom, username: "alice")
+        XCTAssertEqual(again.map(\.id), ["good"])
+        await reopened.closeDatabase()
+    }
+
+    /// Legacy analysis file names are slugs of game ids; migration must
+    /// key the analysis rows by the REAL game id (via the games pass's
+    /// name map), so `loadAnalysis(gameId:)` finds them.
+    func testLegacyAnalysisMigratesWithRealGameId() async throws {
+        let id = "https://www.chess.com/game/live/12345?x=1"
+        let slug = Store.slug(id)
+        let gamesDir = tempDir.appendingPathComponent("games/chesscom/alice", isDirectory: true)
+        let analysisDir = tempDir.appendingPathComponent("analysis/chesscom/alice", isDirectory: true)
+        try FileManager.default.createDirectory(at: gamesDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: analysisDir, withIntermediateDirectories: true)
+        try JSONEncoder().encode(game(id)).write(to: gamesDir.appendingPathComponent(slug + ".json"))
+        try JSONEncoder().encode(analysis()).write(to: analysisDir.appendingPathComponent(slug + ".json"))
+
+        let games = await store.loadGames(platform: .chesscom, username: "alice")
+        XCTAssertEqual(games.map(\.id), [id])
+        let carried = await store.loadAnalysis(platform: .chesscom, username: "alice", gameId: id)
+        XCTAssertNotNil(carried, "analysis must be keyed by the real game id, not the slug")
+        let analyzed = await store.analyzedGameIds(platform: .chesscom, username: "alice")
+        XCTAssertEqual(analyzed, [id])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: gamesDir.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: analysisDir.path))
+    }
+
+    // MARK: - Analyses
+
+    func testAnalysesRoundTripAndOverwrite() async throws {
+        try await store.saveAnalysis(platform: .chesscom, username: "alice", gameId: "g1", analysis: analysis())
+        try await store.saveAnalysis(platform: .chesscom, username: "alice", gameId: "g2", analysis: analysis())
+        let first = await store.loadAnalyses(platform: .chesscom, username: "alice")
+        XCTAssertEqual(Set(first.keys), ["g1", "g2"])
+
+        // Overwrite one; the untouched row survives.
+        var updated = analysis()
+        updated.engineInfo = "engine-v2"
+        try await store.saveAnalysis(platform: .chesscom, username: "alice", gameId: "g1", analysis: updated)
+        let second = await store.loadAnalyses(platform: .chesscom, username: "alice")
+        XCTAssertEqual(second["g1"]?.engineInfo, "engine-v2")
+        XCTAssertEqual(second["g2"]?.engineInfo, "test-engine")
+    }
+
+    /// Removing a profile deletes its rows and any legacy directories it
+    /// never migrated.
+    func testDeleteProfileDataRemovesRowsAndLegacyLayout() async throws {
+        try await store.saveGames(platform: .chesscom, username: "alice", [game("a")])
+        try await store.saveAnalysis(
+            platform: .chesscom, username: "alice", gameId: "a", analysis: analysis())
+        let legacyDir = tempDir.appendingPathComponent("games/chesscom/alice", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacyDir, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: legacyDir.appendingPathComponent("leftover.json"))
+        try await store.deleteProfileData(platform: .chesscom, username: "alice")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyDir.path))
+        let loaded = await store.loadGames(platform: .chesscom, username: "alice")
+        XCTAssertTrue(loaded.isEmpty)
+        let carried = await store.loadAnalysis(platform: .chesscom, username: "alice", gameId: "a")
+        XCTAssertNil(carried)
     }
 
     func testAnalysisRoundTripAndAnalyzedIds() async throws {
@@ -164,6 +236,7 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(Set(games.map(\.id)), ["g1", "g2"])
         let carried = await fresh.loadAnalysis(platform: .lichess, username: "alice", gameId: "g1")
         XCTAssertNotNil(carried)
+        await fresh.closeDatabase()
     }
 
     func testImportKeepsLocalProfileMetadata() async throws {
@@ -235,6 +308,7 @@ final class StoreTests: XCTestCase {
         let fresh = Store(baseURL: tempDir.appendingPathComponent("fresh", isDirectory: true))
         let imported = try await fresh.importBackup(from: backupURL)
         XCTAssertEqual(imported, 3)
+        await fresh.closeDatabase()
     }
 
     func testSlugSanitisation() {

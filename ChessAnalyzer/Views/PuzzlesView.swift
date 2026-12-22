@@ -64,8 +64,18 @@ struct PuzzlesView: View {
                     Text("No puzzles yet. Analyze a few games first.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(myPuzzles.prefix(50)) { puzzle in
-                    PuzzleRow(puzzle: puzzle)
+                // The full bank, newest first — no display cap. List is
+                // lazy, so thousands of rows cost nothing until scrolled.
+                // Tapping a row plays that puzzle first, then continues
+                // through the rest of the queue (the rows used to be inert:
+                // only the Practice button did anything).
+                ForEach(myPuzzles) { puzzle in
+                    Button {
+                        startSession(startingFrom: puzzle)
+                    } label: {
+                        PuzzleRow(puzzle: puzzle)
+                    }
+                    .contentShape(Rectangle())
                 }
             }
         }
@@ -84,6 +94,14 @@ struct PuzzlesView: View {
         session = practiceQueue.shuffled()
         showSession = !session.isEmpty
     }
+
+    /// Start a session beginning with `puzzle` — what tapping a row in
+    /// "From Your Games" does — then continue through the rest of the
+    /// queue so "Next" keeps the run going.
+    private func startSession(startingFrom puzzle: PuzzleRecord) {
+        session = [puzzle] + practiceQueue.shuffled().filter { $0.id != puzzle.id }
+        showSession = true
+    }
 }
 
 private struct PuzzleRow: View {
@@ -92,8 +110,11 @@ private struct PuzzleRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
+                // Explicit colour: the row is a Button, whose default style
+                // would tint the label with the accent colour.
                 Text("vs \(puzzle.opponent)")
                     .font(.subheadline)
+                    .foregroundStyle(.primary)
                 Text("Move \(puzzle.id.split(separator: "#").last ?? "") · you played \(puzzle.playedSan)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -132,6 +153,9 @@ struct PuzzlePlayView: View {
     @State private var selectedSquare: String? = nil
     @State private var legalTargets: [String] = []
     @State private var outcome: Outcome? = nil
+    /// Why the player's last attempted move was illegal (shown in place of
+    /// the "Your move" caption and spoken); nil once they select again.
+    @State private var illegalMoveMessage: String? = nil
 
     /// The reveal sequence: a puzzle opens on the position BEFORE the
     /// opponent's preceding move, waits 300 ms, slides that move in, then
@@ -176,9 +200,16 @@ struct PuzzlePlayView: View {
                     outcomePanel(puzzle)
 
                     if outcome == nil, revealPhase == .ready {
-                        Text("Your move as \(puzzle.color == "w" ? "White" : "Black").")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        if let reason = illegalMoveMessage {
+                            Text(reason)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text("Your move as \(puzzle.color == "w" ? "White" : "Black").")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             } else {
@@ -277,6 +308,7 @@ struct PuzzlePlayView: View {
     private func handleTap(_ square: String) {
         guard outcome == nil, let puzzle else { return }
         if selectedSquare == nil {
+            illegalMoveMessage = nil
             try? engine.borrowing().setFen(fen: puzzle.fen)
             let moves = engine.borrowing().legalMovesDetailed().filter { $0.uci.hasPrefix(square) }
             guard !moves.isEmpty else { return }
@@ -296,8 +328,13 @@ struct PuzzlePlayView: View {
         selectedSquare = nil
         legalTargets = []
         try? engine.borrowing().setFen(fen: puzzle.fen)
+        let legal = engine.borrowing().legalMovesDetailed()
         let prefix = from + to
-        guard let chosen = engine.borrowing().legalMovesDetailed().first(where: { $0.uci.hasPrefix(prefix) }) else { return }
+        guard let chosen = legal.first(where: { $0.uci.hasPrefix(prefix) }) else {
+            explainIllegalMove(from: from, to: to, legalUCIs: legal.map(\.uci), puzzle: puzzle)
+            return
+        }
+        illegalMoveMessage = nil
         // A promotion answer counts when the piece matches the recorded
         // best; otherwise any promotion to the square is accepted.
         let bestIsPromotion = puzzle.bestUci.count > 4
@@ -331,6 +368,18 @@ struct PuzzlePlayView: View {
             }
             SpeechManager.shared.speak(spoken)
         }
+    }
+
+    /// An attempted move that is not legal: say why (on screen and by
+    /// voice — silent when no voice is selected). The reason comes from the
+    /// pure rule checks in `IllegalMoveExplanation`.
+    private func explainIllegalMove(from: String, to: String, legalUCIs: [String],
+                                    puzzle: PuzzleRecord) {
+        let reason = IllegalMoveExplanation.reason(
+            fen: puzzle.fen, moverColor: puzzle.color,
+            from: from, to: to, legalUCIs: legalUCIs) ?? "That move isn't legal."
+        illegalMoveMessage = reason
+        SpeechManager.shared.speak(reason)
     }
 
     /// The puzzle's explanation in speakable form: SAN tokens rendered as
@@ -382,6 +431,7 @@ struct PuzzlePlayView: View {
 
     private func advance() {
         index += 1
+        illegalMoveMessage = nil
         prepareBoard()
     }
 }

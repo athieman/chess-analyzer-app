@@ -112,6 +112,14 @@ xcodebuild test -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
   -derivedDataPath /tmp/ca-test
 ```
 
+`ci/run-tests.sh` runs the same suite headlessly on whatever iPhone
+simulator is available (or a given UDID). It exists so the suite can run
+unattended: the UI journeys guard against UI-copy drift — exact-label
+queries have gone stale against renamed buttons before, and only a regular
+run notices. `ci/com.chessanalyzer.nightly-tests.plist` is a LaunchAgent
+template that schedules it nightly at 03:00 (install instructions in the
+file's comment; results land in `~/Library/Logs/ChessAnalyzerTests.log`).
+
 The engine's own Rust suite (`cargo test` in the engine repo, ~110 tests)
 runs in GitHub CI on every push (`.github/workflows/ci.yml`); this repo's
 workflow builds the engine and runs both test targets on every push.
@@ -132,6 +140,30 @@ workflow builds the engine and runs both test targets on every push.
     /tmp/ca-device/Build/Products/Debug-iphoneos/ChessAnalyzer.app
   ```
 
+## Storage and startup
+
+Games and analyses live in one SQLite database (`chessanalyzer.sqlite`, WAL
+mode) — the source of truth for the library. It replaced a
+one-file-per-record layout, which was the wrong shape for reading: a
+172k-game library took ~29s to decode file-by-file at launch, then was
+mitigated with decoded bundle caches that the database supersedes outright.
+A load is a single query per account plus a chunked JSON decode; saves are
+one transaction of row upserts.
+
+- **Lazy migration**: accounts still in the old per-file layout are moved
+into the database on their first read (`Store.migrateLegacyAccountIfNeeded`)
+— games first (their pass builds the slug→game-id map analyses need), then
+analyses. Rows commit before the legacy directories are removed, and
+`INSERT OR IGNORE` makes a repeated migration harmless.
+- **Lazy loading**: startup reads only the profile index, so the home
+screen appears immediately. An account's games are decoded the first time
+its page opens (`AppModel.ensureGamesLoaded`); the resume route is the one
+exception and loads just its own account. Nothing holds every account's
+library in memory at once, and a memory-pressure warning evicts every
+account's games except the visible one (`evictGamesUnderPressure`).
+- The startup log (`[startup]` os_log category) records per-account load
+counts and timings.
+
 ## Updating the engine
 
 After changing the engine repo, either re-run `./setup.sh` (full rebuild +
@@ -147,7 +179,7 @@ manual cache clearing is needed.
 ChessAnalyzer/             SwiftUI app target
   AppModel.swift           profiles, sync orchestration, analysis state
   Models.swift             platform models (profiles, games) + FEN reader
-  Store.swift              JSON persistence, stale-cache sweep, backup
+  Store.swift              JSON persistence, bundled decode caches, backup
   Logic/                   pure testable logic (capture walking)
   Services/                chess.com + Lichess HTTP, speech synthesis
   Views/                   SwiftUI screens

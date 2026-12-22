@@ -20,8 +20,13 @@ struct BoardView: View {
     var arrow: (from: String, to: String)? = nil
     var interactive = false
     /// chess.com-style classification badge drawn on the top-right corner of
-    /// the square the last move landed on.
-    var moveMark: (glyph: String, tint: Color)? = nil
+    /// the square the last move landed on. Book moves carry an SF Symbol
+    /// `icon` in place of a text `glyph`. `label` names the classification
+    /// for accessibility: the square element speaks "<label> move" (a bare
+    /// icon is not an accessibility element, so the badge needs the label
+    /// to be visible to VoiceOver and UI tests at all). `id` is the
+    /// classification key, used as the badge's accessibility identifier.
+    var moveMark: (glyph: String, icon: String?, tint: Color, id: String, label: String)? = nil
     var onSquareTap: ((String) -> Void)? = nil
     /// Drag-and-drop: fired when a piece is released on a different square.
     /// The parent decides whether the move is legal; an illegal drop simply
@@ -243,14 +248,23 @@ struct BoardView: View {
                 VStack {
                     HStack {
                         Spacer()
-                        Text(mark.glyph)
-                            .font(.system(size: size * 0.20, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.45), radius: 0.5, x: 0, y: 0.5)
-                            .padding(.horizontal, size * 0.055)
-                            .padding(.vertical, size * 0.02)
-                            .background(mark.tint, in: Capsule())
-                            .padding(size * 0.04)
+                        Group {
+                            if let icon = mark.icon {
+                                Image(systemName: icon)
+                                    .font(.system(size: size * 0.17, weight: .bold))
+                            } else {
+                                Text(mark.glyph)
+                                    .font(.system(size: size * 0.20, weight: .heavy))
+                            }
+                        }
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.45), radius: 0.5, x: 0, y: 0.5)
+                        .padding(.horizontal, size * 0.055)
+                        .padding(.vertical, size * 0.02)
+                        .background(mark.tint, in: Capsule())
+                        .padding(size * 0.04)
+                        .accessibilityIdentifier("move-badge-\(mark.id)")
+                        .accessibilityLabel("\(mark.label) move")
                     }
                     Spacer()
                 }

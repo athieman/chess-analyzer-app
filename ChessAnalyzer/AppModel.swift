@@ -244,6 +244,23 @@ final class AppModel: ObservableObject {
         if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             configurePositionCache(directory: support.appendingPathComponent("ChessAnalyzer").path)
         }
+        // Free non-visible accounts' games when iOS reports memory pressure
+        // (see `evictGamesUnderPressure`). The token is cancelled in
+        // deinit so test-created models don't accumulate observers.
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.evictGamesUnderPressure(keeping: self?.lastEnsuredProfileId)
+            }
+        }
+    }
+
+    deinit {
+        if let memoryWarningObserver {
+            NotificationCenter.default.removeObserver(memoryWarningObserver)
+        }
     }
 
     /// False while the launch-time decode of saved accounts' game files
@@ -257,16 +274,15 @@ final class AppModel: ObservableObject {
     /// profile.id -> games, newest first.
     @Published var games: [String: [GameRecord]] = [:]
     /// Profiles whose games are loaded in `games` (and therefore safe to
-    /// merge into). A profile absent from this set is still being read from
-    /// disk at startup — or was just added with an empty store — and merging
+    /// merge into). A profile absent from this set has not been read yet —
+    /// its page has not opened, or its read is still running — and merging
     /// a fresh batch into an empty in-memory list would clobber the real
-    /// games. Views use `areGamesLoaded(_:)` to show a loading state instead
-    /// of zeros while the startup read runs.
+    /// games. Views use `areGamesLoaded(_:)` to show a loading state until
+    /// `ensureGamesLoaded(for:)` finishes.
     private(set) var loadedGameProfiles: Set<String> = []
 
-    /// Whether a profile's games are in memory (finished the startup disk
-    /// read, or added fresh). False only during the launch window while its
-    /// files are still being decoded.
+    /// Whether a profile's games are in memory (its account page has been
+    /// opened and the read finished, or it was added fresh).
     func areGamesLoaded(_ profile: PlayerProfile) -> Bool {
         loadedGameProfiles.contains(profile.id)
     }
@@ -319,38 +335,67 @@ final class AppModel: ObservableObject {
     private let loadStarted = DispatchTime.now().uptimeNanoseconds
 
     func load() async {
-        // Whatever happens, the loading screen must end — no accounts,
-        // an empty store, or a failed decode all still show the list.
+        // Whatever happens, the loading screen must end — no accounts or a
+        // failed profile read still show the list.
         defer {
             startupComplete = true
             let secs = Double(DispatchTime.now().uptimeNanoseconds - loadStarted) / 1_000_000_000
-            let total = games.values.reduce(0) { $0 + $1.count }
-            StartupLog.note("launch load(): \(profiles.count) accounts, \(total) games in \(String(format: "%.2f", secs))s")
+            StartupLog.note("launch load(): \(profiles.count) accounts in \(String(format: "%.2f", secs))s (games load lazily)")
         }
         // UI tests reset and seed the store on every launch (no-op in
         // production — the env var is never set outside the test hook).
         await store.seedUITestDataIfNeeded()
         profiles = await store.loadProfiles()
-        // Read every profile's games concurrently; each loadGames call
-        // parallelises its own file decodes, and the store actor serialises
-        // writes. Several big accounts no longer queue behind each other.
-        await withTaskGroup(of: (String, [GameRecord]).self) { group in
-            for profile in profiles {
-                let store = self.store
-                group.addTask {
-                    let loaded = await store.loadGames(platform: profile.platform, username: profile.username)
-                    return (profile.id, loaded)
-                }
-            }
-            for await (profileId, loaded) in group {
-                // Mark loaded before publishing the games: the views
-                // re-render on the `games` change and must already see the
-                // profile as loaded (never flashing the empty state).
-                loadedGameProfiles.insert(profileId)
-                games[profileId] = loaded
-            }
+        // Games are NOT read at startup: an archive-sized library decoded
+        // eagerly cost ~30s of loading screen and hundreds of MB resident
+        // (every account's games in memory at once). Each account's games
+        // load the first time its page opens (`ensureGamesLoaded`); the
+        // home screen only needs the profile index.
+        await restoreResumeRoute()
+    }
+
+    /// In-flight per-account game loads, so two screens opening the same
+    /// account share one read.
+    private var gamesLoadTasks: [String: Task<[GameRecord], Never>] = [:]
+
+    private var memoryWarningObserver: NSObjectProtocol?
+
+    /// The profile whose games were loaded most recently — the one the
+    /// user is looking at, and the one memory-pressure eviction keeps.
+    private var lastEnsuredProfileId: String?
+
+    /// Drop every in-memory account's games except the visible one when iOS
+    /// reports memory pressure. Games are the app's only large resident
+    /// structure (an archive-sized library is tens of thousands of records),
+    /// and eviction is cheap: `ensureGamesLoaded` re-reads an account from
+    /// the store the next time its page opens.
+    func evictGamesUnderPressure(keeping keepId: String?) {
+        for profileId in games.keys where profileId != keepId {
+            games[profileId] = nil
+            loadedGameProfiles.remove(profileId)
         }
-        restoreResumeRoute()
+    }
+
+    /// Load one account's games into `games` if they are not there yet.
+    /// Idempotent and safe to call from anywhere; concurrent callers share
+    /// a single read. Views gate on `areGamesLoaded(_:)` until it finishes.
+    func ensureGamesLoaded(for profile: PlayerProfile) async {
+        guard !areGamesLoaded(profile) else { return }
+        let task = gamesLoadTasks[profile.id] ?? Task { [store] in
+            await store.loadGames(platform: profile.platform, username: profile.username)
+        }
+        gamesLoadTasks[profile.id] = task
+        let loaded = await task.value
+        gamesLoadTasks[profile.id] = nil
+        // The profile may have been removed while its games loaded; don't
+        // resurrect the in-memory entry.
+        guard profiles.contains(where: { $0.id == profile.id }) else { return }
+        // Mark loaded before publishing: views re-render on the `games`
+        // change and must already see the profile as loaded (never flashing
+        // the empty state).
+        loadedGameProfiles.insert(profile.id)
+        games[profile.id] = loaded
+        lastEnsuredProfileId = profile.id
     }
 
     // MARK: Resume navigation
@@ -371,15 +416,21 @@ final class AppModel: ObservableObject {
     }
 
     /// Re-enter the review the user was last in, when the account and the
-    /// game still exist; otherwise forget the saved position.
-    func restoreResumeRoute() {
+    /// game still exist; otherwise forget the saved position. Games load
+    /// lazily, so the resumed account's library is read here — the only
+    /// startup-window exception to on-demand loading.
+    func restoreResumeRoute() async {
         guard gamePath.isEmpty,
               let saved = UserDefaults.standard.stringArray(forKey: "resumeReview"),
               saved.count == 2 else { return }
         let (profileId, gameId) = (saved[0], saved[1])
-        let profileExists = profiles.contains { $0.id == profileId }
+        guard let profile = profiles.first(where: { $0.id == profileId }) else {
+            UserDefaults.standard.removeObject(forKey: "resumeReview")
+            return
+        }
+        await ensureGamesLoaded(for: profile)
         let gameExists = games[profileId]?.contains { $0.id == gameId } ?? false
-        guard profileExists, gameExists else {
+        guard gameExists else {
             UserDefaults.standard.removeObject(forKey: "resumeReview")
             return
         }
@@ -510,6 +561,17 @@ final class AppModel: ObservableObject {
         games[profile.id] = nil
         loadedGameProfiles.remove(profile.id)
         syncStates[profile.id] = nil
+        // Drop any analyze-all run or queue slot the profile held; a
+        // cancelled running account frees the engine for the next waiter.
+        if analyzeAllRunningId == profile.id {
+            analyzeAllTasks[profile.id]?.cancel()
+            analyzeAllRunningId = nil
+            startNextAnalyzeAll()
+        }
+        analyzeAllTasks[profile.id] = nil
+        analyzeAllRunTokens[profile.id] = nil
+        queuedAnalyzeAllProfileIds.removeAll { $0 == profile.id }
+        Self.setAnalyzeAllPending(profile.id, pending: false)
         Task {
             try? await store.deleteProfileData(platform: profile.platform, username: profile.username)
             try? await store.saveProfiles(profiles)
@@ -847,6 +909,16 @@ final class AppModel: ObservableObject {
 
     private var analyzeAllTasks: [String: Task<Void, Never>] = [:]
 
+    /// Analyze-all runs for ONE account at a time: the engine (and the CPU)
+    /// is shared, and parallel queues would only split the same work while
+    /// making every run slower. Accounts started while another runs wait
+    /// here, first-in-first-out; the view shows a queued state.
+    @Published private(set) var queuedAnalyzeAllProfileIds: [String] = []
+    private var analyzeAllRunningId: String?
+    /// Identifies the current run per profile, so a cancelled task's late
+    /// completion can't clear the slot a restart just claimed.
+    private var analyzeAllRunTokens: [String: UUID] = [:]
+
     /// Profile ids whose analyze-all queue was interrupted — the app was
     /// killed or suspended mid-queue — so the next launch can offer to
     /// resume. iOS suspends (and sometimes kills) backgrounded apps, so the
@@ -868,23 +940,66 @@ final class AppModel: ObservableObject {
 
     /// Queue every game of the account for analysis, newest first, skipping
     /// games whose stored analysis is already fresh (same engine build and
-    /// speed setting). Runs until it finishes or is cancelled.
+    /// speed setting). Only one account analyzes at a time: starting a
+    /// second while another runs queues it (FIFO) until the first finishes
+    /// or is cancelled. Runs until it finishes or is cancelled.
     func analyzeAll(_ profile: PlayerProfile) {
-        guard analyzeAllTasks[profile.id] == nil else { return }
+        // Already running (or still winding down after a cancel)?
+        if let task = analyzeAllTasks[profile.id], !task.isCancelled { return }
+        guard analyzeAllRunningId != profile.id,
+              !queuedAnalyzeAllProfileIds.contains(profile.id) else { return }
         Self.setAnalyzeAllPending(profile.id, pending: true)
+        if analyzeAllRunningId != nil {
+            queuedAnalyzeAllProfileIds.append(profile.id)
+            return
+        }
+        beginAnalyzeAllRun(profile)
+    }
+
+    private func beginAnalyzeAllRun(_ profile: PlayerProfile) {
+        analyzeAllRunningId = profile.id
+        let token = UUID()
+        analyzeAllRunTokens[profile.id] = token
         analyzeAllTasks[profile.id] = Task { [weak self] in
             guard let self else { return }
             await self.runAnalyzeAll(profile)
+            // A cancel followed by a restart may have claimed the slot with
+            // a newer run; a stale completion must not clear it.
+            guard self.analyzeAllRunTokens[profile.id] == token else { return }
             self.analyzeAllTasks[profile.id] = nil
+            self.analyzeAllRunTokens[profile.id] = nil
+            if self.analyzeAllRunningId == profile.id {
+                self.analyzeAllRunningId = nil
+            }
+            self.startNextAnalyzeAll()
+        }
+    }
+
+    /// Dequeue the next waiting account when the engine is free.
+    private func startNextAnalyzeAll() {
+        guard analyzeAllRunningId == nil else { return }
+        while !queuedAnalyzeAllProfileIds.isEmpty {
+            let id = queuedAnalyzeAllProfileIds.removeFirst()
+            guard let profile = profiles.first(where: { $0.id == id }) else { continue }
+            beginAnalyzeAllRun(profile)
+            return
         }
     }
 
     func cancelAnalyzeAll(_ profile: PlayerProfile) {
         analyzeAllTasks[profile.id]?.cancel()
         analyzeAllTasks[profile.id] = nil
+        analyzeAllRunTokens[profile.id] = nil
         Self.setAnalyzeAllPending(profile.id, pending: false)
         if case .analyzing = syncStates[profile.id] {
             syncStates[profile.id] = .idle
+        }
+        if analyzeAllRunningId == profile.id {
+            analyzeAllRunningId = nil
+            // The freed engine goes to the next waiting account.
+            startNextAnalyzeAll()
+        } else {
+            queuedAnalyzeAllProfileIds.removeAll { $0 == profile.id }
         }
     }
 
@@ -903,7 +1018,7 @@ final class AppModel: ObservableObject {
         var queued = 0
         var engineMs = 0
         for game in games {
-            guard !analyzed.contains(Store.slug(game.id)) else { continue }
+            guard !analyzed.contains(game.id) else { continue }
             queued += 1
             let name = overrides[Self.analysisKey(game)] ?? AnalysisSettings.speedName
             engineMs += game.pgnMoves.count * Int(AnalysisSettings.movetimeDefaults[name] ?? UInt64(globalMs))
@@ -923,6 +1038,9 @@ final class AppModel: ObservableObject {
             if let existing = await store.loadAnalysis(
                 platform: game.platform, username: profile.username, gameId: game.id),
                 !existing.needsRefresh(desiredSpeedMs: Self.desiredSpeedMs(for: game)) {
+                // A cancel may have landed during the analysis read; a
+                // cancelled run must not repaint its progress afterwards.
+                if Task.isCancelled { break }
                 done += 1
                 syncStates[profile.id] = .analyzing(done: done, total: games.count)
                 continue
@@ -952,13 +1070,13 @@ final class AppModel: ObservableObject {
     }
 
     /// Rebuild the puzzle bank for an account: every stored mistake or
-    /// blunder the player made in an analyzed game, newest first, capped
-    /// at 150. Solve history (counts, last-solved) survives rebuilds by
-    /// puzzle id.
+    /// blunder the player made in an analyzed game, newest first. Solve
+    /// history (counts, last-solved) survives rebuilds by puzzle id.
     func rebuildPuzzleBank(for profile: PlayerProfile) async {
         let games = self.games[profile.id] ?? []
-        let analyzed = Set(await store.analyzedGameIds(platform: profile.platform, username: profile.username))
-        guard !analyzed.isEmpty, !games.isEmpty else {
+        // One query for the account's analyses, keyed by game id.
+        let analyses = await store.loadAnalyses(platform: profile.platform, username: profile.username)
+        guard !analyses.isEmpty, !games.isEmpty else {
             puzzleBank = puzzleBank.filter { $0.profileId != profile.id }
             return
         }
@@ -966,19 +1084,14 @@ final class AppModel: ObservableObject {
         // Candidate plies, newest games first.
         var candidates: [(game: GameRecord, ply: Int, assessment: MoveAssessment)] = []
         for game in games {
-            guard candidates.count < 150 else { break }
-            guard analyzed.contains(Store.slug(game.id)) else { continue }
+            guard let analysis = analyses[game.id] else { continue }
             guard let playerColor = game.color(of: profile.username) else { continue }
-            guard let analysis = await store.loadAnalysis(
-                platform: game.platform, username: profile.username, gameId: game.id
-            ) else { continue }
             for assessment in analysis.plies {
                 guard assessment.color.lowercased() == playerColor,
                       assessment.classification == .mistake || assessment.classification == .blunder,
                       let bestUci = assessment.bestUci, !bestUci.isEmpty,
                       Int(assessment.ply) >= 1, Int(assessment.ply) <= game.pgnMoves.count else { continue }
                 candidates.append((game, Int(assessment.ply), assessment))
-                if candidates.count >= 150 { break }
             }
         }
 
