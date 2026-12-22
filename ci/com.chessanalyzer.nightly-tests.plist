@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Nightly test run for ChessAnalyzer (template — install with:
+
+      cp ci/com.chessanalyzer.nightly-tests.plist ~/Library/LaunchAgents/
+      launchctl load ~/Library/LaunchAgents/com.chessanalyzer.nightly-tests.plist
+
+  Runs ci/run-tests.sh at 03:00 local time and writes results to
+  ~/Library/Logs/ChessAnalyzerTests.log. Requires the Mac to be awake and
+  logged in; unload with `launchctl unload <the same path>`.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.chessanalyzer.nightly-tests</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-l</string>
+        <string>-c</string>
+        <string>/Users/andrew/Developer/Swift/ChessAnalyzer/ci/run-tests.sh</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>3</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/andrew/Library/Logs/ChessAnalyzerTests.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/andrew/Library/Logs/ChessAnalyzerTests.log</string>
+</dict>
+</plist>
