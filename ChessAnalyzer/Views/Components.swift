@@ -323,10 +323,36 @@ struct CaptureChips: View {
     /// Material advantage in pawns; the chip shows only when > 0.
     let ahead: Int
 
+    /// Chip diameter in points; consecutive same-type chips overlap by
+    /// half of it, so pawn stacks (the common case) stay compact.
+    private static let chipSize: CGFloat = 17
+
+    /// Pieces grouped by type — pawns first, then rising value — so
+    /// identical pieces sit adjacently and can overlap. Stable within a
+    /// type: capture order is preserved.
+    private var grouped: [Character] {
+        func rank(_ piece: Character) -> Int {
+            switch Character(piece.lowercased()) {
+            case "p": return 0
+            case "n": return 1
+            case "b": return 2
+            case "r": return 3
+            default: return 4    // queen
+            }
+        }
+        return pieces.enumerated()
+            .sorted {
+                let ra = rank($0.element), rb = rank($1.element)
+                return ra != rb ? ra < rb : $0.offset < $1.offset
+            }
+            .map(\.element)
+    }
+
     var body: some View {
         if !pieces.isEmpty || ahead > 0 {
+            let grouped = grouped
             HStack(spacing: 2) {
-                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                ForEach(Array(grouped.enumerated()), id: \.offset) { index, piece in
                     ZStack {
                         // The chip follows the piece: black pieces (dark
                         // bodies) get a near-white background so they read
@@ -340,7 +366,14 @@ struct CaptureChips: View {
                         ChessPieceShape(piece: piece)
                             .padding(2)
                     }
-                    .frame(width: 17, height: 17)
+                    .frame(width: Self.chipSize, height: Self.chipSize)
+                    // Same type as the chip before it: pull it halfway
+                    // over, stacking instead of stretching the row. Later
+                    // chips draw on top, so each shows its left half.
+                    .padding(.leading,
+                             index > 0 && grouped[index - 1] == piece
+                                 ? -Self.chipSize / 2
+                                 : 0)
                 }
                 if ahead > 0 {
                     Text("+\(ahead)")
