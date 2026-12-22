@@ -108,6 +108,14 @@ enum OpeningNames {
         "f5": "Dutch Defense",
         "g6": "Modern Defense",
         "d6": "Pirc Defense",
+        // Broad central replies whose name depends on White's first move
+        // still get the dominant family's name: the repertoire line is about
+        // what the player reaches for, not ECO precision (measured on 8k+
+        // real games: ...e5 was 81% vs 1.e4 — Open Game family; ...d5 was
+        // 89% vs 1.d4 — Queen's-pawn family). Without these, the most-played
+        // lines rendered as bare one-move labels like "1...e5".
+        "e5": "Open Game",
+        "d5": "Closed Game",
     ]
 
     /// The player's own opening classification for a game: (grouping key,

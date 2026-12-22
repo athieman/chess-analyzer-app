@@ -99,9 +99,10 @@ final class OpeningFamiliesTests: XCTestCase {
     }
 
     func testFallbackTitlesCarryTheirDominantNamedOpening() {
-        // "1...d5" is honest but meaningless; the family must say what it
-        // contains. vs e4 the table names the Scandinavian; vs d4 the
-        // Queen's Gambit lines win when they dominate.
+        // ...d5 is named by its dominant family ("Closed Game as Black",
+        // the 1.d4 d5 majority) rather than left as a bare "1...d5"; the
+        // dominant-name caption then says what THIS family contains — for
+        // an all-vs-e4 family, the Scandinavian.
         let scandi = [
             game("a", white: "bob", black: "alice", result: .whiteWin,
                  moves: ["e4", "d5", "exd5", "Qxd5"]),
@@ -110,7 +111,7 @@ final class OpeningFamiliesTests: XCTestCase {
         ]
         let families = OpeningFamilies.build(games: scandi, username: me)
         XCTAssertEqual(families.count, 1)
-        XCTAssertEqual(families[0].title, "1...d5")
+        XCTAssertEqual(families[0].title, "Closed Game as Black")
         XCTAssertEqual(families[0].dominantOpening, "Scandinavian Defense")
         XCTAssertEqual(families[0].dominantOpeningCount, 2)
 

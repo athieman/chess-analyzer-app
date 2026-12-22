@@ -64,7 +64,10 @@ final class PlayerOpeningTests: XCTestCase {
     func testBlackNamedRepliesCoverCommonFirstMoves() {
         for (move, name) in [("e6", "French Defense"), ("c6", "Caro-Kann Defense"),
                              ("f5", "Dutch Defense"), ("g6", "Modern Defense"),
-                             ("d6", "Pirc Defense")] {
+                             ("d6", "Pirc Defense"),
+                             // Broad central replies get their dominant
+                             // family's name instead of a bare "1...e5".
+                             ("e5", "Open Game"), ("d5", "Closed Game")] {
             let result = OpeningNames.playerOpening(moves: ["e4", move, "Nf3"], color: "b")
             XCTAssertEqual(result.title, name + " as Black", "black move \(move)")
         }
