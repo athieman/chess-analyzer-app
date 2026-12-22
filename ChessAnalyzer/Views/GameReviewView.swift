@@ -383,7 +383,7 @@ struct GameReviewView: View {
             Button {
                 goToNextOlderGame()
             } label: {
-                Label("Next game", systemImage: "chevron.down.to.line")
+                Label("Next Game", systemImage: "chevron.down.to.line")
             }
             .disabled(nextOlderGame == nil)
             .accessibilityIdentifier("review-next-game")
@@ -476,7 +476,7 @@ struct GameReviewView: View {
                 Button {
                     boardFlipped.toggle()
                 } label: {
-                    Label("Flip board", systemImage: "flip.horizontal")
+                    Label("Flip Board", systemImage: "flip.horizontal")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -508,7 +508,7 @@ struct GameReviewView: View {
                     .foregroundStyle(.secondary)
             }
         case .failed:
-            Button("Analysis failed — retry") { model.analyze(game, profile: profile) }
+            Button("Analysis Failed — Retry") { model.analyze(game, profile: profile) }
                 .font(.caption)
                 .foregroundStyle(.red)
         default:

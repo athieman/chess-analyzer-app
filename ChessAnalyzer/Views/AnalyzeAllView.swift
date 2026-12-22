@@ -77,7 +77,7 @@ struct AnalyzeAllView: View {
                     Text("\(done) of \(total) games handled")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Button("Cancel analysis", role: .destructive) {
+                    Button("Cancel Analysis", role: .destructive) {
                         model.cancelAnalyzeAll(profile)
                     }
                 }
@@ -86,7 +86,7 @@ struct AnalyzeAllView: View {
                     Button {
                         model.analyzeAll(profile)
                     } label: {
-                        Label("Start analyzing all games", systemImage: "play.fill")
+                        Label("Start Analyzing All Games", systemImage: "play.fill")
                             .frame(maxWidth: .infinity)
                     }
                     // Stale games (speed or engine change) re-run even when

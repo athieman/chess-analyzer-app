@@ -151,7 +151,7 @@ struct PlayView: View {
             get: { outcome != nil },
             set: { if !$0 { /* the result stays until a new game */ } }
         )) {
-            Button("New game") { newGame() }
+            Button("New Game") { newGame() }
             Button("Close", role: .cancel) { }
         }
         .onAppear { newGame() }
@@ -241,7 +241,7 @@ struct PlayView: View {
                 .disabled(thinking || historyFens.count < 2 || outcome != nil)
             Button("Resign", role: .destructive) { resign() }
                 .disabled(outcome != nil)
-            Button("New game") { showSetup = true }
+            Button("New Game") { showSetup = true }
             // Once the game is over, review it like any downloaded game:
             // analysis, classification, training pauses, exploration.
             if outcome != nil, !moves.isEmpty {
@@ -302,9 +302,9 @@ struct PlayView: View {
 
     private var setupSheet: some View {
         VStack(spacing: 18) {
-            Text("New game")
+            Text("New Game")
                 .font(.headline)
-            Picker("Your color", selection: $playerColor) {
+            Picker("Your Color", selection: $playerColor) {
                 Text("White").tag("w")
                 Text("Black").tag("b")
             }
@@ -319,7 +319,7 @@ struct PlayView: View {
 
             // Main time × increment: two pickers cover the whole
             // combination matrix. The increment only applies with a clock.
-            Picker("Main time", selection: $clockMainSeconds) {
+            Picker("Main Time", selection: $clockMainSeconds) {
                 ForEach(Array(clockMainTimes.enumerated()), id: \.offset) { _, option in
                     Text(option.label).tag(option.seconds)
                 }
@@ -332,7 +332,7 @@ struct PlayView: View {
             }
             .disabled(clockMainSeconds == nil)
 
-            Button("Start game") {
+            Button("Start Game") {
                 showSetup = false
                 newGame()
             }

@@ -75,14 +75,14 @@ struct ProfileListView: View {
                     Text("Default for new analyses — a game can set its own speed while you review it.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    Toggle("Pause to find better moves", isOn: trainingEnabledBinding)
-                    Toggle("Include inaccuracies", isOn: inaccuraciesBinding)
+                    Toggle("Pause to Find Better Moves", isOn: trainingEnabledBinding)
+                    Toggle("Include Inaccuracies", isOn: inaccuraciesBinding)
                         .disabled(!AnalysisSettings.trainingEnabled)
-                    Toggle("Include opponent's moves", isOn: opponentMovesBinding)
+                    Toggle("Include Opponent's Moves", isOn: opponentMovesBinding)
                         .disabled(!AnalysisSettings.trainingEnabled)
 
                     // Text-to-speech voice for training feedback; empty = off.
-                    Picker("Spoken feedback", selection: $speechVoiceId) {
+                    Picker("Spoken Feedback", selection: $speechVoiceId) {
                         Text("Off").tag("")
                         ForEach(VoiceCatalog.options) { option in
                             Text(option.displayName).tag(option.id)
@@ -107,13 +107,13 @@ struct ProfileListView: View {
                 }
 
                 Section("Appearance & Sound") {
-                    Picker("Board colors", selection: $boardPalette) {
+                    Picker("Board Colors", selection: $boardPalette) {
                         ForEach(BoardPalette.allCases) { palette in
                             Text(palette.label).tag(palette.rawValue)
                         }
                     }
 
-                    Toggle("Sound effects", isOn: $soundEffectsOn)
+                    Toggle("Sound Effects", isOn: $soundEffectsOn)
                         .onChange(of: soundEffectsOn) { enabled in
                             UserDefaults.standard.set(enabled, forKey: "soundEffectsEnabled")
                             if enabled { SoundManager.shared.play(.move) }
@@ -196,7 +196,7 @@ struct ProfileListView: View {
 
                 Section {
                     NavigationLink(value: GameRoute.scout) {
-                        Label("Scout an opponent", systemImage: "binoculars")
+                        Label("Scout an Opponent", systemImage: "binoculars")
                     }
                     NavigationLink(value: GameRoute.play) {
                         Label("Play vs Stockfish", systemImage: "gamecontroller")

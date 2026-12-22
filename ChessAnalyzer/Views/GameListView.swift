@@ -264,17 +264,17 @@ struct GameListView: View {
                         Button {
                             Task { await model.syncProfile(profile) }
                         } label: {
-                            Label("Check for new games", systemImage: "arrow.triangle.2.circlepath")
+                            Label("Check for New Games", systemImage: "arrow.triangle.2.circlepath")
                         }
                         .disabled(isBusy || !model.areGamesLoaded(profile))
 
                         if isDownloadRunning {
-                            Button("Cancel download", role: .destructive) {
+                            Button("Cancel Download", role: .destructive) {
                                 model.cancelDownloadAll(profile)
                             }
                         }
                         if isAnalyzingAll {
-                            Button("Cancel analysis", role: .destructive) {
+                            Button("Cancel Analysis", role: .destructive) {
                                 model.cancelAnalyzeAll(profile)
                             }
                         }
@@ -291,7 +291,7 @@ struct GameListView: View {
                     // non-search filter is active.
                     HStack(spacing: 10) {
                         Menu {
-                            Button("All speeds") { speedFilter = nil }
+                            Button("All Speeds") { speedFilter = nil }
                             Divider()
                             ForEach(TimeControlCategory.allCases.filter { $0 != .unknown }) { category in
                                 Button {
@@ -310,7 +310,7 @@ struct GameListView: View {
                         }
 
                         Menu {
-                            Button("All time") { dateFilter = nil }
+                            Button("All Time") { dateFilter = nil }
                             Divider()
                             ForEach(DateRangeFilter.allCases) { range in
                                 Button {

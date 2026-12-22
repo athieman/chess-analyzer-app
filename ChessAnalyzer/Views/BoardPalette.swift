@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Board color schemes (the app's "Board colors" setting). Each palette is
+/// Board color schemes (the app's "Board Colors" setting). Each palette is
 /// a light-square / dark-square pair plus the coordinate-label tint for each.
 enum BoardPalette: String, CaseIterable, Identifiable {
     case classic

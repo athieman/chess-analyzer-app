@@ -83,7 +83,7 @@ struct StatsView: View {
                 }
             }
 
-            Section("By color") {
+            Section("By Color") {
                 ForEach(snapshot.colorRecords) { record in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {

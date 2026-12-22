@@ -46,7 +46,7 @@ struct PuzzlesView: View {
                         Label("Practice (\(practiceQueue.count))", systemImage: "figure.wave")
                     }
                     .disabled(practiceQueue.isEmpty)
-                    Button("Rebuild from analyzed games") {
+                    Button("Rebuild from Analyzed Games") {
                         building = true
                         Task {
                             await model.rebuildPuzzleBank(for: profile)
