@@ -68,7 +68,11 @@ struct PlayView: View {
 
     // Position tracking: one engine holds the game so far; searches run on
     // a separate engine so the UI never blocks.
-    @State private var engine = ChessEngine()
+    // LazyChessEngine (not a bare ChessEngine()): this default expression
+    // re-runs on every re-initialization of the view struct, and on iOS
+    // each engine creation copies a ~109 MB NNUE replica (the shared-memory
+    // path is sandbox-denied on device).
+    @State private var engine = LazyChessEngine()
     /// The search engine is built once and reused: constructing a Stockfish
     /// engine costs 100 ms+ (network load, transposition-table allocation),
     /// dwarfing the weak tiers' thinking budgets — per-move construction was
@@ -347,7 +351,7 @@ struct PlayView: View {
         // not queued behind a stale one, and reset the board engine in place
         // (rebuilding it cost 100 ms+ on the main thread).
         searchEngineHolder.engine?.stop()
-        try? engine.setFen(fen: Fen.startpos)
+        try? engine.borrowing().setFen(fen: Fen.startpos)
         historyFens = [Fen.startpos]
         moves = []
         sanMoves = []
@@ -376,7 +380,7 @@ struct PlayView: View {
     /// the piece suffix is the same in both notations' UCI forms).
     private func recordSan(for uci: String) {
         let prefix = String(uci.prefix(4))
-        let san = engine.legalMovesDetailed()
+        let san = engine.borrowing().legalMovesDetailed()
             .first { String($0.uci.prefix(4)) == prefix }?.san ?? uci
         sanMoves.append(san)
     }
@@ -406,7 +410,7 @@ struct PlayView: View {
     private func syncEngine() {
         // Reset in place: constructing a fresh engine on every undo was a
         // 100 ms+ hitch on the main thread.
-        try? engine.setFen(fen: fen)
+        try? engine.borrowing().setFen(fen: fen)
     }
 
     private func checkOutcome() {
@@ -424,9 +428,9 @@ struct PlayView: View {
     private func finishPlayerMove(_ uci: String) {
         let before = fen
         recordSan(for: uci)
-        try? engine.makeMove(uci: uci)
+        try? engine.borrowing().makeMove(uci: uci)
         playSoundForMove(before: before)
-        historyFens.append(engine.getFen())
+        historyFens.append(engine.borrowing().getFen())
         moves.append(uci)
         // Increment the mover's clock.
         if clockIncrementSeconds > 0 {
@@ -485,19 +489,19 @@ struct PlayView: View {
                     checkOutcome()
                     return
                 }
-                try? engine.setFen(fen: positionFen)
+                try? engine.borrowing().setFen(fen: positionFen)
                 // Deliberate weakness: weak tiers sometimes play a uniformly
                 // random legal move instead of the search's choice.
                 var chosen = uci
                 if strength.randomMoveChance > 0,
                    Double.random(in: 0..<1) < strength.randomMoveChance,
-                   let random = engine.legalMovesDetailed().randomElement() {
+                   let random = engine.borrowing().legalMovesDetailed().randomElement() {
                     chosen = random.uci
                 }
                 recordSan(for: chosen)
-                try? engine.makeMove(uci: chosen)
+                try? engine.borrowing().makeMove(uci: chosen)
                 playSoundForMove(before: positionFen)
-                historyFens.append(engine.getFen())
+                historyFens.append(engine.borrowing().getFen())
                 moves.append(chosen)
                 if clockIncrementSeconds > 0 {
                     timeLeft[mover, default: 0] += clockIncrementSeconds
@@ -513,7 +517,7 @@ struct PlayView: View {
         guard playerTurn else { return }
         if selectedSquare == nil {
             syncEngine()
-            let moves = engine.legalMovesDetailed().filter { $0.uci.hasPrefix(square) }
+            let moves = engine.borrowing().legalMovesDetailed().filter { $0.uci.hasPrefix(square) }
             guard !moves.isEmpty else { return }
             selectedSquare = square
             legalTargets = moves.map { String($0.uci.dropFirst(2)) }
@@ -532,7 +536,7 @@ struct PlayView: View {
         legalTargets = []
         syncEngine()
         let prefix = from + to
-        let candidates = engine.legalMovesDetailed()
+        let candidates = engine.borrowing().legalMovesDetailed()
             .filter { $0.uci == prefix || $0.uci.hasPrefix(String(prefix.prefix(4))) }
         if candidates.count > 1 {
             // Promotion: ask which piece instead of defaulting.
@@ -608,10 +612,14 @@ final class SearchEngineHolder: @unchecked Sendable {
 
     func borrowing() -> ChessEngine {
         if let engine { return engine }
-        let engine = ChessEngine()
+        let engine = EnginePool.shared.acquire()
         engine.setThreads(threads: UInt32(min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))))
         engine.setHash(megabytes: 16)
         self.engine = engine
         return engine
+    }
+
+    deinit {
+        if let engine { EnginePool.shared.release(engine) }
     }
 }

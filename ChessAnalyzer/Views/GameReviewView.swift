@@ -59,8 +59,12 @@ struct GameReviewView: View {
     @State private var endDialogShown = false
 
     /// UI-side engine instance for board interaction in training mode
-    /// (short setFen/legalMoves calls only).
-    private let engine = ChessEngine()
+    /// (short setFen/legalMoves calls only). LazyChessEngine, not a bare
+    /// ChessEngine(): a stored-property default re-runs on every
+    /// re-initialization of this view struct, and on iOS each engine
+    /// creation copies a ~109 MB NNUE replica (shared memory is
+    /// sandbox-denied on device). See EnginePool.
+    private let engine = LazyChessEngine()
 
     // MARK: Derived state
 
@@ -994,8 +998,8 @@ struct GameReviewView: View {
     /// line the game's own move advances, anything else branches into the
     /// explored line. An illegal drop just resets the piece.
     private func handleReviewDrag(_ from: String, _ to: String) {
-        try? engine.setFen(fen: currentFen)
-        let legal = engine.legalMovesDetailed()
+        try? engine.borrowing().setFen(fen: currentFen)
+        let legal = engine.borrowing().legalMovesDetailed()
         let fromMoves = legal.filter { $0.uci.hasPrefix(from) }
         guard !fromMoves.isEmpty else {
             clearSelection()
@@ -1025,8 +1029,8 @@ struct GameReviewView: View {
     /// Dragging during a training pause: answer with the dragged move when
     /// the drop square is legal; otherwise reset without judging.
     private func handleTrainingDrag(_ from: String, _ to: String) {
-        try? engine.setFen(fen: trainingBoardFen ?? currentFen)
-        let legal = engine.legalMovesDetailed()
+        try? engine.borrowing().setFen(fen: trainingBoardFen ?? currentFen)
+        let legal = engine.borrowing().legalMovesDetailed()
         let targets = legal.filter { $0.uci.hasPrefix(from) }.map { String($0.uci.dropFirst(2)) }
         guard let target = targets.first(where: { $0 == to || $0.hasPrefix(to) }) else {
             clearSelection()
@@ -1064,8 +1068,8 @@ struct GameReviewView: View {
         }
 
         // Select a piece that has legal moves from this square, or clear.
-        try? engine.setFen(fen: currentFen)
-        let legal = engine.legalMovesDetailed()
+        try? engine.borrowing().setFen(fen: currentFen)
+        let legal = engine.borrowing().legalMovesDetailed()
         let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
         guard !fromSquareMoves.isEmpty else {
             clearSelection()
@@ -1109,7 +1113,7 @@ struct GameReviewView: View {
     /// which piece instead of silently defaulting.
     private func exploreMove(from: String, target: String) {
         let uci = from + target
-        let legal = engine.legalMovesDetailed()
+        let legal = engine.borrowing().legalMovesDetailed()
         let candidates = legal.filter { $0.uci == uci || $0.uci.hasPrefix(String(uci.prefix(4))) }
         if candidates.count > 1 {
             // Promotion: queen, rook, bishop, and knight all share the
@@ -1140,9 +1144,9 @@ struct GameReviewView: View {
         }
 
         do {
-            try engine.setFen(fen: currentFen)
-            try engine.makeMove(uci: chosen.uci)
-            let newFen = engine.getFen()
+            try engine.borrowing().setFen(fen: currentFen)
+            try engine.borrowing().makeMove(uci: chosen.uci)
+            let newFen = engine.borrowing().getFen()
 
             // Branching: from the game row a move always starts a fresh line
             // rooted at the current position; from within the line it
@@ -1238,9 +1242,11 @@ struct GameReviewView: View {
     /// from the game analysis are computed with equal strength — comparable
     /// evaluations, especially mate distances.
     /// Nonisolated: explored-line tasks build one off the main actor, and
-    /// it touches no view state.
+    /// it touches no view state. Borrowed from the EnginePool — callers
+    /// must release() it when done (each creation copies a ~109 MB NNUE
+    /// replica on device).
     nonisolated private func makeAnalysisEngine() -> ChessEngine {
-        let search = ChessEngine()
+        let search = EnginePool.shared.acquire()
         let threads = min(4, max(2, ProcessInfo.processInfo.activeProcessorCount))
         search.setThreads(threads: UInt32(threads))
         search.setHash(megabytes: 16)
@@ -1255,6 +1261,7 @@ struct GameReviewView: View {
         let movetime = AnalysisSettings.movetimeMs
         Task.detached(priority: .userInitiated) {
             let search = makeAnalysisEngine()
+            defer { EnginePool.shared.release(search) }
             var bestUci: String?
             var bestSan: String?
             var score: Int32?
@@ -1307,6 +1314,7 @@ struct GameReviewView: View {
         let movetime = AnalysisSettings.movetimeMs
         Task.detached(priority: .userInitiated) {
             let search = makeAnalysisEngine()
+            defer { EnginePool.shared.release(search) }
             var score: Int32?
             var mate: Int32?
             var best: String?
@@ -1390,6 +1398,7 @@ struct GameReviewView: View {
         let movetime = AnalysisSettings.movetimeMs
         Task.detached(priority: .userInitiated) {
             let search = makeAnalysisEngine()
+            defer { EnginePool.shared.release(search) }
             var bestUci: String?
             var bestSan: String?
             if (try? search.setFen(fen: fen)) != nil,
@@ -1424,8 +1433,8 @@ struct GameReviewView: View {
         }
 
         // First tap: select a piece that has legal moves from this square.
-        try? engine.setFen(fen: fen)
-        let legal = engine.legalMovesDetailed()
+        try? engine.borrowing().setFen(fen: fen)
+        let legal = engine.borrowing().legalMovesDetailed()
         let fromSquareMoves = legal.filter { $0.uci.hasPrefix(square) }
         if fromSquareMoves.isEmpty {
             selectedSquare = nil
@@ -1452,8 +1461,10 @@ struct GameReviewView: View {
         // the training position rather than trusting the shared `engine`
         // instance: SwiftUI may have recreated this view value (and with it
         // a fresh engine sitting at the start position) between the two
-        // taps, which used to leak raw UCI into the UI.
-        let probe = ChessEngine()
+        // taps, which used to leak raw UCI into the UI. Borrowed from the
+        // pool so a review tap doesn't allocate a new 109 MB NNUE replica.
+        let probe = EnginePool.shared.acquire()
+        defer { EnginePool.shared.release(probe) }
         _ = try? probe.setFen(fen: trainingBoardFen ?? currentFen)
         let userSan = probe.legalMovesDetailed()
             .first(where: { String($0.uci.prefix(4)) == String(uci.prefix(4)) })?.san ?? uci

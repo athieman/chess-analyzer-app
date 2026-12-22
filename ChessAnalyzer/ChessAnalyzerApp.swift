@@ -5,6 +5,12 @@ struct ChessAnalyzerApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Footprint logging + memory-warning response (jetsam kills leave
+        // no crash report; the device console is the only observation channel).
+        MemoryMonitor.start()
+    }
+
     /// UI tests launch with SKIP_NETWORK_SYNC=1 so the app never touches
     /// the chess.com/Lichess APIs: the seeded test account is not a real
     /// one, and a live sync would pull whatever the platform returns for it.

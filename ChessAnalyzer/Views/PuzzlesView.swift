@@ -122,7 +122,11 @@ struct PuzzlePlayView: View {
     @EnvironmentObject private var model: AppModel
     @State private var index = 0
     /// Board interaction mirrors the review screen: tap-select or drag.
-    @State private var engine = ChessEngine()
+    // LazyChessEngine, not a bare ChessEngine(): this default expression
+    // re-runs on every re-initialization of the view struct, and on iOS
+    // each engine creation copies a ~109 MB NNUE replica (shared memory is
+    // sandbox-denied on device). See EnginePool.
+    @State private var engine = LazyChessEngine()
     @State private var selectedSquare: String? = nil
     @State private var legalTargets: [String] = []
     @State private var outcome: Outcome? = nil
@@ -200,7 +204,7 @@ struct PuzzlePlayView: View {
 
     private func prepareBoard() {
         guard let puzzle else { return }
-        try? engine.setFen(fen: puzzle.fen)
+        try? engine.borrowing().setFen(fen: puzzle.fen)
         selectedSquare = nil
         legalTargets = []
         outcome = nil
@@ -262,8 +266,8 @@ struct PuzzlePlayView: View {
     private func handleTap(_ square: String) {
         guard outcome == nil, let puzzle else { return }
         if selectedSquare == nil {
-            try? engine.setFen(fen: puzzle.fen)
-            let moves = engine.legalMovesDetailed().filter { $0.uci.hasPrefix(square) }
+            try? engine.borrowing().setFen(fen: puzzle.fen)
+            let moves = engine.borrowing().legalMovesDetailed().filter { $0.uci.hasPrefix(square) }
             guard !moves.isEmpty else { return }
             selectedSquare = square
             legalTargets = moves.map { String($0.uci.dropFirst(2)) }
@@ -280,9 +284,9 @@ struct PuzzlePlayView: View {
     private func attemptMove(from: String, to: String, puzzle: PuzzleRecord) {
         selectedSquare = nil
         legalTargets = []
-        try? engine.setFen(fen: puzzle.fen)
+        try? engine.borrowing().setFen(fen: puzzle.fen)
         let prefix = from + to
-        guard let chosen = engine.legalMovesDetailed().first(where: { $0.uci.hasPrefix(prefix) }) else { return }
+        guard let chosen = engine.borrowing().legalMovesDetailed().first(where: { $0.uci.hasPrefix(prefix) }) else { return }
         // A promotion answer counts when the piece matches the recorded
         // best; otherwise any promotion to the square is accepted.
         let bestIsPromotion = puzzle.bestUci.count > 4
