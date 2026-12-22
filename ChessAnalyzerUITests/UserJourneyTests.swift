@@ -172,7 +172,7 @@ final class UserJourneyTests: XCTestCase {
 
         // The page offers the speed picker and a start button once the
         // estimate finishes counting.
-        XCTAssertTrue(text("Speed per position").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("Speed per Position").waitForExistence(timeout: 10))
         let start = app.buttons["Start analyzing all games"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()

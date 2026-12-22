@@ -54,6 +54,8 @@ struct ScoutingView: View {
                 TextField(platform == .lichess ? "e.g. doctoroyale" : "e.g. magnuscarlsen", text: $username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { scout() }
                 Button {
                     scout()
                 } label: {
@@ -99,12 +101,12 @@ struct ScoutingView: View {
                     }
                 }
 
-                Section("By color") {
+                Section("By Color") {
                     colorRow(label: "As White", split: report.asWhite)
                     colorRow(label: "As Black", split: report.asBlack)
                 }
 
-                Section("Their repertoire (top openings)") {
+                Section("Their Repertoire (Top Openings)") {
                     if report.families.isEmpty {
                         Text("Not enough games to summarize.").foregroundStyle(.secondary)
                     }
@@ -142,7 +144,7 @@ struct ScoutingView: View {
                     }
                 }
 
-                Section("Deep scout") {
+                Section("Deep Scout") {
                     if let summary = scoutAnalysis {
                         if let acc = summary.avgAccuracy {
                             HStack {
@@ -203,7 +205,7 @@ struct ScoutingView: View {
                 }
 
                 if !analyzedGames.isEmpty {
-                    Section("Analyzed games") {
+                    Section("Analyzed Games") {
                         ForEach(Array(analyzedGames.enumerated()), id: \.element.game.id) { _, entry in
                             analyzedGameRow(entry)
                         }
@@ -211,7 +213,7 @@ struct ScoutingView: View {
                 }
             }
         }
-        .navigationTitle("Scout an opponent")
+        .navigationTitle("Scout an Opponent")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -329,7 +331,7 @@ struct ScoutingView: View {
 
     private func scout() {
         let name = username.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty, !busy else { return }
         busy = true
         error = nil
         report = nil

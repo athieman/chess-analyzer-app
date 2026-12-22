@@ -31,7 +31,7 @@ struct AnalyzeAllView: View {
                 .padding(.vertical, 2)
             }
 
-            Section("Speed per position") {
+            Section("Speed per Position") {
                 Picker("Speed", selection: $speedName) {
                     ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
                         Text(name).tag(name)

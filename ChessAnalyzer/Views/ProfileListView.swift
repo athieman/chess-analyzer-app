@@ -69,7 +69,7 @@ struct ProfileListView: View {
                 }
 
                 Section("Analysis") {
-                    Picker("Speed per position", selection: $speedName) {
+                    Picker("Speed per Position", selection: $speedName) {
                         ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
                             Text(name).tag(name)
                         }
@@ -111,7 +111,7 @@ struct ProfileListView: View {
                     }
                 }
 
-                Section("Appearance & sound") {
+                Section("Appearance & Sound") {
                     Picker("Board colors", selection: $boardPalette) {
                         ForEach(BoardPalette.allCases) { palette in
                             Text(palette.label).tag(palette.rawValue)
@@ -125,7 +125,7 @@ struct ProfileListView: View {
                         }
                 }
 
-                Section("PGN files") {
+                Section("PGN Files") {
                     Button {
                         showPGNImporter = true
                     } label: {
@@ -319,7 +319,7 @@ struct ProfileListView: View {
                     Button {
                         showingAdd = true
                     } label: {
-                        Label("Add account", systemImage: "plus")
+                        Label("Add Account", systemImage: "plus")
                     }
                 }
             }
@@ -554,14 +554,14 @@ struct AddProfileView: View {
                     } label: {
                         HStack {
                             Spacer()
-                            if busy { ProgressView() } else { Text("Add account").bold() }
+                            if busy { ProgressView() } else { Text("Add Account").bold() }
                             Spacer()
                         }
                     }
                     .disabled(busy || username.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .navigationTitle("Add account")
+            .navigationTitle("Add Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

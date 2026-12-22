@@ -59,7 +59,7 @@ struct PuzzlesView: View {
                 Text("Puzzles come from games you've analyzed — analyze more games for more puzzles.")
             }
 
-            Section("From your games") {
+            Section("From Your Games") {
                 if myPuzzles.isEmpty && !building {
                     Text("No puzzles yet. Analyze a few games first.")
                         .foregroundStyle(.secondary)
