@@ -98,6 +98,47 @@ final class OpeningFamiliesTests: XCTestCase {
         XCTAssertEqual(families[0].unknown, 1)
     }
 
+    func testFallbackTitlesCarryTheirDominantNamedOpening() {
+        // "1...d5" is honest but meaningless; the family must say what it
+        // contains. vs e4 the table names the Scandinavian; vs d4 the
+        // Queen's Gambit lines win when they dominate.
+        let scandi = [
+            game("a", white: "bob", black: "alice", result: .whiteWin,
+                 moves: ["e4", "d5", "exd5", "Qxd5"]),
+            game("b", white: "carol", black: "alice", result: .draw,
+                 moves: ["e4", "d5", "Nc3"]),
+        ]
+        let families = OpeningFamilies.build(games: scandi, username: me)
+        XCTAssertEqual(families.count, 1)
+        XCTAssertEqual(families[0].title, "1...d5")
+        XCTAssertEqual(families[0].dominantOpening, "Scandinavian Defense")
+        XCTAssertEqual(families[0].dominantOpeningCount, 2)
+
+        // A mixed family names its majority.
+        let mixed = scandi + [game("c", white: "dora", black: "alice", result: .blackWin,
+                                   moves: ["d4", "d5", "c4", "e6"])]
+        let mixedFamilies = OpeningFamilies.build(games: mixed, username: me)
+        XCTAssertEqual(mixedFamilies.count, 1)
+        XCTAssertEqual(mixedFamilies[0].dominantOpening, "Scandinavian Defense")
+        XCTAssertEqual(mixedFamilies[0].dominantOpeningCount, 2)
+
+        // b6 vs e4 is the Owen's Defense in the table.
+        let owen = [game("d", white: "bob", black: "alice", result: .draw,
+                         moves: ["e4", "b6", "Nc3", "Bb7"])]
+        let owenFamilies = OpeningFamilies.build(games: owen, username: me)
+        XCTAssertEqual(owenFamilies.first?.dominantOpening, "Owen's Defense")
+    }
+
+    func testNamedFamiliesDoNotRepeatThemselvesInCaptions() {
+        // "Sicilian Defense as Black" is already named; its dominant name
+        // matches, so the row suppresses the caption (dominant == title).
+        let games = [game("a", white: "bob", black: "alice", result: .whiteWin,
+                          moves: ["e4", "c5", "Nf3"])]
+        let families = OpeningFamilies.build(games: games, username: me)
+        XCTAssertEqual(families.first?.title, "Sicilian Defense as Black")
+        XCTAssertEqual(families.first?.dominantOpening, "Sicilian Defense")
+    }
+
     func testMoveslessGamesAreSkipped() {
         let games = [game("a", result: .draw, moves: [])]
         XCTAssertTrue(OpeningFamilies.build(games: games, username: me).isEmpty)

@@ -42,8 +42,24 @@ private struct FamilyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Text(family.title)
-                    .font(.subheadline.weight(.semibold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(family.title)
+                        .font(.subheadline.weight(.semibold))
+                    // Fallback titles ("1...d5") say what the family
+                    // contains: the dominant named opening among its games.
+                    // Already-named families ("Sicilian Defense as Black")
+                    // suppress the caption when the dominant name is part
+                    // of the title.
+                    if let dominant = family.dominantOpening,
+                       dominant != family.title,
+                       !family.title.hasPrefix(dominant) {
+                        Text(family.dominantOpeningCount == family.games.count
+                             ? "All \(dominant)"
+                             : "Mostly \(dominant)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Spacer()
                 Text("\(family.games.count) games")
                     .font(.caption)

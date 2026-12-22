@@ -106,6 +106,15 @@ struct ScoutingView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(family.title)
                                 .font(.subheadline.weight(.semibold))
+                            if let dominant = family.dominantOpening,
+                               dominant != family.title,
+                               !family.title.hasPrefix(dominant) {
+                                Text(family.dominantOpeningCount == family.games.count
+                                     ? "All \(dominant)"
+                                     : "Mostly \(dominant)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                             HStack(spacing: 8) {
                                 Text("\(family.games.count) games")
                                 Text("\(family.wins)W").foregroundStyle(.green)
