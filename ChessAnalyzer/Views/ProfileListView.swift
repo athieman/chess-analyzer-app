@@ -276,6 +276,19 @@ struct ProfileListView: View {
                     }
                 case .scout:
                     ScoutingView()
+                case .scoutFamily(let key):
+                    // The scouted family's games, from the in-memory session;
+                    // reviewed with the synthetic scouted-handle profile.
+                    if let session = model.scoutSession,
+                       let profile = model.scoutProfile(),
+                       let family = OpeningFamilies.build(
+                           games: session.games, username: session.username)
+                           .first(where: { $0.key == key }) {
+                        OpeningFamilyGamesView(family: family, profile: profile)
+                    } else {
+                        Text("The scout session has ended — scout the opponent again.")
+                            .foregroundStyle(.secondary)
+                    }
                 case .play:
                     PlayView()
                 }

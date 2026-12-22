@@ -3,9 +3,10 @@ import SwiftUI
 /// Pre-game scouting: download an opponent's recent games (no account is
 /// added) and summarize their repertoire, results, and color splits — a
 /// one-screen prep sheet built from the same aggregation the account pages
-/// use. Analysis of the opponent's games is deliberately NOT part of v1:
-/// the summary is instant and costs no engine time.
+/// use. Openings drill into their games for review (in memory only), and
+/// the Deep scout section optionally runs the engine over the last 25.
 struct ScoutingView: View {
+    @EnvironmentObject private var model: AppModel
     @State private var platform: Platform = .chesscom
     @State private var username = ""
     @State private var busy = false
@@ -103,6 +104,9 @@ struct ScoutingView: View {
                         Text("Not enough games to summarize.").foregroundStyle(.secondary)
                     }
                     ForEach(report.families.prefix(10)) { family in
+                        // Value route: the root-registered destinations resolve
+                        // it; the games come from the in-memory scout session.
+                        NavigationLink(value: GameRoute.scoutFamily(family.key)) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(family.title)
                                 .font(.subheadline.weight(.semibold))
@@ -129,6 +133,7 @@ struct ScoutingView: View {
                             .font(.caption)
                         }
                         .padding(.vertical, 2)
+                        }
                     }
                 }
 
@@ -255,7 +260,12 @@ struct ScoutingView: View {
         report = nil
         Task {
             do {
-                report = try await fetchReport(platform: platform, username: name)
+                let fetched = try await fetchReport(platform: platform, username: name)
+                report = fetched
+                // Keep the games for the drill-downs (family lists and
+                // reviews) — in memory only, like the rest of scouting.
+                model.scoutSession = AppModel.ScoutSession(
+                    platform: platform, username: name, games: fetched.games)
             } catch {
                 self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }

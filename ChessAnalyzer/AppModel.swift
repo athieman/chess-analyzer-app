@@ -28,6 +28,10 @@ enum GameRoute: Hashable {
     case play
     /// Scout an opponent before a game (no account needed).
     case scout
+    /// One scout family's games (family key), from the in-memory scout
+    /// session on AppModel. Game reviews push inline from the family list,
+    /// so no per-game route is needed.
+    case scoutFamily(String)
 }
 
 /// Per-profile sync/download status surfaced in the UI.
@@ -403,6 +407,32 @@ final class AppModel: ObservableObject {
         // The whole archive downloads in the background right away; no
         // separate "Download all" step exists anymore.
         downloadAll(profile)
+    }
+
+    // MARK: Scout session
+
+    /// The scouted opponent's fetched games, kept in memory for the scout
+    /// screen's drill-downs (family game lists and reviews). Replaced on
+    /// every scout; never persisted.
+    struct ScoutSession {
+        var platform: Platform
+        var username: String
+        var games: [GameRecord]
+    }
+
+    @Published var scoutSession: ScoutSession?
+
+    /// A throwaway profile for scout drill-downs: the review and game-list
+    /// views are profile-driven, and the scouted handle IS the perspective
+    /// they need. Analyses land under the same platform/username directory
+    /// a real account with that handle would use, so they stay consistent
+    /// if the account is ever added.
+    func scoutProfile() -> PlayerProfile? {
+        guard let session = scoutSession else { return nil }
+        return PlayerProfile(
+            platform: session.platform, username: session.username,
+            displayName: session.username, addedAt: Date(),
+            gameCount: session.games.count)
     }
 
     // MARK: PGN import

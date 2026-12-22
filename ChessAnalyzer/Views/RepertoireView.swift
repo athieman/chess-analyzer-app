@@ -25,7 +25,7 @@ struct RepertoireView: View {
                 // value-based form registered its destination on this pushed
                 // view and the drill-down push silently went nowhere.
                 NavigationLink {
-                    FamilyGamesView(family: family, profile: profile)
+                    OpeningFamilyGamesView(family: family, profile: profile)
                 } label: {
                     FamilyRow(family: family)
                 }
@@ -84,8 +84,9 @@ private struct FamilyRow: View {
     }
 }
 
-/// The games in one opening family, newest first.
-private struct FamilyGamesView: View {
+/// The games in one opening family, newest first. Shared by the account
+/// repertoire and the scout screen's drill-downs.
+struct OpeningFamilyGamesView: View {
     let family: OpeningFamily
     let profile: PlayerProfile
 
