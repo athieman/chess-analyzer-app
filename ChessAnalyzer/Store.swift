@@ -264,28 +264,37 @@ actor Store {
     }
 
     /// Decode every stored game and analysis into one backup document.
-    func exportBackup(to destination: URL) throws {
+    /// `progress` reports (games decoded, total games) as the game files
+    /// are read — an 8,000-game library takes long enough that the UI shows
+    /// a bar rather than a spinner.
+    func exportBackup(to destination: URL, progress: ((Int, Int) -> Void)? = nil) throws {
         var games: [String: [GameRecord]] = [:]
         var analysis: [String: [String: GameAnalysis]] = [:]
         let gamesRoot = baseURL.appendingPathComponent("games", isDirectory: true)
+        // Two passes: list first so the total is known up front, then decode
+        // with progress per file.
+        var gameFiles: [(platform: Platform, user: String, file: URL)] = []
         if let platformDirs = try? FileManager.default.contentsOfDirectory(at: gamesRoot, includingPropertiesForKeys: nil) {
             for platformDir in platformDirs {
+                guard let platform = Platform(rawValue: platformDir.lastPathComponent) else { continue }
                 let userDirs = (try? FileManager.default.contentsOfDirectory(at: platformDir, includingPropertiesForKeys: nil)) ?? []
                 for userDir in userDirs {
-                    guard let platform = Platform(rawValue: platformDir.lastPathComponent) else { continue }
                     let files = (try? FileManager.default.contentsOfDirectory(at: userDir, includingPropertiesForKeys: nil)) ?? []
-                    var records: [GameRecord] = []
                     for file in files where file.pathExtension == "json" {
-                        if let data = try? Data(contentsOf: file),
-                           let record = try? JSONDecoder().decode(GameRecord.self, from: data) {
-                            records.append(record)
-                        }
-                    }
-                    if !records.isEmpty {
-                        games["\(platform.rawValue)/\(userDir.lastPathComponent)"] = records
+                        gameFiles.append((platform, userDir.lastPathComponent, file))
                     }
                 }
             }
+        }
+        progress?(0, gameFiles.count)
+        var decoded = 0
+        for entry in gameFiles {
+            if let data = try? Data(contentsOf: entry.file),
+               let record = try? JSONDecoder().decode(GameRecord.self, from: data) {
+                games["\(entry.platform.rawValue)/\(entry.user)", default: []].append(record)
+            }
+            decoded += 1
+            progress?(decoded, gameFiles.count)
         }
         let analysisRoot = baseURL.appendingPathComponent("analysis", isDirectory: true)
         if let platformDirs = try? FileManager.default.contentsOfDirectory(at: analysisRoot, includingPropertiesForKeys: nil) {

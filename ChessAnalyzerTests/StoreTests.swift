@@ -198,6 +198,29 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(games.isEmpty)
     }
 
+    func testExportBackupReportsGameProgress() async throws {
+        try await store.saveGames(platform: .lichess, username: "alice", [
+            game("g1", endTime: Date(timeIntervalSince1970: 100)),
+            game("g2", endTime: Date(timeIntervalSince1970: 200)),
+            game("g3", endTime: Date(timeIntervalSince1970: 300)),
+        ])
+        let backupURL = tempDir.appendingPathComponent("backup.json")
+        var reports: [(Int, Int)] = []
+        try await store.exportBackup(to: backupURL) { done, total in
+            reports.append((done, total))
+        }
+        // The total is known before the first decode, and every game is
+        // counted exactly once, ending at the full count.
+        XCTAssertEqual(reports.first?.1, 3)
+        XCTAssertEqual(reports.first?.0, 0)
+        XCTAssertEqual(reports.last?.0, 3)
+        XCTAssertEqual(reports.last?.1, 3)
+        // The document itself is still complete.
+        let fresh = Store(baseURL: tempDir.appendingPathComponent("fresh", isDirectory: true))
+        let imported = try await fresh.importBackup(from: backupURL)
+        XCTAssertEqual(imported, 3)
+    }
+
     func testSlugSanitisation() {
         XCTAssertEqual(Store.slug("MagnusCarlsen"), "magnuscarlsen")
         XCTAssertEqual(Store.slug("a b/c?d"), "a_b_c_d")

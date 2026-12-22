@@ -1010,11 +1010,12 @@ final class AppModel: ObservableObject {
 
     /// Write the whole library to one JSON file in a temporary location,
     /// ready for sharing.
-    func makeBackupFile() async throws -> URL {
+    /// `progress` receives (games decoded, total games) during the export.
+    func makeBackupFile(progress: ((Int, Int) -> Void)? = nil) async throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("ChessAnalyzer-Backup.json")
         try? FileManager.default.removeItem(at: url)
-        try await store.exportBackup(to: url)
+        try await store.exportBackup(to: url, progress: progress)
         return url
     }
 

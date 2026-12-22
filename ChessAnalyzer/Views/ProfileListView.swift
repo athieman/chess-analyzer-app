@@ -19,6 +19,9 @@ struct ProfileListView: View {
     @State private var autoBackupBusy = false
     @State private var autoBackupStatus: String?
     @State private var autoBackupFolder = AutoBackup.folderName
+    /// Manual export progress: games decoded / total.
+    @State private var backupDone = 0
+    @State private var backupTotal = 0
     /// Backed by AppStorage so selecting a speed re-renders the picker
     /// immediately (a plain UserDefaults binding does not invalidate the view).
     @AppStorage("analysisSpeed") private var speedName: String = AnalysisSettings.defaultSpeedName
@@ -195,9 +198,16 @@ struct ProfileListView: View {
 
                     Button {
                         backupBusy = true
+                        backupDone = 0
+                        backupTotal = 0
                         Task {
                             do {
-                                let url = try await model.makeBackupFile()
+                                let url = try await model.makeBackupFile { done, total in
+                                    Task { @MainActor in
+                                        backupDone = done
+                                        backupTotal = total
+                                    }
+                                }
                                 backupZipURL = url
                             } catch {
                                 backupError = "Could not create the backup: \(error.localizedDescription)"
@@ -208,6 +218,16 @@ struct ProfileListView: View {
                         Label(backupBusy ? "Creating backup…" : "Export Backup", systemImage: "square.and.arrow.up")
                     }
                     .disabled(backupBusy)
+
+                    if backupBusy {
+                        // The export decodes every stored game file; an
+                        // 8,000-game library is minutes of work, so show the
+                        // count rather than a bare spinner.
+                        ProgressView(value: Double(backupDone), total: Double(max(backupTotal, 1)))
+                        Text("Backing up… \(backupDone) / \(max(backupTotal, 1)) games")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
 
                     Button {
                         showImporter = true
