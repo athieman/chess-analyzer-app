@@ -17,7 +17,7 @@ struct PlayView: View {
 
         var movetimeMs: UInt64 {
             switch self {
-            case .casual: return 50
+            case .casual: return 100
             case .club: return 500
             case .strong: return 5000
             }
