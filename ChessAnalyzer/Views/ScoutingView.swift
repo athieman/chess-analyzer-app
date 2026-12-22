@@ -427,3 +427,4 @@ struct ScoutingView: View {
 private final class NoopAnalysisListener: AnalysisProgressListener, @unchecked Sendable {
     func onProgress(completed: UInt32, total: UInt32) {}
 }
+
