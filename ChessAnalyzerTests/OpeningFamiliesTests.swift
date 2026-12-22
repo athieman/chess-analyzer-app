@@ -39,9 +39,9 @@ final class OpeningFamiliesTests: XCTestCase {
         // family; the player's own first move does.
         let games = [
             game("a", white: "bob", black: "alice", result: .blackWin,
-                 moves: ["e4", "c5", "Nf3"]),
+                 moves: ["e4", "c5", "Nf3", "Nc6"]),
             game("b", white: "dora", black: "alice", result: .whiteWin,
-                 moves: ["d4", "c5", "c4"]),
+                 moves: ["d4", "c5", "c4", "e6"]),
         ]
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.count, 1, "both are the player's ...c5")
@@ -57,7 +57,7 @@ final class OpeningFamiliesTests: XCTestCase {
         let games = [
             game("w", result: .whiteWin, moves: ["e4", "e5", "Nf3"]),  // plays 1.e4
             game("f", white: "bob", black: "alice", result: .blackWin,
-                 moves: ["e4", "e5", "Nf3"]),                          // faces 1...e5
+                 moves: ["e4", "e5", "Nf3", "Nc6"]),                   // faces 1...e5
         ]
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.count, 2)
@@ -106,7 +106,7 @@ final class OpeningFamiliesTests: XCTestCase {
             game("a", white: "bob", black: "alice", result: .whiteWin,
                  moves: ["e4", "d5", "exd5", "Qxd5"]),
             game("b", white: "carol", black: "alice", result: .draw,
-                 moves: ["e4", "d5", "Nc3"]),
+                 moves: ["e4", "d5", "Nc3", "e6"]),
         ]
         let families = OpeningFamilies.build(games: scandi, username: me)
         XCTAssertEqual(families.count, 1)
@@ -133,7 +133,7 @@ final class OpeningFamiliesTests: XCTestCase {
         // "Sicilian Defense as Black" is already named; its dominant name
         // matches, so the row suppresses the caption (dominant == title).
         let games = [game("a", white: "bob", black: "alice", result: .whiteWin,
-                          moves: ["e4", "c5", "Nf3"])]
+                          moves: ["e4", "c5", "Nf3", "Nc6"])]
         let families = OpeningFamilies.build(games: games, username: me)
         XCTAssertEqual(families.first?.title, "Sicilian Defense as Black")
         XCTAssertEqual(families.first?.dominantOpening, "Sicilian Defense")
@@ -145,20 +145,29 @@ final class OpeningFamiliesTests: XCTestCase {
     }
 
     func testShortGamesAreNotOpenings() {
-        // One move ("1.e4") or two ("1.e4 d5") is not an opening yet —
-        // aborted and instant-resign games must not clutter the repertoire.
-        let games = [
+        // An opening needs at least TWO MOVES BY THE PLAYER: for White that
+        // is ply 3, for Black ply 4. Aborted and instant-resign games must
+        // not clutter the repertoire.
+        let tooShort = [
             game("a", result: .whiteWin, moves: ["e4"]),
             game("b", result: .blackWin, moves: ["e4", "d5"]),
             game("c", white: "bob", black: "alice", result: .draw,
                  moves: ["d4"]),
             game("d", white: "bob", black: "alice", result: .draw,
                  moves: ["d4", "d5"]),
+            // One Black move only (ply 3): still too short for Black.
+            game("e", white: "bob", black: "alice", result: .draw,
+                 moves: ["e4", "d5", "Nf3"]),
         ]
-        XCTAssertTrue(OpeningFamilies.build(games: games, username: me).isEmpty)
+        XCTAssertTrue(OpeningFamilies.build(games: tooShort, username: me).isEmpty)
 
-        // Three plies is enough.
-        let enough = [game("e", result: .whiteWin, moves: ["e4", "e5", "Nf3"])]
-        XCTAssertEqual(OpeningFamilies.build(games: enough, username: me).count, 1)
+        // Three plies is enough for White (two White moves).
+        let whiteEnough = [game("f", result: .whiteWin, moves: ["e4", "e5", "Nf3"])]
+        XCTAssertEqual(OpeningFamilies.build(games: whiteEnough, username: me).count, 1)
+
+        // Four plies is the minimum for Black (two Black moves).
+        let blackEnough = [game("g", white: "bob", black: "alice", result: .draw,
+                                moves: ["e4", "d5", "Nf3", "Nf6"])]
+        XCTAssertEqual(OpeningFamilies.build(games: blackEnough, username: me).count, 1)
     }
 }

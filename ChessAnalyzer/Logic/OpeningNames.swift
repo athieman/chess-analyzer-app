@@ -7,11 +7,13 @@ import Foundation
 /// family name beats a missing one. Unrecognized openings return nil and
 /// the UI falls back to showing the moves.
 enum OpeningNames {
-    /// An opening needs at least this many plies to count: a game that ends
-    /// after one move ("1.e4") or two ("1.e4 d5") has not reached an
-    /// opening yet — aborted and instant-resign games would otherwise
-    /// clutter the repertoire and stats with one-move "openings".
-    static let minimumPlies = 3
+    /// An opening needs at least TWO MOVES BY THE PLAYER to count: White's
+    /// second move lands on ply 3, Black's on ply 4 — so the minimum is
+    /// color-dependent. Shorter games (aborted, instant resign) have not
+    /// reached an opening yet and would clutter the repertoire and stats.
+    static func minimumPlies(playerColor: String?) -> Int {
+        playerColor?.lowercased() == "b" ? 4 : 3
+    }
 
     /// SAN prefix -> opening name. Prefixes are normalized (lowercase, no
     /// check/mate marks) and space-separated.
