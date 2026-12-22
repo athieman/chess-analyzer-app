@@ -127,6 +127,13 @@ struct PuzzlePlayView: View {
     @State private var legalTargets: [String] = []
     @State private var outcome: Outcome? = nil
 
+    /// The reveal sequence: a puzzle opens on the position BEFORE the
+    /// opponent's preceding move, waits 300 ms, slides that move in, then
+    /// hands the board over with the move's squares highlighted. Puzzles
+    /// without the predecessor on record skip straight to ready.
+    private enum RevealPhase: Equatable { case setup, sliding, ready }
+    @State private var revealPhase: RevealPhase = .ready
+
     private enum Outcome: Equatable {
         case solved
         case missed(bestUci: String, bestSan: String)
@@ -145,24 +152,24 @@ struct PuzzlePlayView: View {
                 VStack(spacing: 12) {
                     Text("Puzzle \(index + 1) of \(puzzles.count) — find the best move")
                         .font(.subheadline.weight(.medium))
-                    Text("vs \(puzzle.opponent) · you played \(puzzle.playedSan) (\(puzzle.classification))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
 
                     BoardView(
-                        fen: puzzle.fen,
+                        fen: boardFen(puzzle),
                         flipped: puzzle.color == "b",
+                        lastMove: revealPhase == .ready ? lastMoveSquares(puzzle) : nil,
                         selectedSquare: selectedSquare,
                         legalTargets: legalTargets,
                         arrow: outcome == .solved ? nil : bestMoveArrow(puzzle),
-                        interactive: outcome == nil,
+                        interactive: outcome == nil && revealPhase == .ready,
                         onSquareTap: handleTap,
-                        onSquareDrag: handleDrag)
+                        onSquareDrag: handleDrag,
+                        slidingPiece: revealPhase == .sliding
+                            ? slideInfo(puzzle) : nil)
                         .aspectRatio(1, contentMode: .fit)
 
                     outcomePanel(puzzle)
 
-                    if outcome == nil {
+                    if outcome == nil, revealPhase == .ready {
                         Text("Your move as \(puzzle.color == "w" ? "White" : "Black").")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -181,7 +188,12 @@ struct PuzzlePlayView: View {
         .padding()
         .navigationTitle("Practice")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { prepareBoard() }
+        // Per puzzle (the session view persists across puzzles): reset the
+        // board and run the reveal sequence.
+        .task(id: puzzle?.id) {
+            prepareBoard()
+            await runReveal()
+        }
     }
 
     // MARK: Interaction
@@ -192,6 +204,54 @@ struct PuzzlePlayView: View {
         selectedSquare = nil
         legalTargets = []
         outcome = nil
+    }
+
+    /// The reveal timeline: hold the pre-move position 300 ms, slide the
+    /// opponent's move in, then hand over the board. Cancelled automatically
+    /// when the puzzle changes.
+    private func runReveal() async {
+        guard let puzzle, puzzle.setupFen != nil,
+              let last = puzzle.lastMove, last.count >= 4 else {
+            revealPhase = .ready
+            return
+        }
+        revealPhase = .setup
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        guard !Task.isCancelled else { return }
+        revealPhase = .sliding
+        try? await Task.sleep(nanoseconds: 450_000_000)
+        guard !Task.isCancelled else { return }
+        revealPhase = .ready
+    }
+
+    /// The position the board shows during the reveal: the predecessor when
+    /// one exists and the move has not landed yet, otherwise the puzzle
+    /// position itself.
+    private func boardFen(_ puzzle: PuzzleRecord) -> String {
+        if revealPhase != .ready,
+           let setup = puzzle.setupFen,
+           let last = puzzle.lastMove, last.count >= 4 {
+            return setup
+        }
+        return puzzle.fen
+    }
+
+    /// The opponent's preceding move as from/to squares, for the post-reveal
+    /// highlight.
+    private func lastMoveSquares(_ puzzle: PuzzleRecord) -> (from: String, to: String)? {
+        guard let last = puzzle.lastMove, last.count >= 4 else { return nil }
+        return (String(last.prefix(2)), String(last.dropFirst(2).prefix(2)))
+    }
+
+    /// The piece that slides during the reveal: whatever stands on the move's
+    /// origin square in the pre-move position.
+    private func slideInfo(_ puzzle: PuzzleRecord) -> (character: Character, from: String, to: String)? {
+        guard revealPhase == .sliding,
+              let setup = puzzle.setupFen,
+              let last = puzzle.lastMove, last.count >= 4,
+              let squares = lastMoveSquares(puzzle),
+              let character = Fen.placement(setup)?[squares.from] else { return nil }
+        return (character, squares.from, squares.to)
     }
 
     private func bestMoveArrow(_ puzzle: PuzzleRecord) -> (from: String, to: String)? {

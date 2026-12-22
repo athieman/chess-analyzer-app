@@ -108,6 +108,22 @@ final class StoreTests: XCTestCase {
         XCTAssertNil(missing)
     }
 
+    func testPuzzleRecordDecodesWithoutRevealFields() throws {
+        // Records stored before the reveal fields existed must still load
+        // (the puzzle screen simply shows no animation for them).
+        let json = """
+        {"id":"p","profileId":"p","gameId":"g",
+         "fen":"8/5k2/6p1/8/8/8/5PPP/6K1 w - - 0 1",
+         "color":"w","bestUci":"a1a8","bestSan":"Ra8#","playedSan":"Rhc1",
+         "classification":"blunder","opponent":"bob","addedAt":0,
+         "solvedCount":0,"lastSolvedAt":null}
+        """
+        let record = try JSONDecoder().decode(PuzzleRecord.self, from: Data(json.utf8))
+        XCTAssertNil(record.setupFen)
+        XCTAssertNil(record.lastMove)
+        XCTAssertEqual(record.bestSan, "Ra8#")
+    }
+
     func testPuzzlesRoundTrip() async throws {
         let puzzle = PuzzleRecord(
             id: "p/alice/g1#3", profileId: "p", gameId: "g1",

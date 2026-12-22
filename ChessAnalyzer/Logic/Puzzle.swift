@@ -20,6 +20,13 @@ struct PuzzleRecord: Codable, Identifiable, Equatable {
     var classification: String
     /// The opponent's name, for the list rows.
     var opponent: String
+    /// The position BEFORE the opponent's move that led to `fen`, and that
+    /// move in UCI. When present the puzzle screen pauses briefly, then
+    /// animates the opponent's move (with its squares highlighted) before
+    /// handing the board over. Absent on records stored before this field
+    /// existed (they decode to nil and simply show no reveal).
+    var setupFen: String? = nil
+    var lastMove: String? = nil
     var addedAt: Date
     var solvedCount: Int = 0
     var lastSolvedAt: Date? = nil

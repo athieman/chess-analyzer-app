@@ -27,6 +27,11 @@ struct BoardView: View {
     /// The parent decides whether the move is legal; an illegal drop simply
     /// resets the piece (no callback beyond this one).
     var onSquareDrag: ((String, String) -> Void)? = nil
+    /// A move animating in place of a fen switch: the piece slides from
+    /// `from` to `to` while the origin square renders empty. Used when a
+    /// puzzle reveals the opponent's preceding move before handing the
+    /// board over.
+    var slidingPiece: (character: Character, from: String, to: String)? = nil
 
     /// Board color scheme; the Settings-style picker on the home screen
     /// writes the same key.
@@ -70,6 +75,15 @@ struct BoardView: View {
                 if let arrow {
                     arrowView(from: arrow.from, to: arrow.to, size: side)
                         .allowsHitTesting(false)
+                }
+
+                // A reveal move slides across the board (puzzle context).
+                if let slide = slidingPiece,
+                   let start = center(of: slide.from, squareSize: squareSize),
+                   let end = center(of: slide.to, squareSize: squareSize) {
+                    SlidingPieceView(
+                        character: slide.character,
+                        start: start, end: end, size: squareSize)
                 }
 
                 // The dragged piece floats under the finger; its square
@@ -137,9 +151,9 @@ struct BoardView: View {
         let isLeftColumn = displayFiles.first == square.first
         let isBottomRow = displayRanks.last == String(square.last ?? " ")
 
-        let piece = placement[square]
-        // The origin square of an in-flight drag renders empty; the floating
-        // piece stands in for it.
+        // The origin square of a sliding reveal move renders empty; the
+        // floating piece stands in for it.
+        let piece = slidingPiece?.from == square ? nil : placement[square]
         let isDragSource = interactive && square == dragFrom
         let isSelected = square == selectedSquare || isDragSource
         // Targets may carry a promotion suffix ("e8q"); match the square part.
@@ -249,6 +263,16 @@ struct BoardView: View {
     }
 
     // MARK: Arrow
+
+    /// The center of a square in board coordinates for the current
+    /// orientation.
+    private func center(of square: String, squareSize: CGFloat) -> CGPoint? {
+        guard let file = square.first, let rank = square.last,
+              let col = displayFiles.firstIndex(of: file),
+              let row = displayRanks.firstIndex(of: String(rank)) else { return nil }
+        return CGPoint(x: (CGFloat(col) + 0.5) * squareSize,
+                       y: (CGFloat(row) + 0.5) * squareSize)
+    }
 
     /// A chess.com-style arrow: a thick blue shaft from the origin square to
     /// the destination square, ending in a large filled triangular head.
@@ -366,5 +390,29 @@ struct CrownMark: View {
                 .stroke(Color(red: 0.30, green: 0.22, blue: 0.06), lineWidth: max(1, w * 0.05))
             )
         }
+    }
+}
+/// The piece that slides from one square to another while a puzzle reveals
+/// the opponent's preceding move. It owns its animation state, so every
+/// appearance starts fresh from the origin square.
+private struct SlidingPieceView: View {
+    let character: Character
+    let start: CGPoint
+    let end: CGPoint
+    let size: CGFloat
+
+    @State private var progress: CGFloat = 0
+
+    var body: some View {
+        ChessPieceShape(piece: character)
+            .frame(width: size * 0.8, height: size * 0.8)
+            .position(
+                x: start.x + (end.x - start.x) * progress,
+                y: start.y + (end.y - start.y) * progress)
+            .shadow(color: .black.opacity(0.35), radius: 4, x: 0, y: 2)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.35)) { progress = 1 }
+            }
+            .allowsHitTesting(false)
     }
 }

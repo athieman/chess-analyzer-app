@@ -993,6 +993,13 @@ final class AppModel: ObservableObject {
                 puzzle.fen = replay.fens[ply - 1]
                 puzzle.bestUci = bestUci
                 puzzle.bestSan = bestSan
+                // The opponent's move that led to the puzzle position, for
+                // the reveal animation (the bad move is at 1-based `ply`,
+                // so its predecessor is the 0-based index ply-2).
+                if ply >= 2, ply - 2 < replay.moves.count, ply - 2 < replay.fens.count {
+                    puzzle.setupFen = replay.fens[ply - 2]
+                    puzzle.lastMove = replay.moves[ply - 2]
+                }
                 existing.append(puzzle)
             }
         }
