@@ -228,6 +228,15 @@ struct PuzzlePlayView: View {
         try? await Task.sleep(nanoseconds: 450_000_000)
         guard !Task.isCancelled else { return }
         revealPhase = .ready
+        // The slide is the opponent's move landing: sound it like the
+        // review board does — a capture when the destination square was
+        // occupied before the move (en passant reads as a quiet move;
+        // an acceptable edge).
+        if last.count >= 4 {
+            let destination = String(last.dropFirst(2).prefix(2))
+            let wasOccupied = Fen.placement(puzzle.setupFen ?? "").map { $0[destination] != nil } ?? false
+            SoundManager.shared.play(wasOccupied ? .capture : .move)
+        }
     }
 
     /// The position the board shows during the reveal: the predecessor when
