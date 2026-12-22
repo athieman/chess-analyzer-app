@@ -14,11 +14,6 @@ struct ProfileListView: View {
     @State private var pgnImportBusy = false
     @State private var pgnImportMessage: String?
     @State private var pgnImportError: String?
-    /// Automatic backup UI state.
-    @State private var showFolderPicker = false
-    @State private var autoBackupBusy = false
-    @State private var autoBackupStatus: String?
-    @State private var autoBackupFolder = AutoBackup.folderName
     /// Manual export progress: games decoded / total.
     @State private var backupDone = 0
     @State private var backupTotal = 0
@@ -147,55 +142,6 @@ struct ProfileListView: View {
                 }
 
                 Section("Backup") {
-                    // Automatic daily backups into a user-chosen folder
-                    // (iCloud Drive's folder included — a Files grant needs
-                    // no cloud entitlement).
-                    Toggle("Auto-backup daily", isOn: autoBackupToggle)
-
-                    if showFolderPicker {
-                        FolderPicker { url in
-                            showFolderPicker = false
-                            guard let url, url.startAccessingSecurityScopedResource() else { return }
-                            defer { url.stopAccessingSecurityScopedResource() }
-                            try? AutoBackup.setFolder(url)
-                            autoBackupFolder = AutoBackup.folderName ?? url.lastPathComponent
-                        }
-                    }
-
-                    Button {
-                        showFolderPicker = true
-                    } label: {
-                        Label(autoBackupFolder.map { "Folder: \($0)" } ?? "Choose backup folder…",
-                              systemImage: "folder")
-                    }
-
-                    Button {
-                        autoBackupBusy = true
-                        Task {
-                            do {
-                                try await model.runAutoBackup()
-                                autoBackupStatus = "Backed up to \(AutoBackup.folderName ?? "your folder")."
-                                backupError = nil
-                            } catch {
-                                backupError = error.localizedDescription
-                            }
-                            autoBackupBusy = false
-                        }
-                    } label: {
-                        Label(autoBackupBusy ? "Backing up…" : "Back Up Now",
-                              systemImage: "arrow.down.doc")
-                    }
-                    .disabled(autoBackupBusy || AutoBackup.folderURL() == nil)
-
-                    if let autoBackupStatus {
-                        Text(autoBackupStatus).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let last = AutoBackup.lastRun {
-                        Text("Last automatic backup run: \(last.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-
                     Button {
                         backupBusy = true
                         backupDone = 0
@@ -372,14 +318,6 @@ struct ProfileListView: View {
                 }
             }
             .onAppear {
-                // Automatic backup: run the daily backup when due (a revoked
-                // folder grant fails silently here; "Back Up Now" reports it).
-                if AutoBackup.needsRun() {
-                    Task {
-                        try? await model.runAutoBackup()
-                        autoBackupFolder = AutoBackup.folderName
-                    }
-                }
                 // Names stored by older versions are no longer options; reset.
                 if AnalysisSettings.movetimeDefaults[speedName] == nil {
                     speedName = AnalysisSettings.defaultSpeedName
@@ -416,21 +354,6 @@ struct ProfileListView: View {
                 }
             }
         }
-    }
-
-    private var autoBackupToggle: Binding<Bool> {
-        Binding(
-            get: { AutoBackup.isEnabled },
-            set: { enabled in
-                AutoBackup.setEnabled(enabled)
-                if enabled, AutoBackup.folderURL() == nil {
-                    showFolderPicker = true
-                }
-                if enabled, AutoBackup.needsRun() {
-                    Task { try? await model.runAutoBackup() }
-                }
-            }
-        )
     }
 
     private var trainingEnabledBinding: Binding<Bool> {

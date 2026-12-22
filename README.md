@@ -180,9 +180,6 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   before the game. Optionally run the engine over their last 25 games for
   accuracy, blunder rate, and weak-phase summaries — on demand, nothing
   stored.
-- **Auto-backup** — daily backups into a folder you choose (iCloud Drive's
-  folder included; a Files grant needs no cloud entitlement), plus a manual
-  "Back Up Now".
 - **Game filters** — search by opponent plus speed (bullet/blitz/rapid/
   classical), date range, and result pills; counts update with the filters.
 - **Marathon review** — the review toolbar's next-game button chains

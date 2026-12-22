@@ -1038,27 +1038,6 @@ final class AppModel: ObservableObject {
         return imported
     }
 
-    /// Write a fresh backup into the user-chosen folder (iCloud Drive or
-    /// anywhere else Files can reach). Returns the written file's URL.
-    @discardableResult
-    func runAutoBackup() async throws -> URL {
-        guard let folder = AutoBackup.folderURL() else {
-            throw NSError(domain: "ChessAnalyzer", code: 8, userInfo: [
-                NSLocalizedDescriptionKey: "Choose a backup folder first."])
-        }
-        guard folder.startAccessingSecurityScopedResource() else {
-            throw NSError(domain: "ChessAnalyzer", code: 9, userInfo: [
-                NSLocalizedDescriptionKey: "Backup folder access expired — choose the folder again."])
-        }
-        defer { folder.stopAccessingSecurityScopedResource() }
-        let source = try await makeBackupFile()
-        let destination = folder.appendingPathComponent(AutoBackup.fileName())
-        try? FileManager.default.removeItem(at: destination)
-        try FileManager.default.copyItem(at: source, to: destination)
-        AutoBackup.markRun()
-        return destination
-    }
-
     private func isAnalysisFailed(_ key: String) -> Bool {
         if case .failed = analysisStates[key] { return true }
         return false

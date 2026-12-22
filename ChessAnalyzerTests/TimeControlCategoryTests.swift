@@ -1,9 +1,8 @@
 import XCTest
 @testable import ChessAnalyzer
 
-/// Time-control categorisation for the account page's speed filter, and the
-/// auto-backup helpers.
-final class TimeControlAndBackupTests: XCTestCase {
+/// Time-control categorisation for the account page's speed filter.
+final class TimeControlCategoryTests: XCTestCase {
     private func game(timeControl: String?) -> GameRecord {
         GameRecord(id: "g", platform: .chesscom, white: "a", black: "b",
                    result: .unknown, timeControl: timeControl, pgnMoves: ["e4"])
@@ -33,37 +32,5 @@ final class TimeControlAndBackupTests: XCTestCase {
         XCTAssertEqual(TimeControlCategory.category(of: game(timeControl: "")), .unknown)
         XCTAssertEqual(TimeControlCategory.category(of: game(timeControl: "unlimited")), .unknown)
         XCTAssertEqual(TimeControlCategory.category(of: game(timeControl: "abc+def")), .unknown)
-    }
-
-    // MARK: AutoBackup
-
-    override func tearDown() {
-        for key in ["autoBackupEnabled", "autoBackupFolderBookmark",
-                    "autoBackupLastRun", "autoBackupFolderName"] {
-            UserDefaults.standard.removeObject(forKey: key)
-        }
-        super.tearDown()
-    }
-
-    func testBackupFileNameIsDated() {
-        var components = DateComponents()
-        components.year = 2026
-        components.month = 12
-        components.day = 21
-        let date = Calendar(identifier: .gregorian).date(from: components)!
-        XCTAssertEqual(AutoBackup.fileName(now: date), "ChessAnalyzer-Backup-2026-12-21.json")
-    }
-
-    func testNeedsRunRequiresEnabledAndThrottle() {
-        XCTAssertFalse(AutoBackup.needsRun(), "disabled by default")
-        AutoBackup.setEnabled(true)
-        // Enabled but no folder chosen.
-        XCTAssertFalse(AutoBackup.needsRun())
-        // (The folder-gated branch needs a real security-scoped bookmark,
-        // which unit tests cannot fabricate; the throttle itself is covered
-        // by lastRun below.)
-        AutoBackup.markRun()
-        XCTAssertEqual(AutoBackup.lastRun, AutoBackup.lastRun)
-        XCTAssertLessThan(Date().timeIntervalSince(AutoBackup.lastRun!), 5)
     }
 }
