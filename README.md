@@ -177,7 +177,9 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   games" library.
 - **Scout an opponent** — download an opponent's recent games (no account
   added) and see their record, color splits, average rating, and repertoire
-  before the game. Instant; runs no analysis.
+  before the game. Optionally run the engine over their last 25 games for
+  accuracy, blunder rate, and weak-phase summaries — on demand, nothing
+  stored.
 - **Auto-backup** — daily backups into a folder you choose (iCloud Drive's
   folder included; a Files grant needs no cloud entitlement), plus a manual
   "Back Up Now".

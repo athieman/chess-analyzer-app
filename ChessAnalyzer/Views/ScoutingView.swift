@@ -11,9 +11,19 @@ struct ScoutingView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var report: Report?
+    /// Deep-scout state: the on-demand engine run over the opponent's recent
+    /// games and its aggregate summary.
+    @State private var analysisTask: Task<Void, Never>?
+    @State private var analysisRunning = false
+    @State private var analysisDone = 0
+    @State private var analysisTotal = 0
+    @State private var scoutAnalysis: ScoutAnalysis.Summary?
 
     /// Everything the summary screen shows, computed once per scout.
     struct Report {
+        /// The handle the games were fetched for (results are computed
+        /// from this player's perspective).
+        var username: String
         var displayName: String
         var games: [GameRecord]
         var wins: Int
@@ -113,8 +123,62 @@ struct ScoutingView: View {
                     }
                 }
 
-                Section {
-                    Text("From their most recent games. Wins/losses are from the opponent's perspective; no analysis is run.")
+                Section("Deep scout") {
+                    if let summary = scoutAnalysis {
+                        if let acc = summary.avgAccuracy {
+                            HStack {
+                                Text("Average accuracy")
+                                Spacer()
+                                Text(String(format: "%.1f%%", acc)).foregroundStyle(.secondary)
+                            }
+                        }
+                        if let rate = summary.mistakeBlunderRate {
+                            HStack {
+                                Text("Mistakes + blunders")
+                                Spacer()
+                                Text(String(format: "%.1f%% of moves", rate)).foregroundStyle(.secondary)
+                            }
+                        }
+                        HStack {
+                            Text("Blunders")
+                            Spacer()
+                            Text("\(summary.blunders)").foregroundStyle(.secondary)
+                        }
+                        ForEach(summary.phases) { phase in
+                            HStack {
+                                Text(phase.name)
+                                Spacer()
+                                Text(String(format: "%.1f%% bad · %d moves",
+                                            phase.mistakeBlunderRate, phase.moves))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text("From their most recent \(summary.gamesAnalyzed) games.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if analysisRunning {
+                        ProgressView(value: Double(analysisDone), total: Double(max(analysisTotal, 1)))
+                        Text("Analyzing \(analysisDone) of \(analysisTotal) games…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Cancel", role: .destructive) {
+                            analysisTask?.cancel()
+                        }
+                    } else {
+                        Button {
+                            analyzeOpponentGames()
+                        } label: {
+                            Label(scoutAnalysis == nil
+                                  ? "Analyze their last \(min(25, report.games.count)) games"
+                                  : "Re-run analysis",
+                                  systemImage: "cpu")
+                        }
+                        .disabled(report.games.isEmpty)
+                    }
+
+                    Text("Runs the engine over their recent games at Quick speed — a few minutes for 25 games. Results are not stored; book moves are excluded from the rates.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -134,6 +198,40 @@ struct ScoutingView: View {
                     .font(.caption)
             } else {
                 Text("—").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Deep scout
+
+    /// Analyze the opponent's most recent games with the engine (Quick
+    /// speed, capped at 25 — a prep-sheet budget, not an archive run) and
+    /// aggregate the classifications. Runs off the main actor, game by
+    /// game, cancellable.
+    private func analyzeOpponentGames() {
+        guard let report, !report.games.isEmpty else { return }
+        let games = Array(report.games.prefix(25))
+        let name = report.username
+        analysisTotal = games.count
+        analysisDone = 0
+        scoutAnalysis = nil
+        analysisRunning = true
+        analysisTask = Task {
+            var results: [(GameRecord, GameAnalysis)] = []
+            for (index, game) in games.enumerated() {
+                if Task.isCancelled { break }
+                await MainActor.run { analysisDone = index }
+                let analysis: GameAnalysis? = await Task.detached(priority: .userInitiated) {
+                    try? analyzeGame(startFen: game.startFen, movesSan: game.pgnMoves,
+                                     movetimeMs: 100, listener: NoopAnalysisListener())
+                }.value
+                if let analysis { results.append((game, analysis)) }
+            }
+            await MainActor.run {
+                analysisRunning = false
+                if !results.isEmpty {
+                    scoutAnalysis = ScoutAnalysis.summarize(results, username: name)
+                }
             }
         }
     }
@@ -215,6 +313,7 @@ struct ScoutingView: View {
         }
 
         return Report(
+            username: username,
             displayName: displayName,
             games: games,
             wins: wins, draws: draws, losses: losses, unknown: unknown,
@@ -223,4 +322,10 @@ struct ScoutingView: View {
             asBlack: colorSplit("b"),
             families: OpeningFamilies.build(games: games, username: username))
     }
+}
+
+/// The deep-scout run reports per-game progress only through its own loop;
+/// the engine's per-move callback is unused here.
+private final class NoopAnalysisListener: AnalysisProgressListener, @unchecked Sendable {
+    func onProgress(completed: UInt32, total: UInt32) {}
 }
