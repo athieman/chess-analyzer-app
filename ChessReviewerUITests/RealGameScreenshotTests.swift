@@ -75,24 +75,8 @@ final class RealGameScreenshotTests: XCTestCase {
 
         normalizeToHomeScreen()
 
-        // Training scope: pause on either side's mistakes AND inaccuracies
-        // (defaults cover only the profile player's; testuser plays neither
-        // side). The settings rows sit below the fold in a lazy List.
-        for label in ["Include Opponent's Moves", "Include Inaccuracies"] {
-            var toggle = app.switches.matching(
-                NSPredicate(format: "label CONTAINS[c] %@", label)).firstMatch
-            var attempts = 0
-            while !toggle.exists && attempts < 12 {
-                app.swipeUp()
-                attempts += 1
-                toggle = app.switches.matching(
-                    NSPredicate(format: "label CONTAINS[c] %@", label)).firstMatch
-            }
-            XCTAssertTrue(toggle.waitForExistence(timeout: 5), "switch \(label)")
-            if toggle.value as? String != "1" { toggle.tap() }
-            XCTAssertEqual(toggle.value as? String, "1", "toggle \(label) should be on")
-            for _ in 0..<12 { app.swipeDown() }
-        }
+        // Training scope comes from the seed hook (see Store.seedUITestDataIfNeeded):
+        // pause on either side's mistakes and blunders, inaccuracies off.
 
         // Open the seeded account.
         var account = app.buttons.matching(
@@ -151,8 +135,8 @@ final class RealGameScreenshotTests: XCTestCase {
 
         let pause = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] 'try to find a better move'")).firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: 600),
-                      "the training pause should fire on a bad move")
+        XCTAssertTrue(pause.waitForExistence(timeout: 900),
+                      "the training pause should fire on a mistake or blunder")
         capture("real-02-pause")
     }
 }

@@ -197,6 +197,14 @@ actor Store {
         // precisely why tests must not inherit it.
         UserDefaults.standard.removeObject(forKey: "resumeReview")
         UserDefaults.standard.removeObject(forKey: "pendingAnalyzeAllProfileIds")
+        // Training scope, set for the store-screenshot journey: pause on
+        // either side's moves (the demo player is in none of its games), but
+        // on mistakes and blunders only — the shot must show a real blunder,
+        // not the first early inaccuracy. Set here rather than by tapping
+        // settings rows, which sit below the fold and resist test taps.
+        UserDefaults.standard.set(true, forKey: "trainingEnabled")
+        UserDefaults.standard.set(true, forKey: "trainingIncludesOpponentMoves")
+        UserDefaults.standard.set(false, forKey: "trainingIncludesInaccuracies")
     }
 
     /// All stored games, newest first.
