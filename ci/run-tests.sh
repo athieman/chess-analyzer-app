@@ -15,8 +15,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PROJECT=ChessAnalyzer.xcodeproj
-SCHEME=ChessAnalyzer
+PROJECT=ChessReviewer.xcodeproj
+SCHEME=ChessReviewer
 
 if [[ -n "${1:-}" ]]; then
     DEST="platform=iOS Simulator,id=$1"

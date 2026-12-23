@@ -1,7 +1,7 @@
 # Xcode project specification for xcodegen.
 # Run `./setup.sh` (or `xcodegen generate` here) after building the engine
 # artifacts into Frameworks/.
-name: ChessAnalyzer
+name: ChessReviewer
 options:
   bundleIdPrefix: com.chessanalyzer
   deploymentTarget:
@@ -66,7 +66,7 @@ targets:
         DEVELOPMENT_TEAM: AWAYFPB9X3
         CODE_SIGN_STYLE: Automatic
         # Home-screen name (PRODUCT_NAME stays space-free for the binary).
-        INFOPLIST_KEY_CFBundleDisplayName: Chess Analyzer
+        INFOPLIST_KEY_CFBundleDisplayName: Chess Reviewer
         GENERATE_INFOPLIST_FILE: YES
         # Export compliance: the app's only encryption is the OS-provided
         # TLS for its two HTTPS APIs, so archives never have to answer the
@@ -138,7 +138,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
 
 schemes:
-  ChessAnalyzer:
+  ChessReviewer:
     build:
       targets:
         ChessAnalyzer: all

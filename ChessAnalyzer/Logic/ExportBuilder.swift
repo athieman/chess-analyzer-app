@@ -5,7 +5,7 @@ enum ExportBuilder {
     /// One game as PGN: standard headers plus the main line. Games without
     /// moves export with headers only (the record still identifies them).
     static func pgn(for game: GameRecord) -> String {
-        var headers: [(String, String)] = [("Event", "Chess Analyzer")]
+        var headers: [(String, String)] = [("Event", "Chess Reviewer")]
         if let url = game.url, !url.isEmpty { headers.append(("Site", url)) }
         if let end = game.endTime {
             let f = DateFormatter()

@@ -19,7 +19,7 @@
         <string>/bin/zsh</string>
         <string>-l</string>
         <string>-c</string>
-        <string>/Users/andrew/Developer/Swift/ChessAnalyzer/ci/run-tests.sh</string>
+        <string>/Users/andrew/Developer/Swift/ChessReviewer/ci/run-tests.sh</string>
     </array>
     <key>StartCalendarInterval</key>
     <dict>

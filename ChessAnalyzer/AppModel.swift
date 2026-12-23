@@ -1158,7 +1158,7 @@ final class AppModel: ObservableObject {
     /// `progress` receives (games decoded, total games) during the export.
     func makeBackupFile(progress: ((Int, Int) -> Void)? = nil) async throws -> URL {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ChessAnalyzer-Backup.json")
+            .appendingPathComponent("ChessReviewer-Backup.json")
         try? FileManager.default.removeItem(at: url)
         try await store.exportBackup(to: url, progress: progress)
         return url

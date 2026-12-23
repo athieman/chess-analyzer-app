@@ -1,8 +1,8 @@
-# Chess Analyzer — iOS chess analysis app
+# Chess Reviewer — iOS chess analysis app
 
-[![CI](https://github.com/athieman/chess-analyzer-app/actions/workflows/ci.yml/badge.svg)](https://github.com/athieman/chess-analyzer-app/actions/workflows/ci.yml)
+[![CI](https://github.com/athieman/chess-reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/athieman/chess-reviewer/actions/workflows/ci.yml)
 
-**Chess Analyzer** is an iOS app that downloads games from **chess.com** and
+**Chess Reviewer** is an iOS app that downloads games from **chess.com** and
 **Lichess** accounts and analyzes them locally with the Stockfish 19 chess engine:
 chess.com-style move classification (Book → Brilliant → … → Blunder), an
 evaluation bar with win percentage, and an interactive "find the better move"
@@ -16,8 +16,8 @@ device except the game-fetch requests.
 
 ## Setup
 
-The engine lives in the chess-analyzer-engine repository (default
-`~/Developer/Rust/chess-analyzer-engine`; override with `ENGINE_REPO`). From
+The engine lives in the chess-reviewer-engine repository (default
+`~/Developer/Rust/chess-reviewer-engine`; override with `ENGINE_REPO`). From
 this directory:
 
 ```sh
@@ -30,7 +30,7 @@ brew install xcodegen                                                        # o
 each slice carries the dotprod/baseline Stockfish dylib pair) from the engine
 repo, regenerates the UniFFI Swift bindings, stages them under
 `Frameworks/`, and runs `xcodegen` to produce
-`ChessAnalyzer.xcodeproj`. Open the project in Xcode and run it on any
+`ChessReviewer.xcodeproj`. Open the project in Xcode and run it on any
 iOS 16+ simulator or device.
 
 Re-running `setup.sh` is always safe: everything the project needs — app,
@@ -107,7 +107,7 @@ Two test targets:
 Run with Cmd+U in Xcode, or:
 
 ```sh
-xcodebuild test -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
+xcodebuild test -project ChessReviewer.xcodeproj -scheme ChessReviewer \
   -destination 'platform=iOS Simulator,id=391D4CDB-D218-4195-9BB1-9F69254CB6A3' \
   -derivedDataPath /tmp/ca-test
 ```
@@ -134,7 +134,7 @@ workflow builds the engine and runs both test targets on every push.
   weekly and needs a redeploy):
 
   ```sh
-  xcodebuild -project ChessAnalyzer.xcodeproj -scheme ChessAnalyzer \
+  xcodebuild -project ChessReviewer.xcodeproj -scheme ChessReviewer \
     -destination 'id=00008140-000E64363C8B001C' -derivedDataPath /tmp/ca-device build
   xcrun devicectl device install app --device 00008140-000E64363C8B001C \
     /tmp/ca-device/Build/Products/Debug-iphoneos/ChessAnalyzer.app

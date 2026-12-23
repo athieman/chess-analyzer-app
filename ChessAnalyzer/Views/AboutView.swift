@@ -26,20 +26,20 @@ struct AboutView: View {
                     Text("The Rust analysis library powering this app: move classification, plain-language explanations, and the Stockfish shim.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Link(destination: URL(string: "https://github.com/athieman/chess-analyzer-engine")!) {
-                        Label("github.com/athieman/chess-analyzer-engine", systemImage: "link")
+                    Link(destination: URL(string: "https://github.com/athieman/chess-reviewer-engine")!) {
+                        Label("github.com/athieman/chess-reviewer-engine", systemImage: "link")
                     }
                 }
                 .padding(.vertical, 4)
             }
 
-            Section("Chess Analyzer") {
+            Section("Chess Reviewer") {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("This app — open source under the GPL.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Link(destination: URL(string: "https://github.com/athieman/chess-analyzer-app")!) {
-                        Label("github.com/athieman/chess-analyzer-app", systemImage: "link")
+                    Link(destination: URL(string: "https://github.com/athieman/chess-reviewer")!) {
+                        Label("github.com/athieman/chess-reviewer", systemImage: "link")
                     }
                 }
                 .padding(.vertical, 4)

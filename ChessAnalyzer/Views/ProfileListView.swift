@@ -259,7 +259,7 @@ struct ProfileListView: View {
                     PlayView()
                 }
             }
-            .navigationTitle("Chess Analyzer")
+            .navigationTitle("Chess Reviewer")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {

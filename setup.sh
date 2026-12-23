@@ -3,17 +3,17 @@
 #
 #   ./setup.sh          # full setup: engine libs + Swift bindings + xcodegen
 #
-# The engine is built from the chess-analyzer-engine repository; override its
+# The engine is built from the chess-reviewer-engine repository; override its
 # location with the ENGINE_REPO environment variable if it lives elsewhere:
 #
-#   ENGINE_REPO=~/code/chess-analyzer-engine ./setup.sh
+#   ENGINE_REPO=~/code/chess-reviewer-engine ./setup.sh
 #
 # Requires: Xcode, xcodegen (brew install xcodegen), and the Rust iOS targets
 # (rustup target add aarch64-apple-ios aarch64-apple-ios-sim).
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ENGINE_REPO="${ENGINE_REPO:-$HOME/Developer/Rust/chess-analyzer-engine}"
+ENGINE_REPO="${ENGINE_REPO:-$HOME/Developer/Rust/chess-reviewer-engine}"
 
 if [ ! -f "$ENGINE_REPO/shim/package_ios.sh" ]; then
     echo "error: engine repo not found at $ENGINE_REPO" >&2
@@ -42,7 +42,7 @@ if command -v xcodegen >/dev/null 2>&1; then
     echo "==> Generating Xcode project…"
     (cd "$PROJECT_DIR" && xcodegen generate)
     echo ""
-    echo "Done. Open ChessAnalyzer.xcodeproj and run it."
+    echo "Done. Open ChessReviewer.xcodeproj and run it."
 else
     echo ""
     echo "xcodegen not found — install it (brew install xcodegen), then run:"
