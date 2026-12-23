@@ -58,8 +58,10 @@ targets:
     settings:
       base:
         # com.chessanalyzer.app is taken by another developer on the
-        # portal; identifiers are globally unique.
-        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzer
+        # portal; identifiers are globally unique. The id changed with
+        # the rebrand to Chess Reviewer (the App Store Connect record
+        # and data container follow the new id).
+        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessReviewer
         PRODUCT_NAME: ChessAnalyzer
         # Personal development team for device installs (Xcode registers
         # the connected device automatically with -allowProvisioningUpdates).
@@ -106,7 +108,7 @@ targets:
         # Explicit under the owned namespace: the default prefix
         # (com.chessanalyzer) belongs to another developer, and the device
         # test runner signs as <bundle id>.xctrunner.
-        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzerUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessReviewerUITests
         # Device runs sign the test runner too; the simulator does not
         # need it, but the same settings work for both.
         DEVELOPMENT_TEAM: AWAYFPB9X3
@@ -124,7 +126,7 @@ targets:
       - target: ChessAnalyzer
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessAnalyzerTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.andrewthieman.ChessReviewerTests
         GENERATE_INFOPLIST_FILE: YES
         DEVELOPMENT_TEAM: AWAYFPB9X3
         CODE_SIGN_STYLE: Automatic
