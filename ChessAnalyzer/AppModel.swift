@@ -1153,12 +1153,16 @@ final class AppModel: ObservableObject {
 
     // MARK: - Backup
 
-    /// Write the whole library to one JSON file in a temporary location,
-    /// ready for sharing.
+    /// Write the whole library to one JSON file in the app's Documents
+    /// folder, which the Files app shows as the app's own folder (the app
+    /// sets UIFileSharingEnabled for exactly this). The temp directory is
+    /// not an option: iOS purges it at will, and a backup the user cannot
+    /// find is no backup at all.
     /// `progress` receives (games decoded, total games) during the export.
     func makeBackupFile(progress: ((Int, Int) -> Void)? = nil) async throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ChessReviewer-Backup.json")
+        let documents = FileManager.default.urls(
+            for: .documentDirectory, in: .userDomainMask).first!
+        let url = documents.appendingPathComponent("ChessReviewer-Backup.json")
         try? FileManager.default.removeItem(at: url)
         try await store.exportBackup(to: url, progress: progress)
         return url

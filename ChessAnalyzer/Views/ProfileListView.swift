@@ -280,6 +280,10 @@ struct ProfileListView: View {
                 VStack(spacing: 16) {
                     Text("Backup ready")
                         .font(.headline)
+                    Text("Saved to the Files app, in this app's folder. Share to keep a copy elsewhere (AirDrop, Drive, …).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     if let url = backupZipURL {
                         ShareLink(item: url) {
                             Label("Share Backup", systemImage: "square.and.arrow.up")

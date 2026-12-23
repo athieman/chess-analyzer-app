@@ -115,6 +115,7 @@
 		32C7A99CF6EBBE328231165C /* GameEnd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEnd.swift; sourceTree = "<group>"; };
 		3372E73F009188C671F8A9A6 /* SpeechTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTextTests.swift; sourceTree = "<group>"; };
 		34954A4FFD0A7EBD22389F7F /* king.svg */ = {isa = PBXFileReference; path = king.svg; sourceTree = "<group>"; };
+		356FC4A1BF2D5D454AE4BEC9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3A3436C41E61BBE13A3C9BD9 /* AnalyzeAllView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzeAllView.swift; sourceTree = "<group>"; };
 		3CF6908914ACAE2579FDDFA3 /* OpeningFamilies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamilies.swift; sourceTree = "<group>"; };
 		3EBCD5E2423307BA5776C5FC /* AnalysisSpeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSpeedTests.swift; sourceTree = "<group>"; };
@@ -202,6 +203,7 @@
 				83AAC9A8D3E55574B999C808 /* ChessAnalyzerApp.swift */,
 				82C49C5D802E1260ED4C8A85 /* Database.swift */,
 				868D5A48A2F3E75FD5C650A4 /* EngineLicense-GPL-3.0.txt */,
+				356FC4A1BF2D5D454AE4BEC9 /* Info.plist */,
 				BE8F912A242FB9D9EA03C424 /* Models.swift */,
 				060C4CCFBDFCFFAAB1FBC781 /* PrivacyInfo.xcprivacy */,
 				FA67A8BEB8B488C48FB7760D /* Store.swift */,
@@ -639,13 +641,9 @@
 					"$(inherited)",
 					"\"Frameworks\"",
 				);
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Frameworks/engineFFI-include";
-				INFOPLIST_KEY_CFBundleDisplayName = "Chess Reviewer";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_FILE = ChessAnalyzer/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -674,13 +672,9 @@
 					"$(inherited)",
 					"\"Frameworks\"",
 				);
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Frameworks/engineFFI-include";
-				INFOPLIST_KEY_CFBundleDisplayName = "Chess Reviewer";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_FILE = ChessAnalyzer/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
