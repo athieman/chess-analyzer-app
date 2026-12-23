@@ -146,6 +146,19 @@ enum IllegalMoveExplanation {
         return true
     }
 
+    /// Is the side to move in `fen` in check? Checkmate counts (the king is
+    /// still attacked) — the sound layer uses this to announce a move that
+    /// delivers check.
+    static func isKingInCheck(fen: String) -> Bool {
+        guard let placement = Fen.placement(fen) else { return false }
+        let sideToMove = Fen.sideToMove(fen)
+        let kingPiece: Character = sideToMove == "w" ? "K" : "k"
+        guard let kingSquare = placement.first(where: { $0.value == kingPiece })?.key else {
+            return false
+        }
+        return isAttacked(kingSquare, byWhite: sideToMove != "w", placement: placement)
+    }
+
     // MARK: Attack and pin detection
 
     private static let knightSteps = [(1, 2), (2, 1), (-1, 2), (-2, 1),

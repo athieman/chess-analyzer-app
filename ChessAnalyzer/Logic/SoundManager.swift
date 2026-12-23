@@ -11,7 +11,7 @@ final class SoundManager {
         UserDefaults.standard.object(forKey: "soundEffectsEnabled") as? Bool ?? true
     }
 
-    enum Effect: String { case move, capture }
+    enum Effect: String { case move, capture, check }
 
     private var players: [Effect: AVAudioPlayer] = [:]
     private let lock = NSLock()
@@ -30,7 +30,11 @@ final class SoundManager {
                 return
             }
             created.prepareToPlay()
-            created.volume = effect == .capture ? 0.5 : 0.3
+            switch effect {
+            case .move: created.volume = 0.3
+            case .capture: created.volume = 0.5
+            case .check: created.volume = 0.45
+            }
             players[effect] = created
             player = created
         }
@@ -45,7 +49,9 @@ final class SoundManager {
 
     /// A short WAV for the effect: the move is a soft low thock (a decaying
     /// 180 Hz tone, 90 ms); the capture is a sharper double tap (two 40 ms
-    /// bursts of 320 Hz with a silent gap). 16-bit PCM mono.
+    /// bursts of 320 Hz with a silent gap); the check is an ascending two-tone
+    /// alert (440 Hz, then a longer 660 Hz) that reads as "attention" rather
+    /// than another impact. 16-bit PCM mono.
     static func wavData(for effect: Effect) -> Data {
         let bursts: [(frequency: Double, ms: Int)]
         switch effect {
@@ -53,6 +59,8 @@ final class SoundManager {
             bursts = [(180, 90)]
         case .capture:
             bursts = [(320, 40), (0, 25), (320, 40)] // (0 Hz = silence gap)
+        case .check:
+            bursts = [(440, 55), (0, 20), (660, 75)]
         }
         var samples: [Int16] = []
         samples.reserveCapacity(bursts.reduce(0) { $0 + $1.ms * sampleRate / 1000 })

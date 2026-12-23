@@ -102,4 +102,31 @@ final class IllegalMoveExplanationTests: XCTestCase {
         let r = reason("4k3/4r3/8/8/8/8/4R3/K7 b - - 0 1", color: "b", "e7", "d7")
         XCTAssertEqual(r, "That rook is pinned to your king.")
     }
+
+    // MARK: - Check detection (the sound layer's question)
+
+    func testStartposIsNotCheck() {
+        XCTAssertFalse(IllegalMoveExplanation.isKingInCheck(fen: Fen.startpos))
+    }
+
+    func testUnblockedFileIsCheck() {
+        // White queen e3 eyes the black king on e8 down an empty e-file.
+        XCTAssertTrue(IllegalMoveExplanation.isKingInCheck(
+            fen: "4k3/8/8/8/8/8/4Q3/4K3 b - - 0 1"))
+    }
+
+    func testCheckmateCountsAsCheck() {
+        // Scholar's mate landed: Qf7 attacks the black king on e8. Mate is
+        // still check — the sound layer cannot tell the difference and
+        // should not have to.
+        XCTAssertTrue(IllegalMoveExplanation.isKingInCheck(
+            fen: "rnb1kbnr/pppp1Qpp/8/8/8/8/PPPP1PPP/RNB1KBNR b KQkq - 0 1"))
+    }
+
+    func testBlockedSliderIsNotCheck() {
+        // Same idea as the file test, but a white pawn on e5 stands between
+        // the queen and the king: attacked squares are not checked squares.
+        XCTAssertFalse(IllegalMoveExplanation.isKingInCheck(
+            fen: "4k3/8/8/8/8/4P3/4Q3/4K3 b - - 0 1"))
+    }
 }

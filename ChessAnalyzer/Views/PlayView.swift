@@ -429,8 +429,9 @@ struct PlayView: View {
         let before = fen
         recordSan(for: uci)
         try? engine.borrowing().makeMove(uci: uci)
-        playSoundForMove(before: before)
-        historyFens.append(engine.borrowing().getFen())
+        let after = engine.borrowing().getFen()
+        playSoundForMove(before: before, after: after)
+        historyFens.append(after)
         moves.append(uci)
         // Increment the mover's clock.
         if clockIncrementSeconds > 0 {
@@ -446,10 +447,17 @@ struct PlayView: View {
 
     // MARK: Move sounds
 
-    /// A capture shrinks the piece count (covers en passant too); anything
-    /// else is a quiet move sound.
-    private func playSoundForMove(before: String) {
-        let captured = Self.pieceCount(before) > Self.pieceCount(fen)
+    /// A move that delivers check announces itself: the check tone replaces
+    /// the impact sound instead of layering on top of it. Otherwise a capture
+    /// shrinks the piece count (covers en passant too); anything else is a
+    /// quiet move sound. `after` is the position the move produced — `fen`
+    /// itself still lags until the caller appends it.
+    private func playSoundForMove(before: String, after: String) {
+        if IllegalMoveExplanation.isKingInCheck(fen: after) {
+            SoundManager.shared.play(.check)
+            return
+        }
+        let captured = Self.pieceCount(before) > Self.pieceCount(after)
         SoundManager.shared.play(captured ? .capture : .move)
     }
 
@@ -500,8 +508,9 @@ struct PlayView: View {
                 }
                 recordSan(for: chosen)
                 try? engine.borrowing().makeMove(uci: chosen)
-                playSoundForMove(before: positionFen)
-                historyFens.append(engine.borrowing().getFen())
+                let after = engine.borrowing().getFen()
+                playSoundForMove(before: positionFen, after: after)
+                historyFens.append(after)
                 moves.append(chosen)
                 if clockIncrementSeconds > 0 {
                     timeLeft[mover, default: 0] += clockIncrementSeconds

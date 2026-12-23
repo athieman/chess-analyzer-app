@@ -333,6 +333,12 @@ struct GameReviewView: View {
             return capturePrefixes[index].byWhite.count + capturePrefixes[index].byBlack.count
         }
         let captured = captures(ply) > captures(ply - 1)
+        // A move that delivered check announces itself: the check tone
+        // replaces the impact sound (fens[ply] is the position it produced).
+        if ply < fens.count, IllegalMoveExplanation.isKingInCheck(fen: fens[ply]) {
+            SoundManager.shared.play(.check)
+            return
+        }
         SoundManager.shared.play(captured ? .capture : .move)
     }
 

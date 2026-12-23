@@ -266,7 +266,14 @@ struct PuzzlePlayView: View {
         if last.count >= 4 {
             let destination = String(last.dropFirst(2).prefix(2))
             let wasOccupied = Fen.placement(puzzle.setupFen ?? "").map { $0[destination] != nil } ?? false
-            SoundManager.shared.play(wasOccupied ? .capture : .move)
+            // The revealed move is the opponent's, and the puzzle position
+            // is the board it lands on: if the side to move there is in
+            // check, the move delivered it, and the check tone announces it.
+            if IllegalMoveExplanation.isKingInCheck(fen: puzzle.fen) {
+                SoundManager.shared.play(.check)
+            } else {
+                SoundManager.shared.play(wasOccupied ? .capture : .move)
+            }
         }
     }
 
