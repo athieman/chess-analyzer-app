@@ -237,6 +237,10 @@ struct PuzzlePlayView: View {
 
     private func prepareBoard() {
         guard let puzzle else { return }
+        // A new puzzle is a new position: never keep narrating the previous
+        // one's verdict. Covers every entry point (Next, tapping a row,
+        // restarting the queue) because this runs from the per-puzzle task.
+        SpeechManager.shared.stop()
         try? engine.borrowing().setFen(fen: puzzle.fen)
         selectedSquare = nil
         legalTargets = []
