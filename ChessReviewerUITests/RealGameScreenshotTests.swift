@@ -105,7 +105,7 @@ final class RealGameScreenshotTests: XCTestCase {
         // the month group may start collapsed — expand it like the
         // journeys do when the row is not realized.
         let gameRow = app.buttons.matching(NSPredicate(
-            format: "label CONTAINS[c] '3,361' OR label CONTAINS[c] '3361'")).firstMatch
+            format: "label CONTAINS[c] '3,330' OR label CONTAINS[c] '3330'")).firstMatch
         if !gameRow.waitForExistence(timeout: 3) {
             let month = app.buttons.matching(
                 NSPredicate(format: "label CONTAINS[c] '2025'")).firstMatch
@@ -119,7 +119,7 @@ final class RealGameScreenshotTests: XCTestCase {
             rowAttempts += 1
         }
         XCTAssertTrue(gameRow.waitForExistence(timeout: 10),
-                      "the bundled game (Carlsen 3361) should be in the seeded library — "
+                      "the bundled game (Carlsen 3330) should be in the seeded library — "
                       + "if this fails, the seed hook did not run")
         gameRow.tap()
 
@@ -157,8 +157,12 @@ final class RealGameScreenshotTests: XCTestCase {
             NSPredicate(format: "label CONTAINS[c] 'try to find a better move'")).firstMatch
         XCTAssertTrue(pause.waitForExistence(timeout: 900),
                       "the training pause should fire on a mistake or blunder")
+        // The verdict text names whoever played the move — "You just
+        // played", "Your opponent just played", or (when the profile player
+        // is in neither seat) the mover's name — so match the question's
+        // tail, which every variant shares.
         let verdict = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS[c] 'your opponent just played'")).firstMatch
+            NSPredicate(format: "label CONTAINS[c] 'just played' AND label CONTAINS[c] 'best move'")).firstMatch
         var onBlunder = verdict.exists
             && (verdict.label as String).lowercased().contains("blunder")
         for _ in 0..<10 where !onBlunder {

@@ -752,7 +752,16 @@ struct GameReviewView: View {
         if let playerColor, assessment?.color.lowercased() == playerColor {
             return "You just played \(move). Can you find the best move instead? Tap a piece, then its destination."
         }
-        return "Your opponent just played \(move). Can you find the best move for \(moverName(session.ply))? Tap a piece, then its destination."
+        let mover = moverName(session.ply)
+        // The profile player is in neither seat (imported/scouted games, or
+        // a demo library): there is no "you" and no "opponent" here. The
+        // previous wording contradicted itself — it called the move the
+        // opponent's while asking the question for the mover — so name the
+        // mover instead.
+        guard playerColor != nil else {
+            return "\(mover) just played \(move). Can you find the best move for \(mover)? Tap a piece, then its destination."
+        }
+        return "Your opponent just played \(move). Can you find the best move for \(mover)? Tap a piece, then its destination."
     }
 
     private func moverName(_ ply: Int) -> String {
