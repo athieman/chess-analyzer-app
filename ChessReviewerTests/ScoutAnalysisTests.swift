@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Deep-scout aggregation: opponent-perspective accuracy, blunder counts,
 /// phase buckets, and the book-move exclusion.

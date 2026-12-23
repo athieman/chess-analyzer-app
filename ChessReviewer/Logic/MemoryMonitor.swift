@@ -14,7 +14,7 @@ import os.log
 enum MemoryMonitor {
 
     private static let log =
-        OSLog(subsystem: "com.andrewthieman.ChessAnalyzer", category: "memory")
+        OSLog(subsystem: "com.andrewthieman.ChessReviewer", category: "memory")
 
     /// Start monitoring: footprint samples every 15 s for the process
     /// lifetime, plus a memory-warning observer that purges idle engines.

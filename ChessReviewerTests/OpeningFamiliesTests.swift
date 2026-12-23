@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Opening-family grouping: classification from the player's perspective,
 /// W/D/L accounting, ordering, and the undetermined-result edge cases.

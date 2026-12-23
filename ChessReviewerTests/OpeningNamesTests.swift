@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 final class OpeningNamesTests: XCTestCase {
     func testDeepNamesBeatFamilies() {

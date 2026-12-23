@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ChessAnalyzerApp: App {
+struct ChessReviewerApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 

@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// End-of-game strings: the spoken verdict ("You win by resignation.") and
 /// the on-screen description ("bob resigned"). Both were pinned down with

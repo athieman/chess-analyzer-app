@@ -1203,5 +1203,5 @@ final class AppModel: ObservableObject {
 }
 
 extension Notification.Name {
-    static let analysisDidComplete = Notification.Name("ChessAnalyzer.analysisDidComplete")
+    static let analysisDidComplete = Notification.Name("ChessReviewer.analysisDidComplete")
 }

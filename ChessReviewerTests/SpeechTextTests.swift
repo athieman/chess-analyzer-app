@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Unit tests for the SAN → spoken-form conversions. These phrases were
 /// pinned down with the user (letter names for files, "captures" instead

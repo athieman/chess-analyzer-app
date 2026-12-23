@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Persistence layer against a temporary store directory: round-trips,
 /// corruption tolerance, and the backup export/import merge. Games and

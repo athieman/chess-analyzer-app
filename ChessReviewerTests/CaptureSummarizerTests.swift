@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Unit tests for the capture walking behind the review screen's captured-
 /// pieces row and material chip. Fixtures are hand-built move/FEN chains

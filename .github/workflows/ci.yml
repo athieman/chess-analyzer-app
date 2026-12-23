@@ -94,7 +94,7 @@ jobs:
         run: |
           xcodebuild test -scheme ChessReviewer \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:ChessAnalyzerTests
+            -only-testing:ChessReviewerTests
 
   ui-journeys:
     name: UI journeys
@@ -163,4 +163,4 @@ jobs:
         run: |
           xcodebuild test -scheme ChessReviewer \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:ChessAnalyzerUITests
+            -only-testing:ChessReviewerUITests

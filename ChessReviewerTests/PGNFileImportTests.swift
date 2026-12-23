@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// PGN file import: the multi-game splitter, header mapping, and stable ids.
 final class PGNFileImportTests: XCTestCase {

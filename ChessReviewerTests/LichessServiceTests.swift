@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Lichess API client against a mocked transport: profile parsing, the
 /// NDJSON game stream, and the single polite 429 retry. No live network.

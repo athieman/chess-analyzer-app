@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// The real engine inside the packaged app. The Stockfish dylibs are loaded
 /// by dlopen at runtime, and App Store processing only accepts them

@@ -1,6 +1,6 @@
 import XCTest
 import Darwin
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// THROWAWAY diagnostic (delete after use): how much memory does a large
 /// downloaded library actually cost? The jetsam question hinges on the

@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// The illegal-move explanations the puzzle screen speaks and shows. Pure
 /// board logic: each case is a position plus an attempted move, and the

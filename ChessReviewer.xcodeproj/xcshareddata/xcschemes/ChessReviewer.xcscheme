@@ -16,9 +16,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "856B8A1B536C51BFD58BDFE9"
-               BuildableName = "ChessAnalyzer.app"
-               BlueprintName = "ChessAnalyzer"
+               BlueprintIdentifier = "01B263DA13FA8E389E4DB21D"
+               BuildableName = "ChessReviewer.app"
+               BlueprintName = "ChessReviewer"
                ReferencedContainer = "container:ChessReviewer.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -30,9 +30,9 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "A4BBCAF273494863C631FCEA"
-               BuildableName = "ChessAnalyzerTests.xctest"
-               BlueprintName = "ChessAnalyzerTests"
+               BlueprintIdentifier = "799327FDA526B979D06E663A"
+               BuildableName = "ChessReviewerTests.xctest"
+               BlueprintName = "ChessReviewerTests"
                ReferencedContainer = "container:ChessReviewer.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -47,9 +47,9 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "856B8A1B536C51BFD58BDFE9"
-            BuildableName = "ChessAnalyzer.app"
-            BlueprintName = "ChessAnalyzer"
+            BlueprintIdentifier = "01B263DA13FA8E389E4DB21D"
+            BuildableName = "ChessReviewer.app"
+            BlueprintName = "ChessReviewer"
             ReferencedContainer = "container:ChessReviewer.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -59,9 +59,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "A4BBCAF273494863C631FCEA"
-               BuildableName = "ChessAnalyzerTests.xctest"
-               BlueprintName = "ChessAnalyzerTests"
+               BlueprintIdentifier = "799327FDA526B979D06E663A"
+               BuildableName = "ChessReviewerTests.xctest"
+               BlueprintName = "ChessReviewerTests"
                ReferencedContainer = "container:ChessReviewer.xcodeproj">
             </BuildableReference>
          </TestableReference>
@@ -70,9 +70,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "33EDCDEC50D90476DBCE2D52"
-               BuildableName = "ChessAnalyzerUITests.xctest"
-               BlueprintName = "ChessAnalyzerUITests"
+               BlueprintIdentifier = "F4BF31A42DD795D1787706CD"
+               BuildableName = "ChessReviewerUITests.xctest"
+               BlueprintName = "ChessReviewerUITests"
                ReferencedContainer = "container:ChessReviewer.xcodeproj">
             </BuildableReference>
          </TestableReference>
@@ -94,9 +94,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "856B8A1B536C51BFD58BDFE9"
-            BuildableName = "ChessAnalyzer.app"
-            BlueprintName = "ChessAnalyzer"
+            BlueprintIdentifier = "01B263DA13FA8E389E4DB21D"
+            BuildableName = "ChessReviewer.app"
+            BlueprintName = "ChessReviewer"
             ReferencedContainer = "container:ChessReviewer.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -113,9 +113,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "856B8A1B536C51BFD58BDFE9"
-            BuildableName = "ChessAnalyzer.app"
-            BlueprintName = "ChessAnalyzer"
+            BlueprintIdentifier = "01B263DA13FA8E389E4DB21D"
+            BuildableName = "ChessReviewer.app"
+            BlueprintName = "ChessReviewer"
             ReferencedContainer = "container:ChessReviewer.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

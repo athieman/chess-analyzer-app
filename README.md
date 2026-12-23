@@ -84,7 +84,7 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessAnalyzerTests** (131 tests) — pure logic: capture walking (en
+- **ChessReviewerTests** (131 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification and repertoire grouping from the
   player's perspective, evaluation-bar maths, end-of-game wording, export
@@ -95,7 +95,7 @@ Two test targets:
   corruption tolerance, backup export/import), and AppModel orchestration
   (add/remove profiles, download-all paging and archive walking,
   incremental sync, error surfacing, and the analyze-everything queue).
-- **ChessAnalyzerUITests** (10 journeys) — the real app, launched on the
+- **ChessReviewerUITests** (10 journeys) — the real app, launched on the
   simulator and tapped like a user would: home screen, account page and
   its bottom tabs, Analyze All (start → progress → cancel), a game review
   whose analysis starts on its own, a full move against Stockfish, a
@@ -118,7 +118,7 @@ unattended: the UI journeys guard against UI-copy drift — exact-label
 queries have gone stale against renamed buttons before, and only a regular
 run notices. `ci/com.chessanalyzer.nightly-tests.plist` is a LaunchAgent
 template that schedules it nightly at 03:00 (install instructions in the
-file's comment; results land in `~/Library/Logs/ChessAnalyzerTests.log`).
+file's comment; results land in `~/Library/Logs/ChessReviewerTests.log`).
 
 The engine's own Rust suite (`cargo test` in the engine repo, ~110 tests)
 runs in GitHub CI on every push (`.github/workflows/ci.yml`); this repo's
@@ -137,7 +137,7 @@ workflow builds the engine and runs both test targets on every push.
   xcodebuild -project ChessReviewer.xcodeproj -scheme ChessReviewer \
     -destination 'id=00008140-000E64363C8B001C' -derivedDataPath /tmp/ca-device build
   xcrun devicectl device install app --device 00008140-000E64363C8B001C \
-    /tmp/ca-device/Build/Products/Debug-iphoneos/ChessAnalyzer.app
+    /tmp/ca-device/Build/Products/Debug-iphoneos/ChessReviewer.app
   ```
 
 ## Storage and startup
@@ -176,14 +176,14 @@ manual cache clearing is needed.
 ## Architecture
 
 ```
-ChessAnalyzer/             SwiftUI app target
+ChessReviewer/           SwiftUI app target
   AppModel.swift           profiles, sync orchestration, analysis state
   Models.swift             platform models (profiles, games) + FEN reader
   Store.swift              JSON persistence, bundled decode caches, backup
   Logic/                   pure testable logic (capture walking)
   Services/                chess.com + Lichess HTTP, speech synthesis
   Views/                   SwiftUI screens
-ChessAnalyzerTests/        XCTest target (capture logic, speech text)
+ChessReviewerTests/        XCTest target (capture logic, speech text)
 project.yml                xcodegen spec (app, tests, scheme)
 setup.sh                   engine artifacts + project generation
 Frameworks/                engine xcframework + bindings (generated, gitignored)
@@ -270,5 +270,5 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 Analysis is powered by [Stockfish](https://github.com/official-stockfish/Stockfish)
 (Stockfish developers), used under the GNU General Public License v3. The app
 and engine are distributed under the same license (GPLv3 — full text in the
-repository's `LICENSE` file and `ChessAnalyzer/EngineLicense-GPL-3.0.txt`,
+repository's `LICENSE` file and `ChessReviewer/EngineLicense-GPL-3.0.txt`,
 also shown in the app's About page).

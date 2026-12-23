@@ -34,7 +34,7 @@ sys.exit("no available iPhone simulator")
     DEST="platform=iOS Simulator,id=$UDID"
 fi
 
-echo "==> Running ChessAnalyzer tests on $DEST"
+echo "==> Running Chess Reviewer tests on $DEST"
 xcodebuild test \
     -project "$PROJECT" \
     -scheme "$SCHEME" \

@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 @MainActor
 final class AnalysisSpeedTests: XCTestCase {

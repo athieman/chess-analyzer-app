@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// chess.com API client against a mocked transport: response parsing,
 /// error mapping, the retry policy (429 + 5xx), and the archive-walking

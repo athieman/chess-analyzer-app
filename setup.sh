@@ -26,10 +26,10 @@ sh "$ENGINE_REPO/shim/package_ios.sh" >/dev/null
 
 echo "==> Staging artifacts under Frameworks/…"
 mkdir -p "$PROJECT_DIR/Frameworks/swift" "$PROJECT_DIR/Frameworks/engineFFI-include"
-rm -rf "$PROJECT_DIR/Frameworks/ChessAnalyzerEngine.xcframework"
-cp -R "$ENGINE_REPO/target/ios/ChessAnalyzerEngine.xcframework" \
-      "$PROJECT_DIR/Frameworks/ChessAnalyzerEngine.xcframework"
-cp "$ENGINE_REPO/target/ios/swift/chess_analyzer_engine.swift" \
+rm -rf "$PROJECT_DIR/Frameworks/ChessReviewerEngine.xcframework"
+cp -R "$ENGINE_REPO/target/ios/ChessReviewerEngine.xcframework" \
+      "$PROJECT_DIR/Frameworks/ChessReviewerEngine.xcframework"
+cp "$ENGINE_REPO/target/ios/swift/chess_reviewer_engine.swift" \
    "$PROJECT_DIR/Frameworks/swift/"
 cp "$ENGINE_REPO/target/ios/swift/chess_analyzer_engineFFI.h" \
    "$PROJECT_DIR/Frameworks/engineFFI-include/"

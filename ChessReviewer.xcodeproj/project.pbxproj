@@ -7,182 +7,182 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		02EF465BEF7D3C4C37CE1179 /* CaptureSummarizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9512AFFC5FE41DE87F3B6F30 /* CaptureSummarizerTests.swift */; };
-		056AA586FFAEC1A8D154EA46 /* ExportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 215D3CC7C56EBF8A31A63FB1 /* ExportBuilder.swift */; };
-		0E8FE212DAF94681BB53C174 /* ChessAnalyzerEngine.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 618CD5BED30AB74C5E514009 /* ChessAnalyzerEngine.xcframework */; };
-		11B7462868375A2DF8BEF409 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C49C5D802E1260ED4C8A85 /* Database.swift */; };
-		177F6874D6011F6335E77773 /* GameReviewMoveStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E7335EBB6C8604ACAB11307 /* GameReviewMoveStrip.swift */; };
-		193C3F06BB4F007BE0FE64C9 /* rook.svg in Resources */ = {isa = PBXBuildFile; fileRef = 22FCC3062CCEA5F1616AB045 /* rook.svg */; };
-		1A9BF1FDD1203D59F9B4BB23 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE8F912A242FB9D9EA03C424 /* Models.swift */; };
-		1DA828EE29D289B7D98828FA /* EndOfGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7974ED0B269C7CE0E45A466 /* EndOfGameTests.swift */; };
-		2421232FA5B101FF41B204E8 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80179B4571BC9F2D633037BE /* AppModel.swift */; };
-		26BC28F75FE129BC00EC99B0 /* MockURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAADC2AA5516A7F5156AD4F6 /* MockURLProtocol.swift */; };
-		2746B553CE0F67A2DBC0BEBD /* ScoutAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A638A1E505AF99F4308E7E0 /* ScoutAnalysisTests.swift */; };
-		2790DDC8CEBC83A7478160BE /* TimeControlCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53ACD700A0ABCAE4CBBED20C /* TimeControlCategory.swift */; };
-		27C0D75795598D062F01143A /* king.svg in Resources */ = {isa = PBXBuildFile; fileRef = 34954A4FFD0A7EBD22389F7F /* king.svg */; };
-		28065B479863F6F21D9B1F22 /* LichessServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BF5DE65D8141B10E53AC289 /* LichessServiceTests.swift */; };
-		291670D7E2FDC75B6EC61845 /* ChessPieceShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A187F59DE1466B55E619672D /* ChessPieceShape.swift */; };
-		2C000AC6B091506BF7EC9B53 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7217D12A90BEE355FA00BCE3 /* Components.swift */; };
-		3325E64FC542F88C5E58ADDA /* GameListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C00E224B81C8FA5D1F21A1C /* GameListView.swift */; };
-		33286A7C2DA149460692E723 /* GameEnd.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32C7A99CF6EBBE328231165C /* GameEnd.swift */; };
-		3967AF3102C60F9AE6A444CA /* IllegalMoveExplanation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 835274E821BF32FE097BA955 /* IllegalMoveExplanation.swift */; };
-		4854CC34FF9C787B29379958 /* ScoutingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F81571AFE701943AAEF019 /* ScoutingView.swift */; };
-		48FB806757248E887B244D92 /* OpeningNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2E16115E02931001C11A2E /* OpeningNames.swift */; };
-		49C3F492B81538358CC83B23 /* ScoutAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70BB6BC0B1D014267A509B2A /* ScoutAnalysis.swift */; };
-		4C759E0F6A9B4D8D1E81B75D /* GameReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6390601E28CABC76FE2BD10D /* GameReviewView.swift */; };
-		509DC4CC836B46B7FCAF259F /* StoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3058024F3700DD8ED002826B /* StoreTests.swift */; };
-		5664CA33E1CA9B7C2E7C0461 /* EngineSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 985C7B3B792D52AC380D0EDB /* EngineSmokeTests.swift */; };
-		57343737DE35AD13DEA83828 /* EnginePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5FF7DAEE3FA2F67E431029 /* EnginePool.swift */; };
-		59140B024648062249383A4F /* bishop.svg in Resources */ = {isa = PBXBuildFile; fileRef = D0B02EA696410799679B4A29 /* bishop.svg */; };
-		5BA2A3DF7B5EB93F46D0D1CF /* OpeningFamilies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF6908914ACAE2579FDDFA3 /* OpeningFamilies.swift */; };
-		6037E99FE2F21197EBAC722A /* MemoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D4E58078664B8ABFAFD625 /* MemoryMonitor.swift */; };
-		6393D4D36F699CD7078CB57B /* ClassificationLegend.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDCCC07447E55121A94F0187 /* ClassificationLegend.swift */; };
-		6BFF2C12C2029D8D3E258D42 /* TimeControlCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1E854578A944167072F0F8A /* TimeControlCategoryTests.swift */; };
-		6C1525EDC78A114AAC36ECB7 /* pawn.svg in Resources */ = {isa = PBXBuildFile; fileRef = 9D4DAD209BCF1D96C5227C5A /* pawn.svg */; };
-		6E506FC48C586592B6A7EB38 /* CaptureSummarizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D08554C94346AB4B0BC03A /* CaptureSummarizer.swift */; };
-		6E9CD9CDE7979AF07FFCB5E5 /* knight.svg in Resources */ = {isa = PBXBuildFile; fileRef = A0D03272324E984387E4E9BD /* knight.svg */; };
-		728A28B6C656CACF39FF47EF /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA67A8BEB8B488C48FB7760D /* Store.swift */; };
-		76E80219DB52A089FB060D97 /* IllegalMoveExplanationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9B983D074F129EB347FC6C /* IllegalMoveExplanationTests.swift */; };
-		82080469BC60EDC2C4D2B047 /* OpeningNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B57014BFD0897CB081BF2D /* OpeningNamesTests.swift */; };
-		82E212F95CF1BFB6EFD14B6F /* ChessComService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA42D9DD1AA83C5937774262 /* ChessComService.swift */; };
-		83C28BE228D05359F7535D23 /* ReviewEval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4874F8C20C631A58819378F0 /* ReviewEval.swift */; };
-		84E60EEC8EA7EDC87116AE60 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 060C4CCFBDFCFFAAB1FBC781 /* PrivacyInfo.xcprivacy */; };
-		908D5C9BE3278E1DBB44833D /* queen.svg in Resources */ = {isa = PBXBuildFile; fileRef = 2FD193846C7496314D44DE80 /* queen.svg */; };
-		93D088FDC2CE74C520C1B618 /* ProfileListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3E6AD7747A488DFBB570AA /* ProfileListView.swift */; };
-		97BA95375909CB18626E880B /* SoundManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 964180488B11468B7D9733AC /* SoundManager.swift */; };
-		989849AB1F6CC86AE24F9C08 /* PGNFileImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7DE70117FE94D316143A777 /* PGNFileImportTests.swift */; };
-		9CE3C94DB61EE4558E1F9F4F /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFEAED4AD354260435D0B52 /* SpeechService.swift */; };
-		A2E19BC8F5F75A5DA09D8D27 /* ReviewLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 254901021C08EF6F6A3C72E4 /* ReviewLogicTests.swift */; };
-		ADFB5D5CFFF4512EE3A7C4E6 /* GameResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448DC7981F843887FEB576DD /* GameResults.swift */; };
-		B34852F9F8730C3CD9DC0FF1 /* PlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9E7D455140F260F90D930AE /* PlayView.swift */; };
-		B75EA2ECE00B567B910FC9B3 /* OpeningFamiliesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED8746C8F3EEB398C4B7F43 /* OpeningFamiliesTests.swift */; };
-		B7A2E784CCF0496D87E44376 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 296039F9D0A2F5D3915E009F /* StatsView.swift */; };
-		BF5CC212E1A0EC9123017B2B /* RepertoireView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1427189C3929CB9796A51CE5 /* RepertoireView.swift */; };
-		C43C9DBE37116E023ACAC2B2 /* ChessComServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D38FBF2551BB95A1EC9A4ED /* ChessComServiceTests.swift */; };
-		C93E15F858724729469665C6 /* BoardPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648D41935C127E62CB20C331 /* BoardPalette.swift */; };
-		CB33CFD1BEEB6AC8A5FF47EF /* AnalysisSpeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EBCD5E2423307BA5776C5FC /* AnalysisSpeedTests.swift */; };
-		CB4DB2DD42512A8F3BDD9EC0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E1E67B66250C82FE929E0693 /* Assets.xcassets */; };
-		CEE3448D8610AC98B5B2BAE7 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD36AC2FEEFB9F9D24365F29 /* BoardView.swift */; };
-		CFDF36A7E2B59BE38C3393A9 /* chess_analyzer_engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF289369A85F47782CA8885A /* chess_analyzer_engine.swift */; };
-		D0078C1289044AC3060C7104 /* AnalyzeAllView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A3436C41E61BBE13A3C9BD9 /* AnalyzeAllView.swift */; };
-		D06B0D788B90BC804092543F /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB54056AF2C8373F1B51B487 /* AppModelTests.swift */; };
-		D160CF67B8660CCFA5ABA165 /* UserJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10E8741F337ACDCC071190E8 /* UserJourneyTests.swift */; };
-		D9E386D4F663BAEB4C42445D /* Puzzle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF1FE146D233CD531D75DD6 /* Puzzle.swift */; };
-		DFBB004CBB7E29E68F3AF593 /* LichessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9013A9EA48BF6AA040114059 /* LichessService.swift */; };
-		E0E3183474DAF255C1FE8A03 /* LibraryMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42794DA9B8334F252DD14286 /* LibraryMemoryTests.swift */; };
-		E1442844E98802B1EC9E9B10 /* SpeechTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3372E73F009188C671F8A9A6 /* SpeechTextTests.swift */; };
-		E26A7E3DE5E3A32BC2B0911A /* GameReviewModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811EC0D783E87E48F9DD8012 /* GameReviewModels.swift */; };
-		E481EEFE1A5C8308EE3C39DE /* PuzzlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 255E306A5B9669041CBDF78E /* PuzzlesView.swift */; };
-		E93DD5DCD9AE6607125089C5 /* EngineLicense-GPL-3.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = 868D5A48A2F3E75FD5C650A4 /* EngineLicense-GPL-3.0.txt */; };
-		EAF7609C25EBED3CEA4C3671 /* ExportBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C339EFFA863484DF511D771 /* ExportBuilderTests.swift */; };
-		F0154167F11DC9F37E2B7529 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B92B5B62F8D683D6BF26767 /* AboutView.swift */; };
-		F5CB46B09B2C1C5C82C3C894 /* PGNFileImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F47B147BCC8888E323FCC20 /* PGNFileImport.swift */; };
-		F99AEED6F955E5DAA4179CCA /* GameReviewTrainingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66781A9798C6E067AD546A7 /* GameReviewTrainingPanel.swift */; };
-		FD79931F0313C469FABC3158 /* ChessAnalyzerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AAC9A8D3E55574B999C808 /* ChessAnalyzerApp.swift */; };
+		0635D498986A846B4158DF8D /* MockURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8C168C72DBC233FB1C4AE9 /* MockURLProtocol.swift */; };
+		07E321F4BFB0ABAC7C88EC50 /* ChessPieceShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14DA1FFFA2542BDFCF9D86BE /* ChessPieceShape.swift */; };
+		08252969433126786E115008 /* PlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F15F8B0B53182032089863B /* PlayView.swift */; };
+		08DB3956D14C2244038AAF22 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 882E9608F0B9B74D9F52741C /* StatsView.swift */; };
+		097ED74B84EB02E24CED18CF /* bishop.svg in Resources */ = {isa = PBXBuildFile; fileRef = C8E70B6C8D9B60302C7DF4A9 /* bishop.svg */; };
+		119C0F9288F2BF89CF2E4862 /* StoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D8ED812DA74A987588C766E /* StoreTests.swift */; };
+		1397DE453DC820FD777358FD /* OpeningNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE80E7814D5322B6069404E1 /* OpeningNamesTests.swift */; };
+		18B9EFAFEE6D897D1ED82F28 /* BoardPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B18606CEB666EDB8B656FFC /* BoardPalette.swift */; };
+		19C6127D6547DBBADDA00B18 /* EnginePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8965EA28B32843138A40D56 /* EnginePool.swift */; };
+		1C861F3DB6A3827E5DF966CF /* EngineSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B1EEE2DAB80DB870608913 /* EngineSmokeTests.swift */; };
+		2057CFDD4E8CBD9B78A74386 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F9FE8697E8C3FDFFBA70EC /* Components.swift */; };
+		223062EEDF7FE4BE1CDA9A86 /* MemoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1C0F43F68ECAE77810E443 /* MemoryMonitor.swift */; };
+		2398BDB2CA4AB6E9E835F73A /* GameResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92885E7E64A6AED441B3DCDD /* GameResults.swift */; };
+		263165081E0ADDDA8642AFDD /* ChessComService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E6A4777BA85A39D6954368 /* ChessComService.swift */; };
+		26669C0211BE62B5B178FB85 /* ChessComServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E61FFF013D92E807B183102 /* ChessComServiceTests.swift */; };
+		2A01C4D43631918C871CB459 /* AnalysisSpeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF6DF5CA534F2E4C55968073 /* AnalysisSpeedTests.swift */; };
+		2A17697240179A01B9870E76 /* ChessReviewerEngine.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 43B5B44FF853C534CAEC2DAB /* ChessReviewerEngine.xcframework */; };
+		2DA4E857DACCA44833A8C7E9 /* EndOfGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 371FFBD9B8AC453A61C081C9 /* EndOfGameTests.swift */; };
+		2DB4056BC4A02AC03690BB11 /* IllegalMoveExplanationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36E62A024BA4A30C411898EA /* IllegalMoveExplanationTests.swift */; };
+		35FBD8B0FA9F6B3115A3D75E /* ReviewEval.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4933E9747F54BAB90718726 /* ReviewEval.swift */; };
+		3A112135E32241C3E1077ED1 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4C2602D82F4B3BFCC88A3E /* Database.swift */; };
+		451C6AD36DC97F406718E1FF /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED43AFA8D821F6A505490D3 /* AppModel.swift */; };
+		5154A9540455DF9EDEEF98FD /* PGNFileImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 296A6DD88EFC60411BAFA51B /* PGNFileImportTests.swift */; };
+		52942690CAF18F4802BDC264 /* SoundManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05BF4E68C7E14F56E68C2C00 /* SoundManager.swift */; };
+		60AE8F6C087C3E63B62932AB /* PGNFileImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2D32FBCD982AEBC3501193 /* PGNFileImport.swift */; };
+		6232546FE9882427FAAAC45C /* ProfileListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 629397320D8E8871D39BC4D1 /* ProfileListView.swift */; };
+		62481F0660EA447159036098 /* CaptureSummarizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D688EFAADC6D805037AF239 /* CaptureSummarizer.swift */; };
+		6477C073638C2EC2C40E3B91 /* knight.svg in Resources */ = {isa = PBXBuildFile; fileRef = 36D8768FB1E083976FF340F8 /* knight.svg */; };
+		656B99F83220179780880157 /* GameReviewMoveStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32A727740053068B207380DA /* GameReviewMoveStrip.swift */; };
+		685DFE63A209CE154A277E25 /* LibraryMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0F99E31B1F9D87C51A9008 /* LibraryMemoryTests.swift */; };
+		6BF7245207C7C164ACDFDAFB /* LichessServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87625C76667446A74A85CA2C /* LichessServiceTests.swift */; };
+		6C15D579F4DFC64AAA872295 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 794A543E4F97F0E5E8185977 /* PrivacyInfo.xcprivacy */; };
+		6E1417EB2811D4B1CA4A92AD /* CaptureSummarizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4933148FBE00F6D6A1BDAD81 /* CaptureSummarizerTests.swift */; };
+		72B3D844C48915E122147F97 /* ChessReviewerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDDB4BA8DBD91DF45839F1B8 /* ChessReviewerApp.swift */; };
+		75DBC79EB2CD58F1580D88E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA0208A31BC5C063B82F032D /* Assets.xcassets */; };
+		75EB0AC42D327C62EBFF4F26 /* chess_reviewer_engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C896B1736190EF8FC436940 /* chess_reviewer_engine.swift */; };
+		76257E3BDB064D9008AE923D /* ExportBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61C79DA7046670A7A754101 /* ExportBuilderTests.swift */; };
+		7E75D3637ADC75BC24222A3E /* SpeechTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 172743A7A2F5B88F4DB2293B /* SpeechTextTests.swift */; };
+		80CDF56449DDB5792497ECE8 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CD71F943D344510E3F7EE3F /* Store.swift */; };
+		89452D3280ADCCE8ADDECABE /* GameEnd.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4220D1981B7AEF539F3DE0B /* GameEnd.swift */; };
+		90EF5130B345D621B6FEB3AB /* PuzzlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3660AF4754C1D71C30597964 /* PuzzlesView.swift */; };
+		93DACE7783F034443F365CA0 /* pawn.svg in Resources */ = {isa = PBXBuildFile; fileRef = 1CB29A73949EC675BF6C17B9 /* pawn.svg */; };
+		950D8350B053F16AE2E7F393 /* EngineLicense-GPL-3.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = 17CFE399FF01008B64CA8693 /* EngineLicense-GPL-3.0.txt */; };
+		9847847F7012F3249AE41BC5 /* GameReviewModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6CB22EF5E78AFB00DEBCE0 /* GameReviewModels.swift */; };
+		9C3DA8483E7ADD117119535C /* GameReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0156BC00563FADFC80E1256 /* GameReviewView.swift */; };
+		A4B365CB85DB494F0A0E7307 /* OpeningFamilies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234C72E7A928D565E6FE5FF0 /* OpeningFamilies.swift */; };
+		ACB4ABE4DFBA3201556F48AD /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B9D7207F0473DE7FCB846F /* SpeechService.swift */; };
+		B1C2DEAA86EDFD233FE3F92A /* ScoutingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81AE43F96F375AD5D55E7A0 /* ScoutingView.swift */; };
+		B26D59327FB87D5432F8E20E /* ReviewLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94314E5E3FDF5F7C15BA5C55 /* ReviewLogicTests.swift */; };
+		B6B86F703AF8A34390C85526 /* TimeControlCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE300E89F390071208BCD598 /* TimeControlCategoryTests.swift */; };
+		B975CB4E98E4E359E8ECC0DC /* OpeningNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3816DC3B045D0AB42EDE334D /* OpeningNames.swift */; };
+		B9B9097BE9DB9E8AD8F397EC /* LichessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82206381A0C18EBC7EAAE0B6 /* LichessService.swift */; };
+		BFB4AA54FF98F899E8ED26BF /* GameListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98AD145BA0FA69D1E4A95AF4 /* GameListView.swift */; };
+		C04963607F09F72C0BBF5667 /* IllegalMoveExplanation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D9B47F6B79543B09EB0FB3E /* IllegalMoveExplanation.swift */; };
+		C0E90EC5B6B0D2CA520CD80F /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545AAD9598A12C48576D70A0 /* Models.swift */; };
+		C256B11F1D2A92A298DB04EB /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4345DEEF92C793464484C8CF /* AboutView.swift */; };
+		C640D755D180306898740774 /* RepertoireView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4380638002FB99F937F17349 /* RepertoireView.swift */; };
+		D3BF659C3D88E3A3EE505738 /* AnalyzeAllView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8441BCCDD6217D0C65D68C1B /* AnalyzeAllView.swift */; };
+		DB0889FB725AD541E45CC4EA /* GameReviewTrainingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956483B6148D8E424DD1CE66 /* GameReviewTrainingPanel.swift */; };
+		DE5056947AC3CA7997C8F82A /* ScoutAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146469E28D981FCE08303331 /* ScoutAnalysisTests.swift */; };
+		E424A6D542E6219450B338A0 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB067C2886CE1392CF95F2E /* AppModelTests.swift */; };
+		E57246F3B5134241ECECB496 /* UserJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FB2FC6E0CA6F1DAB4F2044 /* UserJourneyTests.swift */; };
+		EE10A42EBB2CF0ABE0FD885C /* Puzzle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AF3D8B33F94B3F2A58D18EB /* Puzzle.swift */; };
+		EF5EA7E219E39C0FDA9FE1F8 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F05177603A6595BDC65B5D5B /* BoardView.swift */; };
+		F3AEFAF1E630EF04DD9C5439 /* ScoutAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B859847536FAF78439265A7 /* ScoutAnalysis.swift */; };
+		F40BAC32FC8CC700801737CF /* ExportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A8A3BEF63ABE7B5DA15055 /* ExportBuilder.swift */; };
+		F50ECFF72717BFC894E6D825 /* rook.svg in Resources */ = {isa = PBXBuildFile; fileRef = EDA518E80BD1E1A9EB4DAB19 /* rook.svg */; };
+		F7287D67B0713221919437B7 /* queen.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3138C9B364284D0861E8E207 /* queen.svg */; };
+		F7C929713FF24B14F9B0FBF5 /* OpeningFamiliesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392423CE45D31242774EED70 /* OpeningFamiliesTests.swift */; };
+		F7F1A6FD70EB122F5BC61CE5 /* ClassificationLegend.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF8CC12E13FC012774A8F63F /* ClassificationLegend.swift */; };
+		F83046DAD31EA6D5AF5DF5E8 /* TimeControlCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1996398222965E9AD4A3248F /* TimeControlCategory.swift */; };
+		F9D2631D968DC3CCDE9BA295 /* king.svg in Resources */ = {isa = PBXBuildFile; fileRef = 2EFE1C9A38E585D2EE9CA17C /* king.svg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		5F4887B38F2C51847C5A8212 /* PBXContainerItemProxy */ = {
+		33AFBF55E096610761CC02DE /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E4D6F61955078B8792C16E5F /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 856B8A1B536C51BFD58BDFE9;
-			remoteInfo = ChessAnalyzer;
+			remoteGlobalIDString = 01B263DA13FA8E389E4DB21D;
+			remoteInfo = ChessReviewer;
 		};
-		7A43E720EEEE2CE9C9682A0E /* PBXContainerItemProxy */ = {
+		81C40BB8B72FA4C92A70B00B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E4D6F61955078B8792C16E5F /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 856B8A1B536C51BFD58BDFE9;
-			remoteInfo = ChessAnalyzer;
+			remoteGlobalIDString = 01B263DA13FA8E389E4DB21D;
+			remoteInfo = ChessReviewer;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		060C4CCFBDFCFFAAB1FBC781 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		10E8741F337ACDCC071190E8 /* UserJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserJourneyTests.swift; sourceTree = "<group>"; };
-		1427189C3929CB9796A51CE5 /* RepertoireView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepertoireView.swift; sourceTree = "<group>"; };
-		1F47B147BCC8888E323FCC20 /* PGNFileImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PGNFileImport.swift; sourceTree = "<group>"; };
-		215D3CC7C56EBF8A31A63FB1 /* ExportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportBuilder.swift; sourceTree = "<group>"; };
-		22FCC3062CCEA5F1616AB045 /* rook.svg */ = {isa = PBXFileReference; path = rook.svg; sourceTree = "<group>"; };
-		254901021C08EF6F6A3C72E4 /* ReviewLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewLogicTests.swift; sourceTree = "<group>"; };
-		255E306A5B9669041CBDF78E /* PuzzlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PuzzlesView.swift; sourceTree = "<group>"; };
-		26D08554C94346AB4B0BC03A /* CaptureSummarizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizer.swift; sourceTree = "<group>"; };
-		296039F9D0A2F5D3915E009F /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
-		29CE89CED4D0257A85027144 /* ChessAnalyzerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ChessAnalyzerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		2ED8746C8F3EEB398C4B7F43 /* OpeningFamiliesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamiliesTests.swift; sourceTree = "<group>"; };
-		2FD193846C7496314D44DE80 /* queen.svg */ = {isa = PBXFileReference; path = queen.svg; sourceTree = "<group>"; };
-		3058024F3700DD8ED002826B /* StoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreTests.swift; sourceTree = "<group>"; };
-		32C7A99CF6EBBE328231165C /* GameEnd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEnd.swift; sourceTree = "<group>"; };
-		3372E73F009188C671F8A9A6 /* SpeechTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTextTests.swift; sourceTree = "<group>"; };
-		34954A4FFD0A7EBD22389F7F /* king.svg */ = {isa = PBXFileReference; path = king.svg; sourceTree = "<group>"; };
-		356FC4A1BF2D5D454AE4BEC9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		3A3436C41E61BBE13A3C9BD9 /* AnalyzeAllView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzeAllView.swift; sourceTree = "<group>"; };
-		3CF6908914ACAE2579FDDFA3 /* OpeningFamilies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamilies.swift; sourceTree = "<group>"; };
-		3EBCD5E2423307BA5776C5FC /* AnalysisSpeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSpeedTests.swift; sourceTree = "<group>"; };
-		42794DA9B8334F252DD14286 /* LibraryMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryMemoryTests.swift; sourceTree = "<group>"; };
-		448DC7981F843887FEB576DD /* GameResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameResults.swift; sourceTree = "<group>"; };
-		4675A7A841B84C2DAFA8F317 /* ChessAnalyzer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ChessAnalyzer.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4874F8C20C631A58819378F0 /* ReviewEval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewEval.swift; sourceTree = "<group>"; };
-		4B92B5B62F8D683D6BF26767 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
-		4C00E224B81C8FA5D1F21A1C /* GameListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameListView.swift; sourceTree = "<group>"; };
-		53ACD700A0ABCAE4CBBED20C /* TimeControlCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeControlCategory.swift; sourceTree = "<group>"; };
-		618CD5BED30AB74C5E514009 /* ChessAnalyzerEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ChessAnalyzerEngine.xcframework; path = Frameworks/ChessAnalyzerEngine.xcframework; sourceTree = "<group>"; };
-		6390601E28CABC76FE2BD10D /* GameReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewView.swift; sourceTree = "<group>"; };
-		648D41935C127E62CB20C331 /* BoardPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPalette.swift; sourceTree = "<group>"; };
-		68F81571AFE701943AAEF019 /* ScoutingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutingView.swift; sourceTree = "<group>"; };
-		6BF5DE65D8141B10E53AC289 /* LichessServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LichessServiceTests.swift; sourceTree = "<group>"; };
-		6C9B983D074F129EB347FC6C /* IllegalMoveExplanationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllegalMoveExplanationTests.swift; sourceTree = "<group>"; };
-		70BB6BC0B1D014267A509B2A /* ScoutAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutAnalysis.swift; sourceTree = "<group>"; };
-		7217D12A90BEE355FA00BCE3 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
-		7AFEAED4AD354260435D0B52 /* SpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechService.swift; sourceTree = "<group>"; };
-		7C339EFFA863484DF511D771 /* ExportBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportBuilderTests.swift; sourceTree = "<group>"; };
-		7C3E6AD7747A488DFBB570AA /* ProfileListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileListView.swift; sourceTree = "<group>"; };
-		7D5FF7DAEE3FA2F67E431029 /* EnginePool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePool.swift; sourceTree = "<group>"; };
-		80179B4571BC9F2D633037BE /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
-		811EC0D783E87E48F9DD8012 /* GameReviewModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewModels.swift; sourceTree = "<group>"; };
-		82C49C5D802E1260ED4C8A85 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
-		835274E821BF32FE097BA955 /* IllegalMoveExplanation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllegalMoveExplanation.swift; sourceTree = "<group>"; };
-		83AAC9A8D3E55574B999C808 /* ChessAnalyzerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessAnalyzerApp.swift; sourceTree = "<group>"; };
-		868D5A48A2F3E75FD5C650A4 /* EngineLicense-GPL-3.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "EngineLicense-GPL-3.0.txt"; sourceTree = "<group>"; };
-		9013A9EA48BF6AA040114059 /* LichessService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LichessService.swift; sourceTree = "<group>"; };
-		9512AFFC5FE41DE87F3B6F30 /* CaptureSummarizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizerTests.swift; sourceTree = "<group>"; };
-		964180488B11468B7D9733AC /* SoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundManager.swift; sourceTree = "<group>"; };
-		985C7B3B792D52AC380D0EDB /* EngineSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSmokeTests.swift; sourceTree = "<group>"; };
-		9A638A1E505AF99F4308E7E0 /* ScoutAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutAnalysisTests.swift; sourceTree = "<group>"; };
-		9D38FBF2551BB95A1EC9A4ED /* ChessComServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessComServiceTests.swift; sourceTree = "<group>"; };
-		9D4DAD209BCF1D96C5227C5A /* pawn.svg */ = {isa = PBXFileReference; path = pawn.svg; sourceTree = "<group>"; };
-		9E7335EBB6C8604ACAB11307 /* GameReviewMoveStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewMoveStrip.swift; sourceTree = "<group>"; };
-		A0D03272324E984387E4E9BD /* knight.svg */ = {isa = PBXFileReference; path = knight.svg; sourceTree = "<group>"; };
-		A187F59DE1466B55E619672D /* ChessPieceShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessPieceShape.swift; sourceTree = "<group>"; };
-		A7974ED0B269C7CE0E45A466 /* EndOfGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndOfGameTests.swift; sourceTree = "<group>"; };
-		A9E7D455140F260F90D930AE /* PlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayView.swift; sourceTree = "<group>"; };
-		AA42D9DD1AA83C5937774262 /* ChessComService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessComService.swift; sourceTree = "<group>"; };
-		AAADC2AA5516A7F5156AD4F6 /* MockURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockURLProtocol.swift; sourceTree = "<group>"; };
-		AB54056AF2C8373F1B51B487 /* AppModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelTests.swift; sourceTree = "<group>"; };
-		AEF1FE146D233CD531D75DD6 /* Puzzle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Puzzle.swift; sourceTree = "<group>"; };
-		B0D4E58078664B8ABFAFD625 /* MemoryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryMonitor.swift; sourceTree = "<group>"; };
-		B1E854578A944167072F0F8A /* TimeControlCategoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeControlCategoryTests.swift; sourceTree = "<group>"; };
-		BE8F912A242FB9D9EA03C424 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		C4B57014BFD0897CB081BF2D /* OpeningNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningNamesTests.swift; sourceTree = "<group>"; };
-		C7DE70117FE94D316143A777 /* PGNFileImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PGNFileImportTests.swift; sourceTree = "<group>"; };
-		CD36AC2FEEFB9F9D24365F29 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
-		CF289369A85F47782CA8885A /* chess_analyzer_engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = chess_analyzer_engine.swift; sourceTree = "<group>"; };
-		D0B02EA696410799679B4A29 /* bishop.svg */ = {isa = PBXFileReference; path = bishop.svg; sourceTree = "<group>"; };
-		E1E67B66250C82FE929E0693 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		F1BDA3B4625EF02921EC6998 /* ChessAnalyzerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ChessAnalyzerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		F66781A9798C6E067AD546A7 /* GameReviewTrainingPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewTrainingPanel.swift; sourceTree = "<group>"; };
-		FA67A8BEB8B488C48FB7760D /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
-		FDCCC07447E55121A94F0187 /* ClassificationLegend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassificationLegend.swift; sourceTree = "<group>"; };
-		FE2E16115E02931001C11A2E /* OpeningNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningNames.swift; sourceTree = "<group>"; };
+		05BF4E68C7E14F56E68C2C00 /* SoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundManager.swift; sourceTree = "<group>"; };
+		0B859847536FAF78439265A7 /* ScoutAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutAnalysis.swift; sourceTree = "<group>"; };
+		0CD71F943D344510E3F7EE3F /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		0E4C2602D82F4B3BFCC88A3E /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
+		146469E28D981FCE08303331 /* ScoutAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutAnalysisTests.swift; sourceTree = "<group>"; };
+		14DA1FFFA2542BDFCF9D86BE /* ChessPieceShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessPieceShape.swift; sourceTree = "<group>"; };
+		172743A7A2F5B88F4DB2293B /* SpeechTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTextTests.swift; sourceTree = "<group>"; };
+		17CFE399FF01008B64CA8693 /* EngineLicense-GPL-3.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "EngineLicense-GPL-3.0.txt"; sourceTree = "<group>"; };
+		1996398222965E9AD4A3248F /* TimeControlCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeControlCategory.swift; sourceTree = "<group>"; };
+		1CB29A73949EC675BF6C17B9 /* pawn.svg */ = {isa = PBXFileReference; path = pawn.svg; sourceTree = "<group>"; };
+		1E8C168C72DBC233FB1C4AE9 /* MockURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockURLProtocol.swift; sourceTree = "<group>"; };
+		234C72E7A928D565E6FE5FF0 /* OpeningFamilies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamilies.swift; sourceTree = "<group>"; };
+		296A6DD88EFC60411BAFA51B /* PGNFileImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PGNFileImportTests.swift; sourceTree = "<group>"; };
+		2D0F99E31B1F9D87C51A9008 /* LibraryMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryMemoryTests.swift; sourceTree = "<group>"; };
+		2EFE1C9A38E585D2EE9CA17C /* king.svg */ = {isa = PBXFileReference; path = king.svg; sourceTree = "<group>"; };
+		3138C9B364284D0861E8E207 /* queen.svg */ = {isa = PBXFileReference; path = queen.svg; sourceTree = "<group>"; };
+		32A727740053068B207380DA /* GameReviewMoveStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewMoveStrip.swift; sourceTree = "<group>"; };
+		32B1EEE2DAB80DB870608913 /* EngineSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSmokeTests.swift; sourceTree = "<group>"; };
+		3660AF4754C1D71C30597964 /* PuzzlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PuzzlesView.swift; sourceTree = "<group>"; };
+		36D8768FB1E083976FF340F8 /* knight.svg */ = {isa = PBXFileReference; path = knight.svg; sourceTree = "<group>"; };
+		36E62A024BA4A30C411898EA /* IllegalMoveExplanationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllegalMoveExplanationTests.swift; sourceTree = "<group>"; };
+		371FFBD9B8AC453A61C081C9 /* EndOfGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndOfGameTests.swift; sourceTree = "<group>"; };
+		3816DC3B045D0AB42EDE334D /* OpeningNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningNames.swift; sourceTree = "<group>"; };
+		392423CE45D31242774EED70 /* OpeningFamiliesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamiliesTests.swift; sourceTree = "<group>"; };
+		3AF3D8B33F94B3F2A58D18EB /* Puzzle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Puzzle.swift; sourceTree = "<group>"; };
+		3B18606CEB666EDB8B656FFC /* BoardPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPalette.swift; sourceTree = "<group>"; };
+		3E61FFF013D92E807B183102 /* ChessComServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessComServiceTests.swift; sourceTree = "<group>"; };
+		3F15F8B0B53182032089863B /* PlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayView.swift; sourceTree = "<group>"; };
+		42F9FE8697E8C3FDFFBA70EC /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		4345DEEF92C793464484C8CF /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		4380638002FB99F937F17349 /* RepertoireView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepertoireView.swift; sourceTree = "<group>"; };
+		43B5B44FF853C534CAEC2DAB /* ChessReviewerEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ChessReviewerEngine.xcframework; path = Frameworks/ChessReviewerEngine.xcframework; sourceTree = "<group>"; };
+		4933148FBE00F6D6A1BDAD81 /* CaptureSummarizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizerTests.swift; sourceTree = "<group>"; };
+		545AAD9598A12C48576D70A0 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		54A8A3BEF63ABE7B5DA15055 /* ExportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportBuilder.swift; sourceTree = "<group>"; };
+		55312A8539FECCB054603E61 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		55B823A8AA7379D19EC3752B /* ChessReviewerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ChessReviewerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C896B1736190EF8FC436940 /* chess_reviewer_engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = chess_reviewer_engine.swift; sourceTree = "<group>"; };
+		629397320D8E8871D39BC4D1 /* ProfileListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileListView.swift; sourceTree = "<group>"; };
+		794A543E4F97F0E5E8185977 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7D8ED812DA74A987588C766E /* StoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreTests.swift; sourceTree = "<group>"; };
+		82206381A0C18EBC7EAAE0B6 /* LichessService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LichessService.swift; sourceTree = "<group>"; };
+		8441BCCDD6217D0C65D68C1B /* AnalyzeAllView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzeAllView.swift; sourceTree = "<group>"; };
+		87625C76667446A74A85CA2C /* LichessServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LichessServiceTests.swift; sourceTree = "<group>"; };
+		882E9608F0B9B74D9F52741C /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		8D688EFAADC6D805037AF239 /* CaptureSummarizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizer.swift; sourceTree = "<group>"; };
+		8D9B47F6B79543B09EB0FB3E /* IllegalMoveExplanation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllegalMoveExplanation.swift; sourceTree = "<group>"; };
+		92885E7E64A6AED441B3DCDD /* GameResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameResults.swift; sourceTree = "<group>"; };
+		94314E5E3FDF5F7C15BA5C55 /* ReviewLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewLogicTests.swift; sourceTree = "<group>"; };
+		956483B6148D8E424DD1CE66 /* GameReviewTrainingPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewTrainingPanel.swift; sourceTree = "<group>"; };
+		98AD145BA0FA69D1E4A95AF4 /* GameListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameListView.swift; sourceTree = "<group>"; };
+		9A1C0F43F68ECAE77810E443 /* MemoryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryMonitor.swift; sourceTree = "<group>"; };
+		9A6CB22EF5E78AFB00DEBCE0 /* GameReviewModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewModels.swift; sourceTree = "<group>"; };
+		A1E6A4777BA85A39D6954368 /* ChessComService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessComService.swift; sourceTree = "<group>"; };
+		A37D93B16E34E0121F28B87D /* ChessReviewerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ChessReviewerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		ABB067C2886CE1392CF95F2E /* AppModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelTests.swift; sourceTree = "<group>"; };
+		B9474998F14C310DC5C47C22 /* ChessReviewer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ChessReviewer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE300E89F390071208BCD598 /* TimeControlCategoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeControlCategoryTests.swift; sourceTree = "<group>"; };
+		BE80E7814D5322B6069404E1 /* OpeningNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningNamesTests.swift; sourceTree = "<group>"; };
+		BF8CC12E13FC012774A8F63F /* ClassificationLegend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassificationLegend.swift; sourceTree = "<group>"; };
+		C4220D1981B7AEF539F3DE0B /* GameEnd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEnd.swift; sourceTree = "<group>"; };
+		C61C79DA7046670A7A754101 /* ExportBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportBuilderTests.swift; sourceTree = "<group>"; };
+		C8E70B6C8D9B60302C7DF4A9 /* bishop.svg */ = {isa = PBXFileReference; path = bishop.svg; sourceTree = "<group>"; };
+		CA0208A31BC5C063B82F032D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CDDB4BA8DBD91DF45839F1B8 /* ChessReviewerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessReviewerApp.swift; sourceTree = "<group>"; };
+		D4933E9747F54BAB90718726 /* ReviewEval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewEval.swift; sourceTree = "<group>"; };
+		D5B9D7207F0473DE7FCB846F /* SpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechService.swift; sourceTree = "<group>"; };
+		D8965EA28B32843138A40D56 /* EnginePool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePool.swift; sourceTree = "<group>"; };
+		EC2D32FBCD982AEBC3501193 /* PGNFileImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PGNFileImport.swift; sourceTree = "<group>"; };
+		EDA518E80BD1E1A9EB4DAB19 /* rook.svg */ = {isa = PBXFileReference; path = rook.svg; sourceTree = "<group>"; };
+		F0156BC00563FADFC80E1256 /* GameReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewView.swift; sourceTree = "<group>"; };
+		F05177603A6595BDC65B5D5B /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		F4FB2FC6E0CA6F1DAB4F2044 /* UserJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserJourneyTests.swift; sourceTree = "<group>"; };
+		F81AE43F96F375AD5D55E7A0 /* ScoutingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutingView.swift; sourceTree = "<group>"; };
+		FED43AFA8D821F6A505490D3 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		FF6DF5CA534F2E4C55968073 /* AnalysisSpeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSpeedTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		E99F887AA94334D43B8BAACE /* Frameworks */ = {
+		9BC916136FC8DDC5A6276D6F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0E8FE212DAF94681BB53C174 /* ChessAnalyzerEngine.xcframework in Frameworks */,
+				2A17697240179A01B9870E76 /* ChessReviewerEngine.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -192,76 +192,56 @@
 		10D3C5CDFFF3F77FB7811823 /* swift */ = {
 			isa = PBXGroup;
 			children = (
-				CF289369A85F47782CA8885A /* chess_analyzer_engine.swift */,
+				5C896B1736190EF8FC436940 /* chess_reviewer_engine.swift */,
 			);
 			path = swift;
 			sourceTree = "<group>";
 		};
-		130B4E414DA2074292C6DBEE /* ChessAnalyzer */ = {
+		28611D9EBD43D8855AFE3769 /* Logic */ = {
 			isa = PBXGroup;
 			children = (
-				80179B4571BC9F2D633037BE /* AppModel.swift */,
-				E1E67B66250C82FE929E0693 /* Assets.xcassets */,
-				83AAC9A8D3E55574B999C808 /* ChessAnalyzerApp.swift */,
-				82C49C5D802E1260ED4C8A85 /* Database.swift */,
-				868D5A48A2F3E75FD5C650A4 /* EngineLicense-GPL-3.0.txt */,
-				356FC4A1BF2D5D454AE4BEC9 /* Info.plist */,
-				BE8F912A242FB9D9EA03C424 /* Models.swift */,
-				060C4CCFBDFCFFAAB1FBC781 /* PrivacyInfo.xcprivacy */,
-				FA67A8BEB8B488C48FB7760D /* Store.swift */,
-				6B6D85A3144F318BD4B6B198 /* Logic */,
-				297FD3720834FA59EAA2FC4D /* Pieces */,
-				75B0E8AB9D555A0A0F99E64F /* Services */,
-				9CE41E3B3F8C88B6321F9642 /* Views */,
+				8D688EFAADC6D805037AF239 /* CaptureSummarizer.swift */,
+				D8965EA28B32843138A40D56 /* EnginePool.swift */,
+				54A8A3BEF63ABE7B5DA15055 /* ExportBuilder.swift */,
+				C4220D1981B7AEF539F3DE0B /* GameEnd.swift */,
+				92885E7E64A6AED441B3DCDD /* GameResults.swift */,
+				8D9B47F6B79543B09EB0FB3E /* IllegalMoveExplanation.swift */,
+				9A1C0F43F68ECAE77810E443 /* MemoryMonitor.swift */,
+				234C72E7A928D565E6FE5FF0 /* OpeningFamilies.swift */,
+				3816DC3B045D0AB42EDE334D /* OpeningNames.swift */,
+				EC2D32FBCD982AEBC3501193 /* PGNFileImport.swift */,
+				3AF3D8B33F94B3F2A58D18EB /* Puzzle.swift */,
+				0B859847536FAF78439265A7 /* ScoutAnalysis.swift */,
+				05BF4E68C7E14F56E68C2C00 /* SoundManager.swift */,
+				1996398222965E9AD4A3248F /* TimeControlCategory.swift */,
 			);
-			path = ChessAnalyzer;
+			path = Logic;
 			sourceTree = "<group>";
 		};
-		297FD3720834FA59EAA2FC4D /* Pieces */ = {
+		3AEF608F540BDB582BECBB40 /* ChessReviewerUITests */ = {
 			isa = PBXGroup;
 			children = (
-				D0B02EA696410799679B4A29 /* bishop.svg */,
-				34954A4FFD0A7EBD22389F7F /* king.svg */,
-				A0D03272324E984387E4E9BD /* knight.svg */,
-				9D4DAD209BCF1D96C5227C5A /* pawn.svg */,
-				2FD193846C7496314D44DE80 /* queen.svg */,
-				22FCC3062CCEA5F1616AB045 /* rook.svg */,
+				F4FB2FC6E0CA6F1DAB4F2044 /* UserJourneyTests.swift */,
 			);
-			path = Pieces;
+			path = ChessReviewerUITests;
 			sourceTree = "<group>";
 		};
-		2CE671CA21BEA7F7B96039E1 /* ChessAnalyzerTests */ = {
+		3DD5C29231AB5C47C4076506 /* Services */ = {
 			isa = PBXGroup;
 			children = (
-				3EBCD5E2423307BA5776C5FC /* AnalysisSpeedTests.swift */,
-				AB54056AF2C8373F1B51B487 /* AppModelTests.swift */,
-				9512AFFC5FE41DE87F3B6F30 /* CaptureSummarizerTests.swift */,
-				9D38FBF2551BB95A1EC9A4ED /* ChessComServiceTests.swift */,
-				A7974ED0B269C7CE0E45A466 /* EndOfGameTests.swift */,
-				985C7B3B792D52AC380D0EDB /* EngineSmokeTests.swift */,
-				7C339EFFA863484DF511D771 /* ExportBuilderTests.swift */,
-				6C9B983D074F129EB347FC6C /* IllegalMoveExplanationTests.swift */,
-				42794DA9B8334F252DD14286 /* LibraryMemoryTests.swift */,
-				6BF5DE65D8141B10E53AC289 /* LichessServiceTests.swift */,
-				AAADC2AA5516A7F5156AD4F6 /* MockURLProtocol.swift */,
-				2ED8746C8F3EEB398C4B7F43 /* OpeningFamiliesTests.swift */,
-				C4B57014BFD0897CB081BF2D /* OpeningNamesTests.swift */,
-				C7DE70117FE94D316143A777 /* PGNFileImportTests.swift */,
-				254901021C08EF6F6A3C72E4 /* ReviewLogicTests.swift */,
-				9A638A1E505AF99F4308E7E0 /* ScoutAnalysisTests.swift */,
-				3372E73F009188C671F8A9A6 /* SpeechTextTests.swift */,
-				3058024F3700DD8ED002826B /* StoreTests.swift */,
-				B1E854578A944167072F0F8A /* TimeControlCategoryTests.swift */,
+				A1E6A4777BA85A39D6954368 /* ChessComService.swift */,
+				82206381A0C18EBC7EAAE0B6 /* LichessService.swift */,
+				D5B9D7207F0473DE7FCB846F /* SpeechService.swift */,
 			);
-			path = ChessAnalyzerTests;
+			path = Services;
 			sourceTree = "<group>";
 		};
 		4763A75EB1F2F7D0A8F663A8 = {
 			isa = PBXGroup;
 			children = (
-				130B4E414DA2074292C6DBEE /* ChessAnalyzer */,
-				2CE671CA21BEA7F7B96039E1 /* ChessAnalyzerTests */,
-				59AF05C1DAE71005935A0915 /* ChessAnalyzerUITests */,
+				F4B4FEC92E30FB5DECFE53C4 /* ChessReviewer */,
+				A4464A4FC5E3DC0FEF387DDF /* ChessReviewerTests */,
+				3AEF608F540BDB582BECBB40 /* ChessReviewerUITests */,
 				AD5245DAC9F701BFD6252AFE /* Frameworks */,
 				58006F4303F96813AEB9639F /* Frameworks */,
 				66719B009FEF0EBD2D621D60 /* Products */,
@@ -271,81 +251,79 @@
 		58006F4303F96813AEB9639F /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				618CD5BED30AB74C5E514009 /* ChessAnalyzerEngine.xcframework */,
+				43B5B44FF853C534CAEC2DAB /* ChessReviewerEngine.xcframework */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		59AF05C1DAE71005935A0915 /* ChessAnalyzerUITests */ = {
-			isa = PBXGroup;
-			children = (
-				10E8741F337ACDCC071190E8 /* UserJourneyTests.swift */,
-			);
-			path = ChessAnalyzerUITests;
 			sourceTree = "<group>";
 		};
 		66719B009FEF0EBD2D621D60 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				4675A7A841B84C2DAFA8F317 /* ChessAnalyzer.app */,
-				29CE89CED4D0257A85027144 /* ChessAnalyzerTests.xctest */,
-				F1BDA3B4625EF02921EC6998 /* ChessAnalyzerUITests.xctest */,
+				B9474998F14C310DC5C47C22 /* ChessReviewer.app */,
+				55B823A8AA7379D19EC3752B /* ChessReviewerTests.xctest */,
+				A37D93B16E34E0121F28B87D /* ChessReviewerUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		6B6D85A3144F318BD4B6B198 /* Logic */ = {
+		8DBE2094D6CB1942F965E16F /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				26D08554C94346AB4B0BC03A /* CaptureSummarizer.swift */,
-				7D5FF7DAEE3FA2F67E431029 /* EnginePool.swift */,
-				215D3CC7C56EBF8A31A63FB1 /* ExportBuilder.swift */,
-				32C7A99CF6EBBE328231165C /* GameEnd.swift */,
-				448DC7981F843887FEB576DD /* GameResults.swift */,
-				835274E821BF32FE097BA955 /* IllegalMoveExplanation.swift */,
-				B0D4E58078664B8ABFAFD625 /* MemoryMonitor.swift */,
-				3CF6908914ACAE2579FDDFA3 /* OpeningFamilies.swift */,
-				FE2E16115E02931001C11A2E /* OpeningNames.swift */,
-				1F47B147BCC8888E323FCC20 /* PGNFileImport.swift */,
-				AEF1FE146D233CD531D75DD6 /* Puzzle.swift */,
-				70BB6BC0B1D014267A509B2A /* ScoutAnalysis.swift */,
-				964180488B11468B7D9733AC /* SoundManager.swift */,
-				53ACD700A0ABCAE4CBBED20C /* TimeControlCategory.swift */,
-			);
-			path = Logic;
-			sourceTree = "<group>";
-		};
-		75B0E8AB9D555A0A0F99E64F /* Services */ = {
-			isa = PBXGroup;
-			children = (
-				AA42D9DD1AA83C5937774262 /* ChessComService.swift */,
-				9013A9EA48BF6AA040114059 /* LichessService.swift */,
-				7AFEAED4AD354260435D0B52 /* SpeechService.swift */,
-			);
-			path = Services;
-			sourceTree = "<group>";
-		};
-		9CE41E3B3F8C88B6321F9642 /* Views */ = {
-			isa = PBXGroup;
-			children = (
-				4B92B5B62F8D683D6BF26767 /* AboutView.swift */,
-				3A3436C41E61BBE13A3C9BD9 /* AnalyzeAllView.swift */,
-				648D41935C127E62CB20C331 /* BoardPalette.swift */,
-				CD36AC2FEEFB9F9D24365F29 /* BoardView.swift */,
-				A187F59DE1466B55E619672D /* ChessPieceShape.swift */,
-				FDCCC07447E55121A94F0187 /* ClassificationLegend.swift */,
-				7217D12A90BEE355FA00BCE3 /* Components.swift */,
-				4C00E224B81C8FA5D1F21A1C /* GameListView.swift */,
-				6390601E28CABC76FE2BD10D /* GameReviewView.swift */,
-				A9E7D455140F260F90D930AE /* PlayView.swift */,
-				7C3E6AD7747A488DFBB570AA /* ProfileListView.swift */,
-				255E306A5B9669041CBDF78E /* PuzzlesView.swift */,
-				1427189C3929CB9796A51CE5 /* RepertoireView.swift */,
-				68F81571AFE701943AAEF019 /* ScoutingView.swift */,
-				296039F9D0A2F5D3915E009F /* StatsView.swift */,
-				BB7DC4A6A3581BF9C880817E /* GameReview */,
+				4345DEEF92C793464484C8CF /* AboutView.swift */,
+				8441BCCDD6217D0C65D68C1B /* AnalyzeAllView.swift */,
+				3B18606CEB666EDB8B656FFC /* BoardPalette.swift */,
+				F05177603A6595BDC65B5D5B /* BoardView.swift */,
+				14DA1FFFA2542BDFCF9D86BE /* ChessPieceShape.swift */,
+				BF8CC12E13FC012774A8F63F /* ClassificationLegend.swift */,
+				42F9FE8697E8C3FDFFBA70EC /* Components.swift */,
+				98AD145BA0FA69D1E4A95AF4 /* GameListView.swift */,
+				F0156BC00563FADFC80E1256 /* GameReviewView.swift */,
+				3F15F8B0B53182032089863B /* PlayView.swift */,
+				629397320D8E8871D39BC4D1 /* ProfileListView.swift */,
+				3660AF4754C1D71C30597964 /* PuzzlesView.swift */,
+				4380638002FB99F937F17349 /* RepertoireView.swift */,
+				F81AE43F96F375AD5D55E7A0 /* ScoutingView.swift */,
+				882E9608F0B9B74D9F52741C /* StatsView.swift */,
+				A30854D78185682F2820C9ED /* GameReview */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		A30854D78185682F2820C9ED /* GameReview */ = {
+			isa = PBXGroup;
+			children = (
+				9A6CB22EF5E78AFB00DEBCE0 /* GameReviewModels.swift */,
+				32A727740053068B207380DA /* GameReviewMoveStrip.swift */,
+				956483B6148D8E424DD1CE66 /* GameReviewTrainingPanel.swift */,
+				D4933E9747F54BAB90718726 /* ReviewEval.swift */,
+			);
+			path = GameReview;
+			sourceTree = "<group>";
+		};
+		A4464A4FC5E3DC0FEF387DDF /* ChessReviewerTests */ = {
+			isa = PBXGroup;
+			children = (
+				FF6DF5CA534F2E4C55968073 /* AnalysisSpeedTests.swift */,
+				ABB067C2886CE1392CF95F2E /* AppModelTests.swift */,
+				4933148FBE00F6D6A1BDAD81 /* CaptureSummarizerTests.swift */,
+				3E61FFF013D92E807B183102 /* ChessComServiceTests.swift */,
+				371FFBD9B8AC453A61C081C9 /* EndOfGameTests.swift */,
+				32B1EEE2DAB80DB870608913 /* EngineSmokeTests.swift */,
+				C61C79DA7046670A7A754101 /* ExportBuilderTests.swift */,
+				36E62A024BA4A30C411898EA /* IllegalMoveExplanationTests.swift */,
+				2D0F99E31B1F9D87C51A9008 /* LibraryMemoryTests.swift */,
+				87625C76667446A74A85CA2C /* LichessServiceTests.swift */,
+				1E8C168C72DBC233FB1C4AE9 /* MockURLProtocol.swift */,
+				392423CE45D31242774EED70 /* OpeningFamiliesTests.swift */,
+				BE80E7814D5322B6069404E1 /* OpeningNamesTests.swift */,
+				296A6DD88EFC60411BAFA51B /* PGNFileImportTests.swift */,
+				94314E5E3FDF5F7C15BA5C55 /* ReviewLogicTests.swift */,
+				146469E28D981FCE08303331 /* ScoutAnalysisTests.swift */,
+				172743A7A2F5B88F4DB2293B /* SpeechTextTests.swift */,
+				7D8ED812DA74A987588C766E /* StoreTests.swift */,
+				BE300E89F390071208BCD598 /* TimeControlCategoryTests.swift */,
+			);
+			path = ChessReviewerTests;
 			sourceTree = "<group>";
 		};
 		AD5245DAC9F701BFD6252AFE /* Frameworks */ = {
@@ -356,75 +334,97 @@
 			path = Frameworks;
 			sourceTree = "<group>";
 		};
-		BB7DC4A6A3581BF9C880817E /* GameReview */ = {
+		D84F10DD3DDE3E70367435B2 /* Pieces */ = {
 			isa = PBXGroup;
 			children = (
-				811EC0D783E87E48F9DD8012 /* GameReviewModels.swift */,
-				9E7335EBB6C8604ACAB11307 /* GameReviewMoveStrip.swift */,
-				F66781A9798C6E067AD546A7 /* GameReviewTrainingPanel.swift */,
-				4874F8C20C631A58819378F0 /* ReviewEval.swift */,
+				C8E70B6C8D9B60302C7DF4A9 /* bishop.svg */,
+				2EFE1C9A38E585D2EE9CA17C /* king.svg */,
+				36D8768FB1E083976FF340F8 /* knight.svg */,
+				1CB29A73949EC675BF6C17B9 /* pawn.svg */,
+				3138C9B364284D0861E8E207 /* queen.svg */,
+				EDA518E80BD1E1A9EB4DAB19 /* rook.svg */,
 			);
-			path = GameReview;
+			path = Pieces;
+			sourceTree = "<group>";
+		};
+		F4B4FEC92E30FB5DECFE53C4 /* ChessReviewer */ = {
+			isa = PBXGroup;
+			children = (
+				FED43AFA8D821F6A505490D3 /* AppModel.swift */,
+				CA0208A31BC5C063B82F032D /* Assets.xcassets */,
+				CDDB4BA8DBD91DF45839F1B8 /* ChessReviewerApp.swift */,
+				0E4C2602D82F4B3BFCC88A3E /* Database.swift */,
+				17CFE399FF01008B64CA8693 /* EngineLicense-GPL-3.0.txt */,
+				55312A8539FECCB054603E61 /* Info.plist */,
+				545AAD9598A12C48576D70A0 /* Models.swift */,
+				794A543E4F97F0E5E8185977 /* PrivacyInfo.xcprivacy */,
+				0CD71F943D344510E3F7EE3F /* Store.swift */,
+				28611D9EBD43D8855AFE3769 /* Logic */,
+				D84F10DD3DDE3E70367435B2 /* Pieces */,
+				3DD5C29231AB5C47C4076506 /* Services */,
+				8DBE2094D6CB1942F965E16F /* Views */,
+			);
+			path = ChessReviewer;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		33EDCDEC50D90476DBCE2D52 /* ChessAnalyzerUITests */ = {
+		01B263DA13FA8E389E4DB21D /* ChessReviewer */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 3509E0735D99BF9E91BF9EDE /* Build configuration list for PBXNativeTarget "ChessAnalyzerUITests" */;
+			buildConfigurationList = BF282CBA08ACDB177725DE4A /* Build configuration list for PBXNativeTarget "ChessReviewer" */;
 			buildPhases = (
-				54A6F31819C6C691A77B7D3A /* Sources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				7583D11FE79D3921710B842A /* PBXTargetDependency */,
-			);
-			name = ChessAnalyzerUITests;
-			packageProductDependencies = (
-			);
-			productName = ChessAnalyzerUITests;
-			productReference = F1BDA3B4625EF02921EC6998 /* ChessAnalyzerUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
-		856B8A1B536C51BFD58BDFE9 /* ChessAnalyzer */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = A28CD00ED97AB912C48BFD10 /* Build configuration list for PBXNativeTarget "ChessAnalyzer" */;
-			buildPhases = (
-				8ACD1A4CD740E017A0F6C323 /* Embed Stockfish dylibs */,
-				C85667446CAC6379585110F4 /* Sources */,
-				DD68325F4CC76D99C44C70D8 /* Resources */,
-				E99F887AA94334D43B8BAACE /* Frameworks */,
+				A0BBED54F947E8C7ECCB8B83 /* Embed Stockfish dylibs */,
+				581E7564A5948BF03C825ED9 /* Sources */,
+				6485C2AE142FA6E8EBA1BA34 /* Resources */,
+				9BC916136FC8DDC5A6276D6F /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = ChessAnalyzer;
+			name = ChessReviewer;
 			packageProductDependencies = (
 			);
-			productName = ChessAnalyzer;
-			productReference = 4675A7A841B84C2DAFA8F317 /* ChessAnalyzer.app */;
+			productName = ChessReviewer;
+			productReference = B9474998F14C310DC5C47C22 /* ChessReviewer.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A4BBCAF273494863C631FCEA /* ChessAnalyzerTests */ = {
+		799327FDA526B979D06E663A /* ChessReviewerTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 64B2D6FBA4208241B300E9D3 /* Build configuration list for PBXNativeTarget "ChessAnalyzerTests" */;
+			buildConfigurationList = 3F63BA0B28DAA2DCB9CCFF36 /* Build configuration list for PBXNativeTarget "ChessReviewerTests" */;
 			buildPhases = (
-				DB814CDF89E5C0951AC61E5B /* Sources */,
+				2BAD04CA6A1C672A2A814FAE /* Sources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				DD89BC8511BE48D217A95D9B /* PBXTargetDependency */,
+				473E88220029858BF92C6B81 /* PBXTargetDependency */,
 			);
-			name = ChessAnalyzerTests;
+			name = ChessReviewerTests;
 			packageProductDependencies = (
 			);
-			productName = ChessAnalyzerTests;
-			productReference = 29CE89CED4D0257A85027144 /* ChessAnalyzerTests.xctest */;
+			productName = ChessReviewerTests;
+			productReference = 55B823A8AA7379D19EC3752B /* ChessReviewerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F4BF31A42DD795D1787706CD /* ChessReviewerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 18542BF3A9FBBC38A2FC1BB6 /* Build configuration list for PBXNativeTarget "ChessReviewerUITests" */;
+			buildPhases = (
+				E91D3E29ACA10AFCB48EE766 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				47D3B4C3664E1EDE8C876C04 /* PBXTargetDependency */,
+			);
+			name = ChessReviewerUITests;
+			packageProductDependencies = (
+			);
+			productName = ChessReviewerUITests;
+			productReference = A37D93B16E34E0121F28B87D /* ChessReviewerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -435,18 +435,18 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2730;
 				TargetAttributes = {
-					33EDCDEC50D90476DBCE2D52 = {
-						DevelopmentTeam = AWAYFPB9X3;
-						ProvisioningStyle = Automatic;
-						TestTargetID = 856B8A1B536C51BFD58BDFE9;
-					};
-					856B8A1B536C51BFD58BDFE9 = {
+					01B263DA13FA8E389E4DB21D = {
 						DevelopmentTeam = AWAYFPB9X3;
 						ProvisioningStyle = Automatic;
 					};
-					A4BBCAF273494863C631FCEA = {
+					799327FDA526B979D06E663A = {
 						DevelopmentTeam = AWAYFPB9X3;
 						ProvisioningStyle = Automatic;
+					};
+					F4BF31A42DD795D1787706CD = {
+						DevelopmentTeam = AWAYFPB9X3;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 01B263DA13FA8E389E4DB21D;
 					};
 				};
 			};
@@ -464,34 +464,34 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				856B8A1B536C51BFD58BDFE9 /* ChessAnalyzer */,
-				33EDCDEC50D90476DBCE2D52 /* ChessAnalyzerUITests */,
-				A4BBCAF273494863C631FCEA /* ChessAnalyzerTests */,
+				01B263DA13FA8E389E4DB21D /* ChessReviewer */,
+				F4BF31A42DD795D1787706CD /* ChessReviewerUITests */,
+				799327FDA526B979D06E663A /* ChessReviewerTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		DD68325F4CC76D99C44C70D8 /* Resources */ = {
+		6485C2AE142FA6E8EBA1BA34 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CB4DB2DD42512A8F3BDD9EC0 /* Assets.xcassets in Resources */,
-				E93DD5DCD9AE6607125089C5 /* EngineLicense-GPL-3.0.txt in Resources */,
-				84E60EEC8EA7EDC87116AE60 /* PrivacyInfo.xcprivacy in Resources */,
-				59140B024648062249383A4F /* bishop.svg in Resources */,
-				27C0D75795598D062F01143A /* king.svg in Resources */,
-				6E9CD9CDE7979AF07FFCB5E5 /* knight.svg in Resources */,
-				6C1525EDC78A114AAC36ECB7 /* pawn.svg in Resources */,
-				908D5C9BE3278E1DBB44833D /* queen.svg in Resources */,
-				193C3F06BB4F007BE0FE64C9 /* rook.svg in Resources */,
+				75DBC79EB2CD58F1580D88E9 /* Assets.xcassets in Resources */,
+				950D8350B053F16AE2E7F393 /* EngineLicense-GPL-3.0.txt in Resources */,
+				6C15D579F4DFC64AAA872295 /* PrivacyInfo.xcprivacy in Resources */,
+				097ED74B84EB02E24CED18CF /* bishop.svg in Resources */,
+				F9D2631D968DC3CCDE9BA295 /* king.svg in Resources */,
+				6477C073638C2EC2C40E3B91 /* knight.svg in Resources */,
+				93DACE7783F034443F365CA0 /* pawn.svg in Resources */,
+				F7287D67B0713221919437B7 /* queen.svg in Resources */,
+				F50ECFF72717BFC894E6D825 /* rook.svg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		8ACD1A4CD740E017A0F6C323 /* Embed Stockfish dylibs */ = {
+		A0BBED54F947E8C7ECCB8B83 /* Embed Stockfish dylibs */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -508,130 +508,111 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nif [ \"${EFFECTIVE_PLATFORM_NAME}\" = \"-iphonesimulator\" ]; then\n  SLICE=\"ios-arm64-simulator\"\nelse\n  SLICE=\"ios-arm64\"\nfi\nSRC=\"${SRCROOT}/Frameworks/ChessAnalyzerEngine.xcframework/${SLICE}\"\nDST=\"${TARGET_BUILD_DIR}/${FULL_PRODUCT_NAME}/Frameworks\"\nmkdir -p \"${DST}\"\n# Pre-framework-wrapping builds left loose copies behind in an\n# unchanged DerivedData bundle; they must not ship.\nrm -f \"${DST}/libstockfish_dp.dylib\" \"${DST}/libstockfish_base.dylib\"\n\nwrap_framework() {\n  name=\"$1\" src=\"$2\"\n  fw=\"${DST}/${name}.framework\"\n  mkdir -p \"${fw}\"\n  cp \"${src}\" \"${fw}/${name}\"\n  cat > \"${fw}/Info.plist\" <<PLIST\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n    <key>CFBundleDevelopmentRegion</key><string>en</string>\n    <key>CFBundleExecutable</key><string>${name}</string>\n    <key>CFBundleIdentifier</key><string>com.andrewthieman.chessreviewer.${name}</string>\n    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n    <key>CFBundleName</key><string>${name}</string>\n    <key>CFBundlePackageType</key><string>FMWK</string>\n    <key>CFBundleShortVersionString</key><string>1.0</string>\n    <key>CFBundleVersion</key><string>1</string>\n    <key>MinimumOSVersion</key><string>${IPHONEOS_DEPLOYMENT_TARGET:-16.0}</string>\n</dict>\n</plist>\nPLIST\n}\n\nwrap_framework StockfishDP \"${SRC}/libstockfish_dp.dylib\"\nwrap_framework StockfishBase \"${SRC}/libstockfish_base.dylib\"\n\n# Sign for device builds; the simulator tolerates ad-hoc/unsigned,\n# but signing keeps a single code path. EXPANDED_CODE_SIGN_IDENTITY\n# is set by Xcode's signing setup (\"-\" for ad-hoc/simulator).\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] && [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" != \"\" ]; then\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \\\n    \"${DST}/StockfishDP.framework/StockfishDP\" \"${DST}/StockfishBase.framework/StockfishBase\"\nfi\n";
+			shellScript = "set -e\nif [ \"${EFFECTIVE_PLATFORM_NAME}\" = \"-iphonesimulator\" ]; then\n  SLICE=\"ios-arm64-simulator\"\nelse\n  SLICE=\"ios-arm64\"\nfi\nSRC=\"${SRCROOT}/Frameworks/ChessReviewerEngine.xcframework/${SLICE}\"\nDST=\"${TARGET_BUILD_DIR}/${FULL_PRODUCT_NAME}/Frameworks\"\nmkdir -p \"${DST}\"\n# Pre-framework-wrapping builds left loose copies behind in an\n# unchanged DerivedData bundle; they must not ship.\nrm -f \"${DST}/libstockfish_dp.dylib\" \"${DST}/libstockfish_base.dylib\"\n\nwrap_framework() {\n  name=\"$1\" src=\"$2\"\n  fw=\"${DST}/${name}.framework\"\n  mkdir -p \"${fw}\"\n  cp \"${src}\" \"${fw}/${name}\"\n  cat > \"${fw}/Info.plist\" <<PLIST\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n    <key>CFBundleDevelopmentRegion</key><string>en</string>\n    <key>CFBundleExecutable</key><string>${name}</string>\n    <key>CFBundleIdentifier</key><string>com.andrewthieman.chessreviewer.${name}</string>\n    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n    <key>CFBundleName</key><string>${name}</string>\n    <key>CFBundlePackageType</key><string>FMWK</string>\n    <key>CFBundleShortVersionString</key><string>1.0</string>\n    <key>CFBundleVersion</key><string>1</string>\n    <key>MinimumOSVersion</key><string>${IPHONEOS_DEPLOYMENT_TARGET:-16.0}</string>\n</dict>\n</plist>\nPLIST\n}\n\nwrap_framework StockfishDP \"${SRC}/libstockfish_dp.dylib\"\nwrap_framework StockfishBase \"${SRC}/libstockfish_base.dylib\"\n\n# Sign for device builds; the simulator tolerates ad-hoc/unsigned,\n# but signing keeps a single code path. EXPANDED_CODE_SIGN_IDENTITY\n# is set by Xcode's signing setup (\"-\" for ad-hoc/simulator).\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] && [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" != \"\" ]; then\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \\\n    \"${DST}/StockfishDP.framework/StockfishDP\" \"${DST}/StockfishBase.framework/StockfishBase\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		54A6F31819C6C691A77B7D3A /* Sources */ = {
+		2BAD04CA6A1C672A2A814FAE /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D160CF67B8660CCFA5ABA165 /* UserJourneyTests.swift in Sources */,
+				2A01C4D43631918C871CB459 /* AnalysisSpeedTests.swift in Sources */,
+				E424A6D542E6219450B338A0 /* AppModelTests.swift in Sources */,
+				6E1417EB2811D4B1CA4A92AD /* CaptureSummarizerTests.swift in Sources */,
+				26669C0211BE62B5B178FB85 /* ChessComServiceTests.swift in Sources */,
+				2DA4E857DACCA44833A8C7E9 /* EndOfGameTests.swift in Sources */,
+				1C861F3DB6A3827E5DF966CF /* EngineSmokeTests.swift in Sources */,
+				76257E3BDB064D9008AE923D /* ExportBuilderTests.swift in Sources */,
+				2DB4056BC4A02AC03690BB11 /* IllegalMoveExplanationTests.swift in Sources */,
+				685DFE63A209CE154A277E25 /* LibraryMemoryTests.swift in Sources */,
+				6BF7245207C7C164ACDFDAFB /* LichessServiceTests.swift in Sources */,
+				0635D498986A846B4158DF8D /* MockURLProtocol.swift in Sources */,
+				F7C929713FF24B14F9B0FBF5 /* OpeningFamiliesTests.swift in Sources */,
+				1397DE453DC820FD777358FD /* OpeningNamesTests.swift in Sources */,
+				5154A9540455DF9EDEEF98FD /* PGNFileImportTests.swift in Sources */,
+				B26D59327FB87D5432F8E20E /* ReviewLogicTests.swift in Sources */,
+				DE5056947AC3CA7997C8F82A /* ScoutAnalysisTests.swift in Sources */,
+				7E75D3637ADC75BC24222A3E /* SpeechTextTests.swift in Sources */,
+				119C0F9288F2BF89CF2E4862 /* StoreTests.swift in Sources */,
+				B6B86F703AF8A34390C85526 /* TimeControlCategoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C85667446CAC6379585110F4 /* Sources */ = {
+		581E7564A5948BF03C825ED9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F0154167F11DC9F37E2B7529 /* AboutView.swift in Sources */,
-				D0078C1289044AC3060C7104 /* AnalyzeAllView.swift in Sources */,
-				2421232FA5B101FF41B204E8 /* AppModel.swift in Sources */,
-				C93E15F858724729469665C6 /* BoardPalette.swift in Sources */,
-				CEE3448D8610AC98B5B2BAE7 /* BoardView.swift in Sources */,
-				6E506FC48C586592B6A7EB38 /* CaptureSummarizer.swift in Sources */,
-				FD79931F0313C469FABC3158 /* ChessAnalyzerApp.swift in Sources */,
-				82E212F95CF1BFB6EFD14B6F /* ChessComService.swift in Sources */,
-				291670D7E2FDC75B6EC61845 /* ChessPieceShape.swift in Sources */,
-				6393D4D36F699CD7078CB57B /* ClassificationLegend.swift in Sources */,
-				2C000AC6B091506BF7EC9B53 /* Components.swift in Sources */,
-				11B7462868375A2DF8BEF409 /* Database.swift in Sources */,
-				57343737DE35AD13DEA83828 /* EnginePool.swift in Sources */,
-				056AA586FFAEC1A8D154EA46 /* ExportBuilder.swift in Sources */,
-				33286A7C2DA149460692E723 /* GameEnd.swift in Sources */,
-				3325E64FC542F88C5E58ADDA /* GameListView.swift in Sources */,
-				ADFB5D5CFFF4512EE3A7C4E6 /* GameResults.swift in Sources */,
-				E26A7E3DE5E3A32BC2B0911A /* GameReviewModels.swift in Sources */,
-				177F6874D6011F6335E77773 /* GameReviewMoveStrip.swift in Sources */,
-				F99AEED6F955E5DAA4179CCA /* GameReviewTrainingPanel.swift in Sources */,
-				4C759E0F6A9B4D8D1E81B75D /* GameReviewView.swift in Sources */,
-				3967AF3102C60F9AE6A444CA /* IllegalMoveExplanation.swift in Sources */,
-				DFBB004CBB7E29E68F3AF593 /* LichessService.swift in Sources */,
-				6037E99FE2F21197EBAC722A /* MemoryMonitor.swift in Sources */,
-				1A9BF1FDD1203D59F9B4BB23 /* Models.swift in Sources */,
-				5BA2A3DF7B5EB93F46D0D1CF /* OpeningFamilies.swift in Sources */,
-				48FB806757248E887B244D92 /* OpeningNames.swift in Sources */,
-				F5CB46B09B2C1C5C82C3C894 /* PGNFileImport.swift in Sources */,
-				B34852F9F8730C3CD9DC0FF1 /* PlayView.swift in Sources */,
-				93D088FDC2CE74C520C1B618 /* ProfileListView.swift in Sources */,
-				D9E386D4F663BAEB4C42445D /* Puzzle.swift in Sources */,
-				E481EEFE1A5C8308EE3C39DE /* PuzzlesView.swift in Sources */,
-				BF5CC212E1A0EC9123017B2B /* RepertoireView.swift in Sources */,
-				83C28BE228D05359F7535D23 /* ReviewEval.swift in Sources */,
-				49C3F492B81538358CC83B23 /* ScoutAnalysis.swift in Sources */,
-				4854CC34FF9C787B29379958 /* ScoutingView.swift in Sources */,
-				97BA95375909CB18626E880B /* SoundManager.swift in Sources */,
-				9CE3C94DB61EE4558E1F9F4F /* SpeechService.swift in Sources */,
-				B7A2E784CCF0496D87E44376 /* StatsView.swift in Sources */,
-				728A28B6C656CACF39FF47EF /* Store.swift in Sources */,
-				2790DDC8CEBC83A7478160BE /* TimeControlCategory.swift in Sources */,
-				CFDF36A7E2B59BE38C3393A9 /* chess_analyzer_engine.swift in Sources */,
+				C256B11F1D2A92A298DB04EB /* AboutView.swift in Sources */,
+				D3BF659C3D88E3A3EE505738 /* AnalyzeAllView.swift in Sources */,
+				451C6AD36DC97F406718E1FF /* AppModel.swift in Sources */,
+				18B9EFAFEE6D897D1ED82F28 /* BoardPalette.swift in Sources */,
+				EF5EA7E219E39C0FDA9FE1F8 /* BoardView.swift in Sources */,
+				62481F0660EA447159036098 /* CaptureSummarizer.swift in Sources */,
+				263165081E0ADDDA8642AFDD /* ChessComService.swift in Sources */,
+				07E321F4BFB0ABAC7C88EC50 /* ChessPieceShape.swift in Sources */,
+				72B3D844C48915E122147F97 /* ChessReviewerApp.swift in Sources */,
+				F7F1A6FD70EB122F5BC61CE5 /* ClassificationLegend.swift in Sources */,
+				2057CFDD4E8CBD9B78A74386 /* Components.swift in Sources */,
+				3A112135E32241C3E1077ED1 /* Database.swift in Sources */,
+				19C6127D6547DBBADDA00B18 /* EnginePool.swift in Sources */,
+				F40BAC32FC8CC700801737CF /* ExportBuilder.swift in Sources */,
+				89452D3280ADCCE8ADDECABE /* GameEnd.swift in Sources */,
+				BFB4AA54FF98F899E8ED26BF /* GameListView.swift in Sources */,
+				2398BDB2CA4AB6E9E835F73A /* GameResults.swift in Sources */,
+				9847847F7012F3249AE41BC5 /* GameReviewModels.swift in Sources */,
+				656B99F83220179780880157 /* GameReviewMoveStrip.swift in Sources */,
+				DB0889FB725AD541E45CC4EA /* GameReviewTrainingPanel.swift in Sources */,
+				9C3DA8483E7ADD117119535C /* GameReviewView.swift in Sources */,
+				C04963607F09F72C0BBF5667 /* IllegalMoveExplanation.swift in Sources */,
+				B9B9097BE9DB9E8AD8F397EC /* LichessService.swift in Sources */,
+				223062EEDF7FE4BE1CDA9A86 /* MemoryMonitor.swift in Sources */,
+				C0E90EC5B6B0D2CA520CD80F /* Models.swift in Sources */,
+				A4B365CB85DB494F0A0E7307 /* OpeningFamilies.swift in Sources */,
+				B975CB4E98E4E359E8ECC0DC /* OpeningNames.swift in Sources */,
+				60AE8F6C087C3E63B62932AB /* PGNFileImport.swift in Sources */,
+				08252969433126786E115008 /* PlayView.swift in Sources */,
+				6232546FE9882427FAAAC45C /* ProfileListView.swift in Sources */,
+				EE10A42EBB2CF0ABE0FD885C /* Puzzle.swift in Sources */,
+				90EF5130B345D621B6FEB3AB /* PuzzlesView.swift in Sources */,
+				C640D755D180306898740774 /* RepertoireView.swift in Sources */,
+				35FBD8B0FA9F6B3115A3D75E /* ReviewEval.swift in Sources */,
+				F3AEFAF1E630EF04DD9C5439 /* ScoutAnalysis.swift in Sources */,
+				B1C2DEAA86EDFD233FE3F92A /* ScoutingView.swift in Sources */,
+				52942690CAF18F4802BDC264 /* SoundManager.swift in Sources */,
+				ACB4ABE4DFBA3201556F48AD /* SpeechService.swift in Sources */,
+				08DB3956D14C2244038AAF22 /* StatsView.swift in Sources */,
+				80CDF56449DDB5792497ECE8 /* Store.swift in Sources */,
+				F83046DAD31EA6D5AF5DF5E8 /* TimeControlCategory.swift in Sources */,
+				75EB0AC42D327C62EBFF4F26 /* chess_reviewer_engine.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		DB814CDF89E5C0951AC61E5B /* Sources */ = {
+		E91D3E29ACA10AFCB48EE766 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CB33CFD1BEEB6AC8A5FF47EF /* AnalysisSpeedTests.swift in Sources */,
-				D06B0D788B90BC804092543F /* AppModelTests.swift in Sources */,
-				02EF465BEF7D3C4C37CE1179 /* CaptureSummarizerTests.swift in Sources */,
-				C43C9DBE37116E023ACAC2B2 /* ChessComServiceTests.swift in Sources */,
-				1DA828EE29D289B7D98828FA /* EndOfGameTests.swift in Sources */,
-				5664CA33E1CA9B7C2E7C0461 /* EngineSmokeTests.swift in Sources */,
-				EAF7609C25EBED3CEA4C3671 /* ExportBuilderTests.swift in Sources */,
-				76E80219DB52A089FB060D97 /* IllegalMoveExplanationTests.swift in Sources */,
-				E0E3183474DAF255C1FE8A03 /* LibraryMemoryTests.swift in Sources */,
-				28065B479863F6F21D9B1F22 /* LichessServiceTests.swift in Sources */,
-				26BC28F75FE129BC00EC99B0 /* MockURLProtocol.swift in Sources */,
-				B75EA2ECE00B567B910FC9B3 /* OpeningFamiliesTests.swift in Sources */,
-				82080469BC60EDC2C4D2B047 /* OpeningNamesTests.swift in Sources */,
-				989849AB1F6CC86AE24F9C08 /* PGNFileImportTests.swift in Sources */,
-				A2E19BC8F5F75A5DA09D8D27 /* ReviewLogicTests.swift in Sources */,
-				2746B553CE0F67A2DBC0BEBD /* ScoutAnalysisTests.swift in Sources */,
-				E1442844E98802B1EC9E9B10 /* SpeechTextTests.swift in Sources */,
-				509DC4CC836B46B7FCAF259F /* StoreTests.swift in Sources */,
-				6BFF2C12C2029D8D3E258D42 /* TimeControlCategoryTests.swift in Sources */,
+				E57246F3B5134241ECECB496 /* UserJourneyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		7583D11FE79D3921710B842A /* PBXTargetDependency */ = {
+		473E88220029858BF92C6B81 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 856B8A1B536C51BFD58BDFE9 /* ChessAnalyzer */;
-			targetProxy = 7A43E720EEEE2CE9C9682A0E /* PBXContainerItemProxy */;
+			target = 01B263DA13FA8E389E4DB21D /* ChessReviewer */;
+			targetProxy = 33AFBF55E096610761CC02DE /* PBXContainerItemProxy */;
 		};
-		DD89BC8511BE48D217A95D9B /* PBXTargetDependency */ = {
+		47D3B4C3664E1EDE8C876C04 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 856B8A1B536C51BFD58BDFE9 /* ChessAnalyzer */;
-			targetProxy = 5F4887B38F2C51847C5A8212 /* PBXContainerItemProxy */;
+			target = 01B263DA13FA8E389E4DB21D /* ChessReviewer */;
+			targetProxy = 81C40BB8B72FA4C92A70B00B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		09EA767C972257AF893EF674 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = AWAYFPB9X3;
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewerUITests;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = ChessAnalyzer;
-			};
-			name = Debug;
-		};
-		134C7FE14D4A792F5411D6E9 /* Debug */ = {
+		0464129F4D81C14FF6950D47 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -647,14 +628,14 @@
 				);
 				GENERATE_INFOPLIST_FILE = NO;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Frameworks/engineFFI-include";
-				INFOPLIST_FILE = ChessAnalyzer/Info.plist;
+				INFOPLIST_FILE = ChessReviewer/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewer;
-				PRODUCT_NAME = ChessAnalyzer;
+				PRODUCT_NAME = ChessReviewer;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_VERSION = 5.9;
@@ -662,38 +643,7 @@
 			};
 			name = Debug;
 		};
-		281C3E63B8C3CCF1373FA352 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = AWAYFPB9X3;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"\"Frameworks\"",
-				);
-				GENERATE_INFOPLIST_FILE = NO;
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/Frameworks/engineFFI-include";
-				INFOPLIST_FILE = ChessAnalyzer/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewer;
-				PRODUCT_NAME = ChessAnalyzer;
-				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_VERSION = 5.9;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
-		2E47523E2D14D27A0593E405 /* Release */ = {
+		313CDD649446629F26A6018F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -712,7 +662,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChessAnalyzer.app/ChessAnalyzer";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChessReviewer.app/ChessReviewer";
 			};
 			name = Release;
 		};
@@ -772,28 +722,36 @@
 			};
 			name = Release;
 		};
-		7EEB2B06D9999F4DC5AD0CBB /* Debug */ = {
+		8528626D707213160C54A221 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = AWAYFPB9X3;
-				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				GENERATE_INFOPLIST_FILE = NO;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Frameworks/engineFFI-include";
+				INFOPLIST_FILE = ChessReviewer/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewer;
+				PRODUCT_NAME = ChessReviewer;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChessAnalyzer.app/ChessAnalyzer";
 			};
-			name = Debug;
+			name = Release;
 		};
 		88F1C6E9D93A385ECC48019D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -858,7 +816,7 @@
 			};
 			name = Debug;
 		};
-		AB0B80AE9F2398896D4E7726 /* Release */ = {
+		AED78F181394BF2E9C5F9B1B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -873,9 +831,51 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewerUITests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = ChessAnalyzer;
+				TEST_TARGET_NAME = ChessReviewer;
 			};
 			name = Release;
+		};
+		C1F8637941B9D427C0CF5E12 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = AWAYFPB9X3;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewerUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ChessReviewer;
+			};
+			name = Debug;
+		};
+		DB3DA0694C3AC124DDA5F8EB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = AWAYFPB9X3;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Frameworks/engineFFI-include";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.andrewthieman.chessreviewerTests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChessReviewer.app/ChessReviewer";
+			};
+			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
@@ -889,29 +889,29 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		3509E0735D99BF9E91BF9EDE /* Build configuration list for PBXNativeTarget "ChessAnalyzerUITests" */ = {
+		18542BF3A9FBBC38A2FC1BB6 /* Build configuration list for PBXNativeTarget "ChessReviewerUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				09EA767C972257AF893EF674 /* Debug */,
-				AB0B80AE9F2398896D4E7726 /* Release */,
+				C1F8637941B9D427C0CF5E12 /* Debug */,
+				AED78F181394BF2E9C5F9B1B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		64B2D6FBA4208241B300E9D3 /* Build configuration list for PBXNativeTarget "ChessAnalyzerTests" */ = {
+		3F63BA0B28DAA2DCB9CCFF36 /* Build configuration list for PBXNativeTarget "ChessReviewerTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				7EEB2B06D9999F4DC5AD0CBB /* Debug */,
-				2E47523E2D14D27A0593E405 /* Release */,
+				DB3DA0694C3AC124DDA5F8EB /* Debug */,
+				313CDD649446629F26A6018F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		A28CD00ED97AB912C48BFD10 /* Build configuration list for PBXNativeTarget "ChessAnalyzer" */ = {
+		BF282CBA08ACDB177725DE4A /* Build configuration list for PBXNativeTarget "ChessReviewer" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				134C7FE14D4A792F5411D6E9 /* Debug */,
-				281C3E63B8C3CCF1373FA352 /* Release */,
+				0464129F4D81C14FF6950D47 /* Debug */,
+				8528626D707213160C54A221 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Pure logic extracted from the review screen: evaluation-bar inputs
 /// (`ReviewEval`) and end-of-game wording (`GameEnd`).

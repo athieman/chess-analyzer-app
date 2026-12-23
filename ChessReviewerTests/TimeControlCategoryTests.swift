@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// Time-control categorisation for the account page's speed filter.
 final class TimeControlCategoryTests: XCTestCase {

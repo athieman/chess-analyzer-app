@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChessAnalyzer
+@testable import ChessReviewer
 
 /// In-memory fakes for the platform services: the orchestration under test
 /// (AppModel) never sees a network. Call-recording is lock-protected because
