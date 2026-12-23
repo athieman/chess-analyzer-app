@@ -18,6 +18,8 @@ final class RealGameScreenshotTests: XCTestCase {
         // so the seed hook actually runs.
         app.terminate()
         app.launchArguments += ["-SEED_TEST_DATA", "1", "-SKIP_NETWORK_SYNC", "1"]
+        app.launchEnvironment["SEED_TEST_DATA"] = "1"
+        app.launchEnvironment["SKIP_NETWORK_SYNC"] = "1"
         app.launch()
     }
 
@@ -94,16 +96,31 @@ final class RealGameScreenshotTests: XCTestCase {
             NSPredicate(format: "label CONTAINS[c] 'check for new games'")).firstMatch
             .waitForExistence(timeout: 15))
 
-        // The injected game: newest month, so the row should be realized.
-        let gameRow = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS[c] 'Nakamura'")).firstMatch
+        // The bundled game, identified by its unique rating pair — both
+        // Hikaru and Magnus appear in every Carlsen/Nakamura row, so the
+        // name alone is ambiguous. If this is missing, the seed hook did
+        // not run (env vars lost?) and every later capture would be of
+        // the wrong game — fail here, in seconds, not after 16 minutes.
+        // Rating format differs between screens ("3,361" vs "3361"), and
+        // the month group may start collapsed — expand it like the
+        // journeys do when the row is not realized.
+        let gameRow = app.buttons.matching(NSPredicate(
+            format: "label CONTAINS[c] '3,361' OR label CONTAINS[c] '3361'")).firstMatch
         if !gameRow.waitForExistence(timeout: 3) {
             let month = app.buttons.matching(
-                NSPredicate(format: "label CONTAINS[c] '2026'")).firstMatch
-            XCTAssertTrue(month.waitForExistence(timeout: 10), "a 2026 month group should exist")
+                NSPredicate(format: "label CONTAINS[c] '2025'")).firstMatch
+            XCTAssertTrue(month.waitForExistence(timeout: 10),
+                          "a 2025 month group should exist for the bundled game")
             month.tap()
         }
-        XCTAssertTrue(gameRow.waitForExistence(timeout: 10), "the Nakamura game row should appear")
+        var rowAttempts = 0
+        while !gameRow.exists && rowAttempts < 10 {
+            app.swipeUp()
+            rowAttempts += 1
+        }
+        XCTAssertTrue(gameRow.waitForExistence(timeout: 10),
+                      "the bundled game (Carlsen 3361) should be in the seeded library — "
+                      + "if this fails, the seed hook did not run")
         gameRow.tap()
 
         // The review opens and analysis starts on its own.
@@ -133,10 +150,28 @@ final class RealGameScreenshotTests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         play.tap()
 
+        // The first pause is whichever bad move comes first — usually a
+        // mistake. The store shot wants the BLUNDER: skip each pause (Skip
+        // resumes playback) until the panel's verdict says blunder.
         let pause = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] 'try to find a better move'")).firstMatch
         XCTAssertTrue(pause.waitForExistence(timeout: 900),
                       "the training pause should fire on a mistake or blunder")
+        let verdict = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] 'your opponent just played'")).firstMatch
+        var onBlunder = verdict.exists
+            && (verdict.label as String).lowercased().contains("blunder")
+        for _ in 0..<10 where !onBlunder {
+            let skip = app.buttons.matching(
+                NSPredicate(format: "label == 'Skip'")).firstMatch
+            XCTAssertTrue(skip.waitForExistence(timeout: 5), "Skip should be offered")
+            skip.tap()
+            XCTAssertTrue(pause.waitForExistence(timeout: 600),
+                          "playback should pause on the next bad move")
+            onBlunder = verdict.exists
+                && (verdict.label as String).lowercased().contains("blunder")
+        }
+        XCTAssertTrue(onBlunder, "no blunder pause found in the bundled game")
         capture("real-02-pause")
     }
 }
