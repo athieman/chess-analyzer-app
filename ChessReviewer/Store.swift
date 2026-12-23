@@ -179,6 +179,17 @@ actor Store {
             opponent: "opponent", addedAt: Date(timeIntervalSinceReferenceDate: 755_000_000))
         try? savePuzzles([puzzle])
 
+        // A real game (Nakamura–Carlsen, chess.com, Sept 2026) bundled as a
+        // JSON resource, for the store-screenshot journey that needs honest
+        // eval bars and a genuine blunder to pause on. The synthetic games
+        // above are fine for layout tests; their positions make nonsense
+        // evals, and screenshots must not ship nonsense.
+        if let url = Bundle.main.url(forResource: "carlsen-nakamura", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let real = try? JSONDecoder().decode(GameRecord.self, from: data) {
+            try? saveGames(platform: .chesscom, username: "testuser", [real])
+        }
+
         // Also clear persisted navigation/sync state: a previous test that
         // opened a game review leaves a resume route in UserDefaults, and
         // the next launch would open ON the review instead of the home
