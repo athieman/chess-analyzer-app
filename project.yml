@@ -31,10 +31,13 @@ targets:
         embed: false
     preBuildScripts:
       - name: Embed Stockfish dylibs
-        # Copy the dotprod/baseline dylib pair for the platform being built
-        # into the app bundle and sign them. Xcode does not embed dylibs that
-        # live inside an xcframework, and the correct slice depends on the
-        # build platform, so this runs as a shell-script phase.
+        # Wrap the dotprod/baseline dylib pair for the platform being built
+        # in frameworks and sign them. Xcode does not embed dylibs that live
+        # inside an xcframework, and the correct slice depends on the build
+        # platform, so this runs as a shell-script phase. The wrapping is not
+        # cosmetic: App Store processing rejects bundles whose Frameworks/
+        # holds loose dylibs (ITMS-90426 and friends), and the engine
+        # dlopens the framework-wrapped paths first when they exist.
         basedOnDependencyAnalysis: false
         script: |
           set -e
@@ -46,14 +49,42 @@ targets:
           SRC="${SRCROOT}/Frameworks/ChessAnalyzerEngine.xcframework/${SLICE}"
           DST="${TARGET_BUILD_DIR}/${FULL_PRODUCT_NAME}/Frameworks"
           mkdir -p "${DST}"
-          cp "${SRC}/libstockfish_dp.dylib" "${DST}/"
-          cp "${SRC}/libstockfish_base.dylib" "${DST}/"
+          # Pre-framework-wrapping builds left loose copies behind in an
+          # unchanged DerivedData bundle; they must not ship.
+          rm -f "${DST}/libstockfish_dp.dylib" "${DST}/libstockfish_base.dylib"
+
+          wrap_framework() {
+            name="$1" src="$2"
+            fw="${DST}/${name}.framework"
+            mkdir -p "${fw}"
+            cp "${src}" "${fw}/${name}"
+            cat > "${fw}/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleDevelopmentRegion</key><string>en</string>
+              <key>CFBundleExecutable</key><string>${name}</string>
+              <key>CFBundleIdentifier</key><string>com.andrewthieman.chessreviewer.${name}</string>
+              <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+              <key>CFBundleName</key><string>${name}</string>
+              <key>CFBundlePackageType</key><string>FMWK</string>
+              <key>CFBundleShortVersionString</key><string>1.0</string>
+              <key>CFBundleVersion</key><string>1</string>
+          </dict>
+          </plist>
+          PLIST
+          }
+
+          wrap_framework StockfishDP "${SRC}/libstockfish_dp.dylib"
+          wrap_framework StockfishBase "${SRC}/libstockfish_base.dylib"
+
           # Sign for device builds; the simulator tolerates ad-hoc/unsigned,
           # but signing keeps a single code path. EXPANDED_CODE_SIGN_IDENTITY
           # is set by Xcode's signing setup ("-" for ad-hoc/simulator).
           if [ -n "${EXPANDED_CODE_SIGN_IDENTITY}" ] && [ "${EXPANDED_CODE_SIGN_IDENTITY}" != "" ]; then
             /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" \
-              "${DST}/libstockfish_dp.dylib" "${DST}/libstockfish_base.dylib"
+              "${DST}/StockfishDP.framework/StockfishDP" "${DST}/StockfishBase.framework/StockfishBase"
           fi
     settings:
       base:

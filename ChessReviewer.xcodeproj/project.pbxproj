@@ -31,6 +31,7 @@
 		49C3F492B81538358CC83B23 /* ScoutAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70BB6BC0B1D014267A509B2A /* ScoutAnalysis.swift */; };
 		4C759E0F6A9B4D8D1E81B75D /* GameReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6390601E28CABC76FE2BD10D /* GameReviewView.swift */; };
 		509DC4CC836B46B7FCAF259F /* StoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3058024F3700DD8ED002826B /* StoreTests.swift */; };
+		5664CA33E1CA9B7C2E7C0461 /* EngineSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 985C7B3B792D52AC380D0EDB /* EngineSmokeTests.swift */; };
 		57343737DE35AD13DEA83828 /* EnginePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5FF7DAEE3FA2F67E431029 /* EnginePool.swift */; };
 		59140B024648062249383A4F /* bishop.svg in Resources */ = {isa = PBXBuildFile; fileRef = D0B02EA696410799679B4A29 /* bishop.svg */; };
 		5BA2A3DF7B5EB93F46D0D1CF /* OpeningFamilies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF6908914ACAE2579FDDFA3 /* OpeningFamilies.swift */; };
@@ -147,6 +148,7 @@
 		9013A9EA48BF6AA040114059 /* LichessService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LichessService.swift; sourceTree = "<group>"; };
 		9512AFFC5FE41DE87F3B6F30 /* CaptureSummarizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizerTests.swift; sourceTree = "<group>"; };
 		964180488B11468B7D9733AC /* SoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundManager.swift; sourceTree = "<group>"; };
+		985C7B3B792D52AC380D0EDB /* EngineSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineSmokeTests.swift; sourceTree = "<group>"; };
 		9A638A1E505AF99F4308E7E0 /* ScoutAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutAnalysisTests.swift; sourceTree = "<group>"; };
 		9D38FBF2551BB95A1EC9A4ED /* ChessComServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessComServiceTests.swift; sourceTree = "<group>"; };
 		9D4DAD209BCF1D96C5227C5A /* pawn.svg */ = {isa = PBXFileReference; path = pawn.svg; sourceTree = "<group>"; };
@@ -236,6 +238,7 @@
 				9512AFFC5FE41DE87F3B6F30 /* CaptureSummarizerTests.swift */,
 				9D38FBF2551BB95A1EC9A4ED /* ChessComServiceTests.swift */,
 				A7974ED0B269C7CE0E45A466 /* EndOfGameTests.swift */,
+				985C7B3B792D52AC380D0EDB /* EngineSmokeTests.swift */,
 				7C339EFFA863484DF511D771 /* ExportBuilderTests.swift */,
 				6C9B983D074F129EB347FC6C /* IllegalMoveExplanationTests.swift */,
 				42794DA9B8334F252DD14286 /* LibraryMemoryTests.swift */,
@@ -505,7 +508,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nif [ \"${EFFECTIVE_PLATFORM_NAME}\" = \"-iphonesimulator\" ]; then\n  SLICE=\"ios-arm64-simulator\"\nelse\n  SLICE=\"ios-arm64\"\nfi\nSRC=\"${SRCROOT}/Frameworks/ChessAnalyzerEngine.xcframework/${SLICE}\"\nDST=\"${TARGET_BUILD_DIR}/${FULL_PRODUCT_NAME}/Frameworks\"\nmkdir -p \"${DST}\"\ncp \"${SRC}/libstockfish_dp.dylib\" \"${DST}/\"\ncp \"${SRC}/libstockfish_base.dylib\" \"${DST}/\"\n# Sign for device builds; the simulator tolerates ad-hoc/unsigned,\n# but signing keeps a single code path. EXPANDED_CODE_SIGN_IDENTITY\n# is set by Xcode's signing setup (\"-\" for ad-hoc/simulator).\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] && [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" != \"\" ]; then\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \\\n    \"${DST}/libstockfish_dp.dylib\" \"${DST}/libstockfish_base.dylib\"\nfi\n";
+			shellScript = "set -e\nif [ \"${EFFECTIVE_PLATFORM_NAME}\" = \"-iphonesimulator\" ]; then\n  SLICE=\"ios-arm64-simulator\"\nelse\n  SLICE=\"ios-arm64\"\nfi\nSRC=\"${SRCROOT}/Frameworks/ChessAnalyzerEngine.xcframework/${SLICE}\"\nDST=\"${TARGET_BUILD_DIR}/${FULL_PRODUCT_NAME}/Frameworks\"\nmkdir -p \"${DST}\"\n# Pre-framework-wrapping builds left loose copies behind in an\n# unchanged DerivedData bundle; they must not ship.\nrm -f \"${DST}/libstockfish_dp.dylib\" \"${DST}/libstockfish_base.dylib\"\n\nwrap_framework() {\n  name=\"$1\" src=\"$2\"\n  fw=\"${DST}/${name}.framework\"\n  mkdir -p \"${fw}\"\n  cp \"${src}\" \"${fw}/${name}\"\n  cat > \"${fw}/Info.plist\" <<PLIST\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n    <key>CFBundleDevelopmentRegion</key><string>en</string>\n    <key>CFBundleExecutable</key><string>${name}</string>\n    <key>CFBundleIdentifier</key><string>com.andrewthieman.chessreviewer.${name}</string>\n    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n    <key>CFBundleName</key><string>${name}</string>\n    <key>CFBundlePackageType</key><string>FMWK</string>\n    <key>CFBundleShortVersionString</key><string>1.0</string>\n    <key>CFBundleVersion</key><string>1</string>\n</dict>\n</plist>\nPLIST\n}\n\nwrap_framework StockfishDP \"${SRC}/libstockfish_dp.dylib\"\nwrap_framework StockfishBase \"${SRC}/libstockfish_base.dylib\"\n\n# Sign for device builds; the simulator tolerates ad-hoc/unsigned,\n# but signing keeps a single code path. EXPANDED_CODE_SIGN_IDENTITY\n# is set by Xcode's signing setup (\"-\" for ad-hoc/simulator).\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] && [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" != \"\" ]; then\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \\\n    \"${DST}/StockfishDP.framework/StockfishDP\" \"${DST}/StockfishBase.framework/StockfishBase\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -576,6 +579,7 @@
 				02EF465BEF7D3C4C37CE1179 /* CaptureSummarizerTests.swift in Sources */,
 				C43C9DBE37116E023ACAC2B2 /* ChessComServiceTests.swift in Sources */,
 				1DA828EE29D289B7D98828FA /* EndOfGameTests.swift in Sources */,
+				5664CA33E1CA9B7C2E7C0461 /* EngineSmokeTests.swift in Sources */,
 				EAF7609C25EBED3CEA4C3671 /* ExportBuilderTests.swift in Sources */,
 				76E80219DB52A089FB060D97 /* IllegalMoveExplanationTests.swift in Sources */,
 				E0E3183474DAF255C1FE8A03 /* LibraryMemoryTests.swift in Sources */,
