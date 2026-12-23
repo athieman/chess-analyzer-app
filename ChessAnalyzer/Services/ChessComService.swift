@@ -247,7 +247,7 @@ struct ChessComService {
 
     private func get(_ urlString: String) async throws -> (Data, HTTPResponse) {
         var request = URLRequest(url: URL(string: urlString)!)
-        request.setValue("chess-analyzer-app/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("chess-reviewer/1.0", forHTTPHeaderField: "User-Agent")
 
         var delayNs: UInt64 = 0
         var last: (Data, HTTPResponse)?

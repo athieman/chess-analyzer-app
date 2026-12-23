@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the Chess Analyzer engine artifacts and assembles the Xcode project.
+# Builds the Chess Reviewer engine artifacts and assembles the Xcode project.
 #
 #   ./setup.sh          # full setup: engine libs + Swift bindings + xcodegen
 #

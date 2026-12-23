@@ -242,7 +242,7 @@ final class AppModel: ObservableObject {
         // analyses share opening positions heavily, and reused positions
         // skip the search until they expire a week after their last use.
         if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            configurePositionCache(directory: support.appendingPathComponent("ChessAnalyzer").path)
+            configurePositionCache(directory: support.appendingPathComponent("ChessReviewer").path)
         }
         // Free non-visible accounts' games when iOS reports memory pressure
         // (see `evictGamesUnderPressure`). The token is cancelled in
@@ -441,9 +441,9 @@ final class AppModel: ObservableObject {
     /// with a user-friendly message when the account does not exist.
     func addProfile(platform: Platform, username: String) async throws {
         let trimmed = username.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { throw NSError(domain: "ChessAnalyzer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Enter a username."]) }
+        guard !trimmed.isEmpty else { throw NSError(domain: "ChessReviewer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Enter a username."]) }
         guard !profiles.contains(where: { $0.platform == platform && $0.username.lowercased() == trimmed.lowercased() }) else {
-            throw NSError(domain: "ChessAnalyzer", code: 3, userInfo: [NSLocalizedDescriptionKey: "That account is already added."])
+            throw NSError(domain: "ChessReviewer", code: 3, userInfo: [NSLocalizedDescriptionKey: "That account is already added."])
         }
 
         // Validate against the platform and build the profile.
@@ -451,23 +451,23 @@ final class AppModel: ObservableObject {
         switch platform {
         case .lichess:
             guard let info = try await lichess.profile(username: trimmed) else {
-                throw NSError(domain: "ChessAnalyzer", code: 4, userInfo: [NSLocalizedDescriptionKey: LichessService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
+                throw NSError(domain: "ChessReviewer", code: 4, userInfo: [NSLocalizedDescriptionKey: LichessService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
             }
             profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
                                      syncCursor: Self.dayString(info.createdAt), joinedAt: info.createdAt)
         case .chesscom:
             guard let info = try await chesscom.profile(username: trimmed) else {
-                throw NSError(domain: "ChessAnalyzer", code: 5, userInfo: [NSLocalizedDescriptionKey: ChessComService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
+                throw NSError(domain: "ChessReviewer", code: 5, userInfo: [NSLocalizedDescriptionKey: ChessComService.ServiceError.notFound(trimmed).errorDescription ?? "Not found."])
             }
             profile = PlayerProfile(platform: platform, username: trimmed, displayName: info.name,
                                     syncCursor: Self.dayString(info.joinedAt), joinedAt: info.joinedAt)
         case .imported:
             // Only the PGN import flow creates imported profiles.
-            throw NSError(domain: "ChessAnalyzer", code: 6,
+            throw NSError(domain: "ChessReviewer", code: 6,
                           userInfo: [NSLocalizedDescriptionKey: "Imported games have no account."])
         case .play:
             // Played games are not accounts; the play screen builds them.
-            throw NSError(domain: "ChessAnalyzer", code: 6,
+            throw NSError(domain: "ChessReviewer", code: 6,
                           userInfo: [NSLocalizedDescriptionKey: "Played games have no account."])
         }
         profiles.append(profile)

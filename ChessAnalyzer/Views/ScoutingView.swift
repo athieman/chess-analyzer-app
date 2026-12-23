@@ -396,7 +396,7 @@ struct ScoutingView: View {
             displayName = info.name
             games = try await service.fetchRecent(username: username, count: 150)
         case .imported, .play:
-            throw NSError(domain: "ChessAnalyzer", code: 7,
+            throw NSError(domain: "ChessReviewer", code: 7,
                           userInfo: [NSLocalizedDescriptionKey: "These games have no account to scout."])
         }
 

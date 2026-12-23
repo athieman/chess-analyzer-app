@@ -24,7 +24,7 @@ struct GameListView: View {
     private func export(kind: ExportKind) {
         let games = model.games[profile.id] ?? []
         Task.detached(priority: .userInitiated) {
-            let name = kind == .pgn ? "chess-analyzer-games.pgn" : "chess-analyzer-games.csv"
+            let name = kind == .pgn ? "chess-reviewer-games.pgn" : "chess-reviewer-games.csv"
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             let data: Data
             if kind == .pgn {

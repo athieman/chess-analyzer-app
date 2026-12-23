@@ -18,7 +18,16 @@ actor Store {
             self.baseURL = baseURL
         } else {
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            self.baseURL = appSupport.appendingPathComponent("ChessAnalyzer", isDirectory: true)
+            let storeDir = appSupport.appendingPathComponent("ChessReviewer", isDirectory: true)
+            // Builds between the rename and the bundle-id switch wrote the
+            // library under the old directory name inside the SAME
+            // container; adopt it rather than appear to lose it.
+            let legacyDir = appSupport.appendingPathComponent("ChessAnalyzer", isDirectory: true)
+            if !FileManager.default.fileExists(atPath: storeDir.path),
+               FileManager.default.fileExists(atPath: legacyDir.path) {
+                try? FileManager.default.moveItem(at: legacyDir, to: storeDir)
+            }
+            self.baseURL = storeDir
         }
         try? FileManager.default.createDirectory(at: self.baseURL, withIntermediateDirectories: true)
         do {
@@ -30,7 +39,7 @@ actor Store {
     }
 
     private var databaseUnavailable: Error {
-        NSError(domain: "ChessAnalyzer", code: 20,
+        NSError(domain: "ChessReviewer", code: 20,
                 userInfo: [NSLocalizedDescriptionKey: "The library database is unavailable."])
     }
 
@@ -727,7 +736,7 @@ extension GameAnalysis: Codable {
 /// Launch-path timing logs (category "startup"): how long the game library
 /// takes to decode, so regressions are visible in the device console.
 enum StartupLog {
-    static let log = OSLog(subsystem: "com.andrewthieman.ChessAnalyzer", category: "startup")
+    static let log = OSLog(subsystem: "com.andrewthieman.ChessReviewer", category: "startup")
 
     /// Emit one pre-formatted line at the default level.
     static func note(_ message: String) {

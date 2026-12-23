@@ -123,7 +123,7 @@ final class UserJourneyTests: XCTestCase {
     // MARK: Journeys
 
     func testHomeScreen() {
-        XCTAssertTrue(app.staticTexts["Chess Analyzer"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Chess Reviewer"].waitForExistence(timeout: 15))
         // The account row arrives with the async profile load — wait for
         // it rather than checking instantly. The backup and play rows sit
         // below the fold and only realize when scrolled to.

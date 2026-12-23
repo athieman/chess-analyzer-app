@@ -103,7 +103,7 @@ struct LichessService {
     /// user does not exist. Throws on transport/HTTP errors.
     func profile(username: String) async throws -> (name: String, createdAt: Date)? {
         var request = URLRequest(url: URL(string: "\(Self.apiBase)/api/user/\(username.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? username)")!)
-        request.setValue("chess-analyzer-app/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("chess-reviewer/1.0", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
         switch http.statusCode {
@@ -142,7 +142,7 @@ struct LichessService {
         components.queryItems = query
 
         var request = URLRequest(url: components.url!)
-        request.setValue("chess-analyzer-app/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("chess-reviewer/1.0", forHTTPHeaderField: "User-Agent")
         // Without this Accept header the API answers with concatenated PGN text
         // instead of the NDJSON stream we parse.
         request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
