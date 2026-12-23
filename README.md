@@ -130,8 +130,8 @@ workflow builds the engine and runs both test targets on every push.
   - `391D4CDB-…` — test simulator, safe to wipe.
   - `46EC2843-…` — **the data simulator holding the real game library.
     NEVER wipe it; update-only installs.**
-- **Phone** (free development team, so the provisioning profile expires
-  weekly and needs a redeploy):
+- **Phone** (paid team: device profiles last a year; this is a routine
+  redeploy):
 
   ```sh
   xcodebuild -project ChessReviewer.xcodeproj -scheme ChessReviewer \
