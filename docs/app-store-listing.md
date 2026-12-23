@@ -70,13 +70,15 @@ Chess.com and Lichess are trademarks of their respective owners. Chess
 Reviewer is not affiliated with or endorsed by them.
 ```
 
-## Keywords (100 chars max, comma-separated, no spaces)
+## Keywords (100 chars max, commas count toward the limit)
 
 ```
-chess,analysis,stockfish,blunder,puzzles,lichess,chesscom,training,review,
-opening,repertoire,tactics,improve,game,coach
+analysis,blunder,lichess,chesscom,training,opening,repertoire,tactics,improve,coach,game,engine
 ```
-(96 chars)
+
+(95 chars. Deliberately excludes chess/review (app name) and
+stockfish/puzzles (subtitle) — Apple indexes those automatically and
+repeating them wastes space. If you change the subtitle, revisit this.)
 
 ## What's New (first version)
 
