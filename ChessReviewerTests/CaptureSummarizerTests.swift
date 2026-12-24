@@ -191,6 +191,39 @@ final class CaptureSummarizerTests: XCTestCase {
         }
     }
 
+    // MARK: - Position-derived captures (the puzzle screen)
+
+    func testStartPositionHasNoCaptures() {
+        let info = CaptureSummarizer.fromPosition(fen: Fen.startpos)
+        XCTAssertEqual(info.byWhite, [])
+        XCTAssertEqual(info.byBlack, [])
+        XCTAssertEqual(info.materialDiff, 0)
+    }
+
+    func testMissingPiecesReadAsCaptured() {
+        // Start position with black's queen and h8 rook removed, and
+        // white's a1 rook and a2 pawn removed. White's strip shows the
+        // black pieces it took (q+r); black's shows what it took (r+p);
+        // the chip favors white: 14 captured vs 6.
+        let fen = "rnb1kbn1/pppppppp/8/8/8/8/1PPPPPPP/1NBQKBNR w KQkq - 0 1"
+        let info = CaptureSummarizer.fromPosition(fen: fen)
+        XCTAssertEqual(info.byWhite.sorted(), ["q", "r"])
+        XCTAssertEqual(info.byBlack.sorted(), ["P", "R"])
+        XCTAssertEqual(info.materialDiff, 8)
+    }
+
+    func testPromotionReadsAsAMissingPawnNotAnExtraQueen() {
+        // Start position with white's a2 pawn gone and a SECOND white queen
+        // (the promotion product) on h3. History-free derivation reads the
+        // missing pawn as captured by black; the extra queen is not an
+        // unaccounted capture — white's strip stays empty.
+        let fen = "rnbqkbnr/pppppppp/8/8/7Q/8/1PPPPPPP/RNBQKBNR w KQk - 0 1"
+        let info = CaptureSummarizer.fromPosition(fen: fen)
+        XCTAssertEqual(info.byWhite, [])      // black is complete
+        XCTAssertEqual(info.byBlack, ["P"])   // white's missing pawn
+        XCTAssertEqual(info.materialDiff, -1)
+    }
+
     /// Malformed or missing input must never crash the walk — the review
     /// shows whatever was recovered.
     func testToleratesMalformedInput() {

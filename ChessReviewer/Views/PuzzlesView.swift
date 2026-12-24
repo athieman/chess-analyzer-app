@@ -183,6 +183,13 @@ struct PuzzlePlayView: View {
                     Text("Puzzle \(index + 1) of \(puzzles.count) — find the best move")
                         .font(.subheadline.weight(.medium))
 
+                    // Captured-material strips, like the review screen's —
+                    // derived from the position itself, since a puzzle
+                    // carries no move history. Each side's strip shows the
+                    // pieces THAT side has captured, above the board for the
+                    // side on top.
+                    captureStrip(color: puzzle.color == "b" ? "w" : "b")
+
                     BoardView(
                         fen: boardFen(puzzle),
                         flipped: puzzle.color == "b",
@@ -196,6 +203,8 @@ struct PuzzlePlayView: View {
                         slidingPiece: revealPhase == .sliding
                             ? slideInfo(puzzle) : nil)
                         .aspectRatio(1, contentMode: .fit)
+
+                    captureStrip(color: puzzle.color == "b" ? "b" : "w")
 
                     outcomePanel(puzzle)
 
@@ -333,6 +342,22 @@ struct PuzzlePlayView: View {
     private func handleDrag(_ from: String, _ to: String) {
         guard outcome == nil, let puzzle else { return }
         attemptMove(from: from, to: to, puzzle: puzzle)
+    }
+
+    /// One side's captured pieces + "+N" chip, from the displayed position
+    /// (which tracks the reveal: setup fen mid-slide, puzzle fen after).
+    private func captureStrip(color: String) -> some View {
+        let info = puzzle.map { CaptureSummarizer.fromPosition(fen: boardFen($0)) }
+            ?? CaptureInfo()
+        return HStack {
+            if color == "w" {
+                Spacer()
+                CaptureChips(pieces: info.byWhite, ahead: max(0, info.materialDiff))
+            } else {
+                CaptureChips(pieces: info.byBlack, ahead: max(0, -info.materialDiff))
+                Spacer()
+            }
+        }
     }
 
     private func attemptMove(from: String, to: String, puzzle: PuzzleRecord) {

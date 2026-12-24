@@ -84,6 +84,36 @@ enum CaptureSummarizer {
         }
     }
 
+    /// Captured pieces derived from the position alone — for views that
+    /// carry no move history (the puzzle screen). Each side's piece count
+    /// is compared against the standard starting set; whatever is missing
+    /// counts as captured. A promoted queen reads as "one pawn missing"
+    /// rather than an extra queen, which is the honest history-free answer:
+    /// a pawn IS off the board either way.
+    static func fromPosition(fen: String) -> CaptureInfo {
+        var info = CaptureInfo()
+        guard let placement = Fen.placement(fen) else { return info }
+        let start: [Character: Int] = ["p": 8, "n": 2, "b": 2, "r": 2, "q": 1]
+        var white: [Character: Int] = [:]
+        var black: [Character: Int] = [:]
+        for piece in placement.values {
+            let kind = Character(piece.lowercased())
+            guard kind != "k" else { continue }
+            if piece.isUppercase { white[kind, default: 0] += 1 }
+            else { black[kind, default: 0] += 1 }
+        }
+        // White captured the black pieces that are missing; vice versa.
+        for (kind, count) in start {
+            let whiteMissing = max(0, count - (black[kind] ?? 0))
+            let blackMissing = max(0, count - (white[kind] ?? 0))
+            info.byWhite.append(contentsOf: Array(
+                repeating: Character(String(kind).lowercased()), count: whiteMissing))
+            info.byBlack.append(contentsOf: Array(
+                repeating: Character(String(kind).uppercased()), count: blackMissing))
+        }
+        return finalize(info)
+    }
+
     /// Sort both lists by value (queens first) and compute the material
     /// balance from what each side has captured, in pawn units
     /// (chess.com's convention). Counting the live board instead would
