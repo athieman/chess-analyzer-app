@@ -12,21 +12,36 @@ struct PuzzlesView: View {
     @State private var session: [PuzzleRecord] = []
     @State private var showSession = false
 
-    private var myPuzzles: [PuzzleRecord] {
-        model.puzzleBank.filter { $0.profileId == profile.id }
-    }
+    /// The account's puzzles, cached: with ~40k records a filter over the
+    /// whole bank on every render (every scroll tick re-reads `body`) is
+    /// the difference between smooth and hung. Populated outside `body`
+    /// (never mutate @State during view update — that invalidates and
+    /// re-renders in a loop) by `refreshCaches`, on load and on changes.
+    @State private var cachedMyPuzzles: [PuzzleRecord] = []
 
     /// Practice queue: never solved or stale (7+ days) first, oldest need
-    /// first; the rest (recently solved) after them.
-    private var practiceQueue: [PuzzleRecord] {
+    /// first; the rest (recently solved) after them. Cached alongside
+    /// `cachedMyPuzzles` — recomputing two filters + a sort + a shuffle
+    /// over 40k records on every render is what made scrolling hang.
+    @State private var cachedQueue: [PuzzleRecord] = []
+
+    private var myPuzzles: [PuzzleRecord] { cachedMyPuzzles }
+    private var practiceQueue: [PuzzleRecord] { cachedQueue }
+
+    /// (Re)build both caches. Called from `.task` and `.onChange` — never
+    /// from inside `body`, because mutating @State during a view update
+    /// invalidates the render and can loop.
+    private func refreshCaches() {
+        let puzzles = model.puzzleBank.filter { $0.profileId == profile.id }
+        cachedMyPuzzles = puzzles
         let week: Double = 7 * 24 * 60 * 60
         let now = Date().timeIntervalSince1970
         func lastTouched(_ p: PuzzleRecord) -> Double {
             p.lastSolvedAt.map { $0.timeIntervalSince1970 } ?? 0
         }
-        let due = myPuzzles.filter { now - lastTouched($0) > week }
-        let fresh = myPuzzles.filter { now - lastTouched($0) <= week }
-        return due.sorted { lastTouched($0) < lastTouched($1) } + fresh.shuffled()
+        let due = puzzles.filter { now - lastTouched($0) > week }
+        let fresh = puzzles.filter { now - lastTouched($0) <= week }
+        cachedQueue = due.sorted { lastTouched($0) < lastTouched($1) } + fresh.shuffled()
     }
 
     var body: some View {
@@ -81,7 +96,14 @@ struct PuzzlesView: View {
         }
         .navigationTitle("Puzzles")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: profile.id) { await model.loadPuzzleBank() }
+        .task(id: profile.id) {
+            await model.loadPuzzleBank()
+            refreshCaches()
+        }
+        // Keep the caches in step with the bank (rebuilds, solves,
+        // profile switches): any change re-filters once, not per render.
+        .onChange(of: model.puzzleBank.count) { _ in refreshCaches() }
+        .onChange(of: profile.id) { _ in refreshCaches() }
         .navigationDestination(isPresented: $showSession) {
             PuzzlePlayView(puzzles: session, profile: profile)
         }
@@ -107,6 +129,15 @@ struct PuzzlesView: View {
 private struct PuzzleRow: View {
     let puzzle: PuzzleRecord
 
+    /// Precomputed once per row instance: splitting the id on every render
+    /// of 40k rows allocates on every scroll tick.
+    private let moveLabel: String
+
+    init(puzzle: PuzzleRecord) {
+        self.puzzle = puzzle
+        self.moveLabel = "Move \(puzzle.id.split(separator: "#").last ?? "") · you played \(puzzle.playedSan)"
+    }
+
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
@@ -115,7 +146,7 @@ private struct PuzzleRow: View {
                 Text("vs \(puzzle.opponent)")
                     .font(.subheadline)
                     .foregroundStyle(.primary)
-                Text("Move \(puzzle.id.split(separator: "#").last ?? "") · you played \(puzzle.playedSan)")
+                Text(moveLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
