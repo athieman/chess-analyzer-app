@@ -242,44 +242,59 @@ struct GameReviewView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var reviewBody: some View {
-        ScrollView {
+        GeometryReader { geo in
             if horizontalSizeClass == .regular {
+                // iPad: board beside a sidebar. The board's side is capped so
+                // the left column fits the viewport height — an aspect-ratio
+                // board filling the column width overflows the bottom on
+                // landscape iPads (the reported cutoff). Both columns scroll
+                // independently if anything still overflows.
+                let columnWidth = geo.size.width - 32 - 360 - 24
+                let boardSide = max(280, min(columnWidth - 36, geo.size.height - 250))
                 HStack(alignment: .top, spacing: 24) {
-                    VStack(spacing: 12) {
-                        statusBar
-                        playerRow(color: topColor, isTop: true)
-                        boardSection
-                        playerRow(color: bottomColor, isTop: false)
-                        if let promo = pendingPromotion {
-                            promotionPicker(promo)
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            statusBar
+                            playerRow(color: topColor, isTop: true)
+                            boardSection(boardSide: boardSide)
+                            playerRow(color: bottomColor, isTop: false)
+                            if let promo = pendingPromotion {
+                                promotionPicker(promo)
+                            }
+                            currentMoveBanner
                         }
-                        currentMoveBanner
+                        .frame(maxWidth: .infinity)
                     }
                     .frame(maxWidth: .infinity)
 
-                    VStack(spacing: 12) {
-                        if let illegalMoveNote {
-                            illegalMoveNoteView(illegalMoveNote)
-                        }
-                        if let congrats = congratulations {
-                            congratulationPanel(congrats)
-                        }
-                        if displayedAnalysis != nil {
-                            MoveBadgeLegend()
-                        }
-                        moveStrip
-                        transport
-                        if let training {
-                            trainingPanel(training)
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            if let illegalMoveNote {
+                                illegalMoveNoteView(illegalMoveNote)
+                            }
+                            if let congrats = congratulations {
+                                congratulationPanel(congrats)
+                            }
+                            if displayedAnalysis != nil {
+                                MoveBadgeLegend()
+                            }
+                            moveStrip
+                            transport
+                            if let training {
+                                trainingPanel(training)
+                            }
                         }
                     }
                     .frame(width: 360)
                 }
+                .padding(.horizontal)
+                .padding(.bottom, 24)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             } else {
                 VStack(spacing: 12) {
                     statusBar
                     playerRow(color: topColor, isTop: true)
-                    boardSection
+                    boardSection()
                     playerRow(color: bottomColor, isTop: false)
                     if let promo = pendingPromotion {
                         promotionPicker(promo)
@@ -300,11 +315,11 @@ struct GameReviewView: View {
                         trainingPanel(training)
                     }
                 }
+                .padding(.horizontal)
+                .padding(.bottom, 24)
+            }
             }
         }
-        .padding(.horizontal)
-        .padding(.bottom, 24)
-    }
 
     private func illegalMoveNoteView(_ note: String) -> some View {
         Text(note)
@@ -523,8 +538,25 @@ struct GameReviewView: View {
         }
     }
 
-    private var boardSection: some View {
-        HStack(spacing: 6) {
+    /// The board plus its evaluation bar. `boardSide` caps the board's
+    /// square side (iPad: keeps the column within the viewport height);
+    /// nil lets the board fill the available width, as on phones.
+    private func boardSection(boardSide: CGFloat? = nil) -> some View {
+        let board = BoardView(
+            fen: trainingBoardFen ?? currentFen,
+            flipped: bottomColor == "b",
+            crownSquare: winnerKingSquare,
+            lastMove: training == nil ? lastMove : nil,
+            selectedSquare: selectedSquare,
+            legalTargets: legalTargets,
+            highlightSquares: trainingHighlight,
+            arrow: bestArrow ?? suggestionArrow,
+            interactive: true,
+            moveMark: training == nil ? boardMark : nil,
+            onSquareTap: handleBoardTap,
+            onSquareDrag: handleBoardDrag
+        )
+        return HStack(spacing: 6) {
             EvalBar(
                 whiteShare: currentEvalShare,
                 evalCp: currentEvalCp,
@@ -534,20 +566,11 @@ struct GameReviewView: View {
                 // record falls back to the White frame.
                 playerIsWhite: game.color(of: profile.username) != "b"
             )
-            BoardView(
-                fen: trainingBoardFen ?? currentFen,
-                flipped: bottomColor == "b",
-                crownSquare: winnerKingSquare,
-                lastMove: training == nil ? lastMove : nil,
-                selectedSquare: selectedSquare,
-                legalTargets: legalTargets,
-                highlightSquares: trainingHighlight,
-                arrow: bestArrow ?? suggestionArrow,
-                interactive: true,
-                moveMark: training == nil ? boardMark : nil,
-                onSquareTap: handleBoardTap,
-                onSquareDrag: handleBoardDrag
-            )
+            if let boardSide {
+                board.frame(width: boardSide, height: boardSide)
+            } else {
+                board
+            }
         }
     }
 
