@@ -380,15 +380,19 @@ struct PuzzlePlayView: View {
     private func captureStrip(color: String) -> some View {
         let info = puzzle.map { CaptureSummarizer.fromPosition(fen: boardFen($0)) }
             ?? CaptureInfo()
+        // Centered over the board's width: on iPad the session column is
+        // much wider than the board, and edge-aligned Spacers pushed the
+        // strips to the far corners instead of keeping them with the board.
         return HStack {
+            Spacer(minLength: 0)
             if color == "w" {
-                Spacer()
                 CaptureChips(pieces: info.byWhite, ahead: max(0, info.materialDiff))
             } else {
                 CaptureChips(pieces: info.byBlack, ahead: max(0, -info.materialDiff))
-                Spacer()
             }
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func attemptMove(from: String, to: String, puzzle: PuzzleRecord) {
