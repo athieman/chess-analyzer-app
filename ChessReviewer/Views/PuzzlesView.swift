@@ -342,8 +342,21 @@ struct PuzzlePlayView: View {
         let legal = engine.borrowing().legalMovesDetailed()
         let prefix = from + to
         guard let chosen = legal.first(where: { $0.uci.hasPrefix(prefix) }) else {
-            explainIllegalMove(from: from, to: to, legalUCIs: legal.map(\.uci), puzzle: puzzle)
-            return
+            // A tap that no piece of this kind could ever reach is a
+            // mis-tap, not an attempted move: deselect quietly. Only the
+            // pseudo-legal-but-forbidden moves (check, pin, castling,
+            // own piece) are worth explaining — otherwise every stray tap
+            // earns a lecture about rules the player never meant to break.
+            switch IllegalMoveExplanation.classify(
+                fen: puzzle.fen, moverColor: puzzle.color,
+                from: from, to: to, legalUCIs: legal.map(\.uci)) {
+            case .legal, .geometry:
+                return
+            case .rule(let reason):
+                illegalMoveMessage = reason
+                SpeechManager.shared.speak(reason)
+                return
+            }
         }
         illegalMoveMessage = nil
         // A promotion answer counts when the piece matches the recorded
@@ -379,18 +392,6 @@ struct PuzzlePlayView: View {
             }
             SpeechManager.shared.speak(spoken)
         }
-    }
-
-    /// An attempted move that is not legal: say why (on screen and by
-    /// voice — silent when no voice is selected). The reason comes from the
-    /// pure rule checks in `IllegalMoveExplanation`.
-    private func explainIllegalMove(from: String, to: String, legalUCIs: [String],
-                                    puzzle: PuzzleRecord) {
-        let reason = IllegalMoveExplanation.reason(
-            fen: puzzle.fen, moverColor: puzzle.color,
-            from: from, to: to, legalUCIs: legalUCIs) ?? "That move isn't legal."
-        illegalMoveMessage = reason
-        SpeechManager.shared.speak(reason)
     }
 
     /// The puzzle's explanation in speakable form: SAN tokens rendered as

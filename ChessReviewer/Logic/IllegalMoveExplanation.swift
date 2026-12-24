@@ -9,6 +9,77 @@ import Foundation
 /// resort is a generic "would leave your king in check".
 enum IllegalMoveExplanation {
 
+    /// How illegal the attempted move is, for callers that must decide
+    /// whether to explain at all:
+    ///   - `.legal`: nothing to say;
+    ///   - `.geometry`: no piece of this kind could ever reach `to` — a
+    ///     mis-tap, not an attempted move; the UI should treat it as a
+    ///     deselect and stay silent;
+    ///   - `.rule(reason)`: the shape is pseudo-legal but a rule forbids
+    ///     it (own piece, geometry-legal but check/pin/castling) — the
+    ///     instructive case worth explaining.
+    enum Illegality {
+        case legal
+        case geometry
+        case rule(String)
+    }
+
+    /// Classify `from`→`to` without producing prose, so the puzzle screen
+    /// can distinguish "player mis-tapped; deselect quietly" from "player
+    /// attempted a move the rules forbid; explain it."
+    static func classify(fen: String, moverColor: String, from: String, to: String,
+                         legalUCIs: [String]) -> Illegality {
+        guard let placement = Fen.placement(fen) else { return .legal }
+        if legalUCIs.contains(where: { $0.hasPrefix(from + to) }) { return .legal }
+        guard let piece = placement[from], let fromXY = coords(from), let toXY = coords(to) else {
+            return .rule("There's no piece there to move.")
+        }
+        let moverIsWhite = piece.isUppercase
+        guard moverIsWhite == (moverColor.lowercased() == "w") else {
+            return .rule("You can only move your own pieces.")
+        }
+        let opponentIsWhite = !moverIsWhite
+        let df = toXY.file - fromXY.file
+        let dr = toXY.rank - fromXY.rank
+        let kind = Character(piece.lowercased())
+
+        if kind == "k", abs(df) == 2 {
+            return .rule("Castling isn't available right now.")
+        }
+        if let target = placement[to], target.isUppercase == moverIsWhite {
+            return .rule("You can't move onto your own \(pieceName(target)).")
+        }
+        // Geometry first: a mis-tap reads as a deselect, not a question.
+        if geometryViolation(kind: kind, moverIsWhite: moverIsWhite,
+                             from: fromXY, to: toXY, df: df, dr: dr,
+                             placement: placement) != nil {
+            return .geometry
+        }
+        // Pseudo-legal but forbidden: king safety is the only remaining
+        // explainer, and it is the case worth teaching.
+        let kingSquare = placement.first {
+            $0.value.lowercased() == "k" && $0.value.isUppercase == moverIsWhite
+        }?.key
+        if kind == "k" {
+            let enemyKing = placement.first {
+                $0.value.lowercased() == "k" && $0.value.isUppercase != moverIsWhite
+            }?.key
+            if let enemyKing, isAdjacent(enemyKing, to) {
+                return .rule("Kings can't stand next to each other.")
+            }
+            return .rule("The king can't move into check.")
+        }
+        if let kingSquare, isAttacked(kingSquare, byWhite: opponentIsWhite, placement: placement) {
+            return .rule("Your king is in check — that move doesn't get you out of it.")
+        }
+        if let kingSquare,
+           isPinned(kingSquare: kingSquare, pieceSquare: from, moverIsWhite: moverIsWhite,
+                    placement: placement) {
+            return .rule("That \(pieceName(piece)) is pinned to your king.")
+        }
+        return .rule("That move would leave your king in check.")
+    }
+
     /// The reason `from`→`to` is illegal for `moverColor` in `fen`, or nil
     /// when the move is legal (a move starting with `from`+`to` appears in
     /// `legalUCIs`).

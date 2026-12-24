@@ -103,6 +103,41 @@ final class IllegalMoveExplanationTests: XCTestCase {
         XCTAssertEqual(r, "That rook is pinned to your king.")
     }
 
+    // MARK: - Illegality classification (mis-tap vs. teachable move)
+
+    func testGeometryViolationIsClassifiedAsMisTap() {
+        // A knight on b1 tapping h5: no knight could ever get there. The
+        // puzzle screen must treat this as a deselect, not a lesson.
+        let result = IllegalMoveExplanation.classify(
+            fen: Fen.startpos, moverColor: "w", from: "b1", to: "h5", legalUCIs: [])
+        guard case .geometry = result else {
+            return XCTFail("expected .geometry, got \(result)")
+        }
+    }
+
+    func testPseudoLegalButIllegalIsClassifiedAsRule() {
+        // White queen e2, black king e8, white pawn e5 blocking the file:
+        // the queen CANNOT legally reach e8 (blocked), but the shape is
+        // pseudo-legal... use a pin instead: white Nb1... simplest true
+        // case: king steps next to the enemy king (adjacency, pseudo-legal
+        // shape, forbidden rule).
+        let fen = "8/8/8/8/8/5k2/8/4K3 w - - 0 1"
+        let result = IllegalMoveExplanation.classify(
+            fen: fen, moverColor: "w", from: "e1", to: "e2", legalUCIs: [])
+        guard case .rule = result else {
+            return XCTFail("expected .rule, got \(result)")
+        }
+    }
+
+    func testLegalMoveClassifiesAsLegal() {
+        let result = IllegalMoveExplanation.classify(
+            fen: Fen.startpos, moverColor: "w", from: "e2", to: "e4",
+            legalUCIs: ["e2e4"])
+        guard case .legal = result else {
+            return XCTFail("expected .legal, got \(result)")
+        }
+    }
+
     // MARK: - Check detection (the sound layer's question)
 
     func testStartposIsNotCheck() {

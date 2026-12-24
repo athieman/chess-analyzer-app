@@ -188,14 +188,18 @@ enum SpeechText {
     private static func spokenSquare(_ square: String) -> String {
         guard let first = square.first, "aA".contains(first),
               square.count >= 2 else { return square }
-        return "ay \(square.dropFirst())"
+        return "eigh \(square.dropFirst())"
     }
 
     /// Pronounce a SAN file letter as its letter name, so speech synthesis
     /// says "ay" rather than the English article "a".
     private static func spokenFile(_ letter: Character) -> String {
         switch letter {
-        case "a": return "ay"
+        // "ay" is a dictionary word and voices (including premium ones)
+        // render it /aɪ/ ("eye"); "eigh" is not, so they fall back to
+        // phonetics and say the letter name /eɪ/ — verified by ear
+        // against the user's premium voice.
+        case "a": return "eigh"
         case "b": return "bee"
         case "c": return "see"
         case "d": return "dee"
