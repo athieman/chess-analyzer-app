@@ -122,6 +122,32 @@ final class UserJourneyTests: XCTestCase {
 
     // MARK: Journeys
 
+    /// With no accounts, the add-account form IS the home page. A truly
+    /// fresh container can't be simulated on a reused simulator (the
+    /// container persists across runs), so this drives the real user path
+    /// to the same state: delete the only account, and the add form must
+    /// take over the screen — which is also what a first launch shows.
+    func testNoAccountsShowsAddAccountForm() {
+        let account = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'Test User'")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        account.press(forDuration: 0.6)
+        let deleteItem = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'Delete Account'")).firstMatch
+        XCTAssertTrue(deleteItem.waitForExistence(timeout: 5),
+                      "the row's context menu should offer Delete Account")
+        deleteItem.tap()
+        let confirm = app.buttons.matching(
+            NSPredicate(format: "label == 'Delete'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "confirmation dialog")
+        confirm.tap()
+
+        let addTitle = app.staticTexts.matching(
+            NSPredicate(format: "label == 'Add Account'")).firstMatch
+        XCTAssertTrue(addTitle.waitForExistence(timeout: 10),
+                      "with no accounts left, the add-account form should be the home page")
+    }
+
     func testHomeScreen() {
         XCTAssertTrue(app.staticTexts["Chess Reviewer"].waitForExistence(timeout: 15))
         // The account row arrives with the async profile load — wait for

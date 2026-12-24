@@ -32,6 +32,15 @@ struct ProfileListView: View {
     @State private var backupError: String?
 
     var body: some View {
+        // First launch (or after deleting the last account): the add-account
+        // form IS the home page — there is nothing to show yet, and making
+        // the user find the + button first is friction with no purpose.
+        // AddProfileView carries its own NavigationStack, so it works as a
+        // root; adding a profile flips this condition and swaps in the
+        // account list automatically.
+        if model.profiles.isEmpty {
+            AddProfileView()
+        } else {
         // Path-based so the app can resume the last game review after a cold
         // launch (AppModel.gamePath persists its last step).
         NavigationStack(
@@ -357,6 +366,7 @@ struct ProfileListView: View {
                     Text("This removes the account and deletes its \(profile.gameCount) downloaded games and analyses from this device. This cannot be undone.")
                 }
             }
+        }
         }
     }
 
