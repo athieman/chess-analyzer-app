@@ -501,8 +501,13 @@ struct AddProfileView: View {
             .navigationTitle("Add Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                // Cancel dismisses the sheet — but when this form IS the
+                // home page (no accounts yet), there is nothing to dismiss
+                // back to, and a dead button is worse than no button.
+                if !model.profiles.isEmpty {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
                 }
             }
         }
